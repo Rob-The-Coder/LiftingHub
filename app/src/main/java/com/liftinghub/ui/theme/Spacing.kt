@@ -1,0 +1,88 @@
+package com.liftinghub.ui.theme
+
+import androidx.compose.ui.unit.dp
+
+/**
+ * DESIGN §5. These are the only spacing numbers in the app; screens read them, never raw dp.
+ */
+object Spacing {
+    val xxs = 4.dp
+    val xs = 8.dp
+    val sm = 16.dp
+    val md = 24.dp
+    val lg = 32.dp
+    val xl = 48.dp
+
+    /** Screen horizontal padding, 16dp. */
+    val screenHorizontal = sm
+
+    /** Section gap, 24dp narrow / 32dp wide. */
+    val sectionGap = md
+
+    /** Section gap on wide layouts. */
+    val sectionGapWide = lg
+}
+
+/**
+ * DESIGN §5, §7, §9, §10. Fixed metrics. A component that needs a size takes it from here.
+ */
+object Metrics {
+    // List row (DESIGN §10.1)
+    val rowHeight = 64.dp
+    val rowThumbnail = 48.dp
+    val rowGap = 12.dp
+
+    /** The one radius under the 16dp floor: a thumbnail must not read as a button. */
+    val thumbnailRadius = 12.dp
+
+    /** Gap between rows in a list. */
+    val listGap = 12.dp
+
+    /** Gap between grid tiles (DESIGN §5: 6 / 12). */
+    val gridGap = 6.dp
+
+    // Grid tile (DESIGN §10.2)
+    val tileWidth = 128.dp
+    val tileRadius = 24.dp
+    val tileCaptionGap = 6.dp
+
+    /** Room under the caption so descenders never clip. */
+    val tileSafeBottom = 8.dp
+
+    // Controls
+    val controlHeight = 48.dp
+    val iconSize = 24.dp
+    val denseIconSize = 20.dp
+    val touchTarget = 40.dp
+
+    /** Hairline-free seam between connected buttons. */
+    val connectedSeam = 2.dp
+
+    /** Square inner corner where two connected buttons meet. */
+    val connectedInnerRadius = 0.dp
+
+    // Navigation shell (DESIGN §9)
+    val navBarHeight = 64.dp
+    val navItemSize = 48.dp
+    val navHorizontalPadding = 16.dp
+    val navVerticalPadding = 8.dp
+    val navItemHorizontalPadding = 16.dp
+    val navActionGap = 12.dp
+
+    // Sheet (DESIGN §10.5)
+    val sheetTopRadius = 32.dp
+
+    /** The sheet separates by tier and shape, so it carries no tonal elevation. */
+    val sheetTonalElevation = 0.dp
+
+    // Progress (DESIGN §10.4)
+    val progressThickness = 6.dp
+    val progressThicknessMin = 2.dp
+    val progressThicknessMax = 10.dp
+    val progressThumbMin = 8.dp
+
+    // The three shadows that exist (DESIGN §7). Nothing else casts.
+    val navShadow = 6.dp
+    val pillShadow = 8.dp
+    val dialogShadow = 24.dp
+}

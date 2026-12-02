@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme only. Compose owns everything inside; this keeps the launch frame
+         free of an ActionBar and matching the system surface. -->
+    <style name="Theme.LiftingHub" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+    </style>
+</resources>
