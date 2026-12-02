@@ -1,7 +1,8 @@
 name: Dev APK
 
-# Every merge into main (the factory merges its PRs there) publishes a debug
-# APK as a prerelease, so a build is always one tap away on the Releases page.
+# Every merge into main (the factory merges its PRs there) refreshes one rolling
+# prerelease with the newest debug APK. The Releases page keeps a single entry
+# and its download URL never changes.
 on:
   push:
     branches: [main]
@@ -54,38 +55,43 @@ jobs:
 
       - name: Name the APK
         run: |
-          short="${GITHUB_SHA::7}"
-          asset="liftinghub-dev-${short}-b${GITHUB_RUN_NUMBER}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$asset"
+          cp app/build/outputs/apk/debug/app-debug.apk liftinghub-dev.apk
           {
-            echo "SHORT_SHA=$short"
-            echo "ASSET=$asset"
+            echo "SHORT_SHA=${GITHUB_SHA::7}"
+            echo "BUILT_AT=$(date -u +%Y-%m-%dT%H:%MZ)"
           } >> "$GITHUB_ENV"
 
-      - name: Publish dev release
+      - name: Point the dev tag at this commit
+        run: |
+          git tag -f dev-latest "$GITHUB_SHA"
+          git push -f origin "refs/tags/dev-latest"
+
+      - name: Refresh the dev release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: dev-b${{ github.run_number }}
-          name: "Dev b${{ github.run_number }} · ${{ env.SHORT_SHA }}"
+          tag_name: dev-latest
+          name: Dev build
           prerelease: true
           make_latest: false
           fail_on_unmatched_files: true
+          overwrite_files: true
           body: |
-            Debug build of `main` at `${{ github.sha }}`.
+            Rolling dev build of `main`. The APK below is replaced on every merge.
 
-            Install it on a connected phone:
+            - Commit: [`${{ env.SHORT_SHA }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
+            - Built: ${{ env.BUILT_AT }} (workflow run #${{ github.run_number }})
 
             ```bash
-            adb install -r ${{ env.ASSET }}
+            adb install -r liftinghub-dev.apk
             ```
 
-            This is a development build, not a release: it is unsigned for
-            distribution and can be replaced at any time.
-          files: ${{ env.ASSET }}
+            Stable download:
+            https://github.com/${{ github.repository }}/releases/download/dev-latest/liftinghub-dev.apk
+          files: liftinghub-dev.apk
 
       - name: Keep the APK as a workflow artifact
         uses: actions/upload-artifact@v7
         with:
           name: dev-apk
-          path: ${{ env.ASSET }}
+          path: liftinghub-dev.apk
           if-no-files-found: error
