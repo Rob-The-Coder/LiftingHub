@@ -14,10 +14,12 @@ against.
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
-| `ui/navigation/LiftingShell.kt` | Flat three-tab bar, session state; adding a lift lives on the Lifts screen. |
+| `ui/navigation/LiftingShell.kt` | Flat four-tab bar — Home, Plan, Comp, Exercises — and session state; adding a lift lives on the Exercises screen. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
+| `ui/screens/PlanScreen.kt` | The Plan placeholder: a heading and one line saying plans are not built. |
+| `ui/screens/CompScreen.kt` | The Comp placeholder: a heading and one line saying competitions are not built. |
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
-| `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. |
+| `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
 
 Colour is generated at runtime, from the wallpaper on Android 12 and up and from the baseline
@@ -26,10 +28,12 @@ nothing else.
 
 ## Flow
 
-Today starts empty and says what to do. Adding a lift takes you to Lifts, the library, where a
-tile opens a sheet that adds it to today; logging a set moves the wavy progress, and the accent
-region always shows the lift that still has sets left. System is the design-system route, and
-it is the only place the token layer is judged on its own.
+The bar has four destinations. Home starts empty and says what to do; adding a lift takes you to
+Exercises, the library, where a tile opens a sheet that adds it to today; logging a set moves the
+wavy progress, and the accent region always shows the lift that still has sets left. Plan and Comp
+are empty screens: a heading and one line saying the feature is not built yet. The theme follows
+the system. The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and
+survives only as previews.
 
 ## Build and run
 
