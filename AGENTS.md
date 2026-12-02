@@ -116,8 +116,15 @@ are done). Either way, check `adb devices` first; when a device is listed:
 android run --apks=app/build/outputs/apk/debug/app-debug.apk   # install + launch
 android layout                                                 # JSON tree on screen
 android screen capture -o shot.png                             # then read_image it
-adb shell input tap <x> <y>                                    # coordinates from layout
+android input tap 'text=Continue'                              # tap by label
+adb shell input tap <x> <y>                                    # or a coordinate from layout
 ```
+
+The first `layout` call on a device installs an instrumentation helper and takes
+a few seconds. Prefer `android input tap 'text=…'` (or `content-desc=…`) over raw
+coordinates: a coordinate lands on whatever has moved into that pixel. Detail
+screens hide the bottom navigation, so leaving one is
+`adb shell input keyevent KEYCODE_BACK`, not a nav tap.
 
 The device is shared and stateful. One job at a time drives it, nothing may wipe
 its data, and you force-stop what you installed when you finish
