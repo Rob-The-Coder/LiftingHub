@@ -69,7 +69,6 @@ object Metrics {
     val navPillInnerPadding = Spacing.xs
     val navItemGap = Spacing.xxs
     val navIconLabelGap = Spacing.xs
-    val navVerticalPadding = 8.dp
     val navItemHorizontalPadding = 16.dp
     val navActionGap = 12.dp
 
