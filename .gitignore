@@ -39,3 +39,6 @@ google-services.json
 
 # Factory
 .worktrees/
+
+# graphify
+graphify-out/

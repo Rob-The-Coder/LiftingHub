@@ -1,0 +1,104 @@
+# LiftingHub — agent instructions
+
+LiftingHub is a single-user Android app for Olympic weightlifting training:
+Jetpack Compose on Material 3 Expressive, local-only, no backend, no accounts.
+
+`DESIGN.md` is the design authority: colours, shape scale, type scale, springs,
+the five primitives, and the Expressive gate every screen is scored against.
+Read it before writing a screen. Where this file and `DESIGN.md` disagree,
+`DESIGN.md` wins.
+
+## graphify
+
+A local knowledge graph may exist at `graphify-out/` (god nodes, community structure,
+cross-file relationships). It is gitignored, so a fresh checkout will not have it — the
+rules below only apply when `graphify-out/graph.json` exists.
+
+- For codebase questions, first run `graphify query "<question>"`. Use
+  `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for
+  focused concepts. These return a scoped subgraph, usually much smaller than
+  `GRAPH_REPORT.md` or raw grep output.
+- Dirty `graphify-out/` files are expected after hooks or incremental updates; dirty graph
+  files are not a reason to skip graphify. Only skip graphify if the task is about stale
+  or incorrect graph output, or the user explicitly says not to use it.
+- If `graphify-out/wiki/index.md` exists, use it for broad navigation instead of raw
+  source browsing.
+- Read `graphify-out/GRAPH_REPORT.md` only for broad architecture review or when
+  query/path/explain do not surface enough context.
+- When ending a task, run `graphify update .` to keep the graph current (AST-only, no API
+  cost). If it refuses to write after a code removal, re-run with `--force`.
+
+## Hard rules
+
+- **Tokens only.** Colour, spacing, shape, type and motion values come from the
+  theme token layer. Raw `dp`, `sp`, `Color(...)` and literal font sizes belong
+  there, never in a screen or component.
+- **Primitives first.** Compose new UI from the existing primitives and
+  components before inventing one: the lift row and tile, the connected action
+  group, set progress, the sheet, section labels. `DESIGN.md` says what each is
+  for and which one a screen archetype starts from.
+- **No new runtime dependency.** If a feature needs one, the spec must say so
+  and the approver escalates it to a human.
+- **No network.** The app has no `INTERNET` permission and must not request one.
+  A feature that seems to need a server is a product decision, not an
+  implementation detail.
+- **No persistence unless the spec asks.** Nothing is written to disk today.
+  Introducing storage, a database, a backup rule or a sync path is a human
+  decision.
+- **No new formatter, linter or static-analysis config.** `:app:lintDebug` is
+  the only check; do not add ktlint, detekt or Spotless.
+- **Strings.** New user-facing strings go in
+  `app/src/main/res/values/strings.xml` and are read with `stringResource(...)`.
+  Leave strings in code you are not already changing.
+- **Match the surrounding code.** Its naming, its comment density, and the way
+  Compose is already written here.
+
+## Build and verify
+
+Builds run under a sandbox that cannot write your home directory, so point
+Gradle and the Android tools at the repo's caches first:
+
+```bash
+main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+export GRADLE_USER_HOME="$main/.gradle-home"
+export ANDROID_USER_HOME="$main/.android-home"
+```
+
+Then:
+
+```bash
+./gradlew :app:assembleDebug      # compile
+./gradlew :app:lintDebug          # lint; errors fail the build
+./gradlew :app:testDebugUnitTest  # JVM unit tests
+```
+
+From a factory worktree, `bash <main checkout>/factory/checks.sh` runs all
+three the way the gate does, and sets both variables itself.
+
+Never weaken a check to make it pass: no test is skipped or special-cased, and
+lint stays at its default severity.
+
+## Looking at the UI
+
+There is no emulator here. To see a screen, render its `@Preview` with the
+Android CLI (the `android-cli` skill documents the rest):
+
+```bash
+android preview list app                                  # fully-qualified names
+android preview render --output <dir> --component-tree \
+  --fqn <fully-qualified-preview> app
+```
+
+`--component-tree` also writes a JSON tree with bounds and semantics, which is
+the cheapest way to check touch targets and labels.
+
+Any UI change ships at least one `@Preview` for each state it adds (empty,
+populated, error; light and dark), sized for a phone, beside the composable it
+shows. Previews are debug tooling already in the build, not app behaviour.
+
+## Do not touch
+
+- `AndroidManifest.xml` permissions, `exported` flags, or `allowBackup`.
+- Signing config, `compileSdk`/`minSdk`/`targetSdk`, `buildToolsVersion`, or the
+  pinned dependency versions.
+- The Gradle wrapper in `gradle/`.
