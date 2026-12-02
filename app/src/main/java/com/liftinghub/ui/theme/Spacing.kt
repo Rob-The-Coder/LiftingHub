@@ -64,7 +64,11 @@ object Metrics {
     // Navigation shell (DESIGN §9)
     val navBarHeight = 64.dp
     val navItemSize = 48.dp
-    val navHorizontalPadding = 16.dp
+    val navOuterHorizontalMargin = Spacing.sm
+    val navOuterVerticalMargin = Spacing.xs
+    val navPillInnerPadding = Spacing.xs
+    val navItemGap = Spacing.xxs
+    val navIconLabelGap = Spacing.xs
     val navVerticalPadding = 8.dp
     val navItemHorizontalPadding = 16.dp
     val navActionGap = 12.dp
