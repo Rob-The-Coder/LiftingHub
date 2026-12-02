@@ -37,8 +37,15 @@ google-services.json
 # Android Profiling
 *.hprof
 
+# Python bytecode
+__pycache__/
+
 # Factory
 .worktrees/
+factory/jobs/
+
+# Agent harness stays on this machine
+.dsh/
 
 # graphify
 graphify-out/
