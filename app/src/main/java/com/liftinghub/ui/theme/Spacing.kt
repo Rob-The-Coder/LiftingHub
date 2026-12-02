@@ -62,15 +62,10 @@ object Metrics {
     val connectedInnerRadius = 0.dp
 
     // Navigation shell (DESIGN §9)
-    val navBarHeight = 64.dp
-    val navItemSize = 48.dp
-    val navOuterHorizontalMargin = Spacing.sm
-    val navOuterVerticalMargin = Spacing.xs
-    val navPillInnerPadding = Spacing.xs
-    val navItemGap = Spacing.xxs
-    val navIconLabelGap = Spacing.xs
-    val navItemHorizontalPadding = 16.dp
-    val navActionGap = 12.dp
+    val navBarHeight = 72.dp
+    val navCapsuleWidth = 58.dp
+    val navCapsuleHeight = 35.dp
+    val navIconLabelGap = Spacing.xxs
 
     // Sheet (DESIGN §10.5)
     val sheetTopRadius = 32.dp
@@ -84,8 +79,7 @@ object Metrics {
     val progressThicknessMax = 10.dp
     val progressThumbMin = 8.dp
 
-    // The three shadows that exist (DESIGN §7). Nothing else casts.
-    val navShadow = 6.dp
+    // The two shadows that exist (DESIGN §7). The flat nav bar casts none.
     val pillShadow = 8.dp
     val dialogShadow = 24.dp
 }
