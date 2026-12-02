@@ -129,7 +129,9 @@ screens hide the bottom navigation, so leaving one is
 The device is shared and stateful. One job at a time drives it, nothing may wipe
 its data, and you force-stop what you installed when you finish
 (`adb shell am force-stop com.liftinghub`). If no device is listed, use previews
-and say so; never claim you tapped through a flow you could not.
+and say so; never claim you tapped through a flow you could not. A screen that
+looks stale or empty is not proof: force-stop and relaunch the app, then look
+again before you conclude the data is missing.
 
 ## Reference UI
 
