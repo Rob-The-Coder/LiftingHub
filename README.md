@@ -14,7 +14,7 @@ against.
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
-| `ui/navigation/LiftingShell.kt` | Floating pill bar, circular action beside it, session state, add-lift sheet. |
+| `ui/navigation/LiftingShell.kt` | Flat three-tab bar, session state; adding a lift lives on the Lifts screen. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. |
@@ -26,10 +26,10 @@ nothing else.
 
 ## Flow
 
-Today starts empty and says what to do. Adding a lift opens a sheet, logging a set moves the
-wavy progress, and the accent region always shows the lift that still has sets left. Lifts is
-the library; a tile opens a sheet that adds the lift to today. System is the design-system
-route, and it is the only place the token layer is judged on its own.
+Today starts empty and says what to do. Adding a lift takes you to Lifts, the library, where a
+tile opens a sheet that adds it to today; logging a set moves the wavy progress, and the accent
+region always shows the lift that still has sets left. System is the design-system route, and
+it is the only place the token layer is judged on its own.
 
 ## Build and run
 
