@@ -19,6 +19,10 @@ jobs:
     name: Build dev APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Keep the debug keystore (and adb state) somewhere we can cache, so
+      # every dev build is signed with the same key and installs over the last.
+      ANDROID_USER_HOME: ${{ github.workspace }}/.android-home
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -28,6 +32,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Cache the debug keystore
+        uses: actions/cache@v6
+        with:
+          path: .android-home/debug.keystore
+          key: android-debug-keystore-v1
 
       # platforms;android-37.0 and build-tools;36.0.0 are the pins in
       # app/build.gradle.kts; setup-android accepts the SDK licences for us.
