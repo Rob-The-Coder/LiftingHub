@@ -83,6 +83,9 @@ lint stays at its default severity.
 
 ## Looking at the UI
 
+Both routes below need the environment exports from **Build and verify**; the
+Android CLI fails without them.
+
 Two ways, in this order.
 
 **Previews, always.** Render the `@Preview` composables (the `android-cli`
