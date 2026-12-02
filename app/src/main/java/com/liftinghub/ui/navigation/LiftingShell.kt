@@ -1,5 +1,7 @@
 package com.liftinghub.ui.navigation
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -24,12 +26,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.List
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,14 +48,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
+import com.liftinghub.ui.screens.CompScreen
 import com.liftinghub.ui.screens.LiftsScreen
+import com.liftinghub.ui.screens.PlanScreen
 import com.liftinghub.ui.screens.SessionLift
-import com.liftinghub.ui.screens.SystemScreen
 import com.liftinghub.ui.screens.TodayScreen
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppSprings
@@ -61,25 +67,46 @@ import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 
+/** A tab glyph: a Material vector, or a local drawable where the icon set has none. */
+private sealed interface TabIcon {
+    class Vector(val image: ImageVector) : TabIcon
+
+    class Drawable(@DrawableRes val id: Int) : TabIcon
+}
+
 private enum class Destination(
-    val label: String,
-    val filledIcon: ImageVector,
-    val outlinedIcon: ImageVector,
+    @StringRes val label: Int,
+    val filledIcon: TabIcon,
+    val outlinedIcon: TabIcon,
 ) {
-    Today("Today", Icons.Filled.Home, Icons.Outlined.Home),
-    Lifts("Lifts", Icons.Filled.List, Icons.Outlined.List),
-    System("System", Icons.Filled.Settings, Icons.Outlined.Settings),
+    Home(
+        R.string.nav_home,
+        TabIcon.Vector(Icons.Filled.Home),
+        TabIcon.Vector(Icons.Outlined.Home),
+    ),
+    Plan(
+        R.string.nav_plan,
+        TabIcon.Vector(Icons.Filled.DateRange),
+        TabIcon.Vector(Icons.Outlined.DateRange),
+    ),
+    Comp(
+        R.string.nav_comp,
+        TabIcon.Drawable(R.drawable.ic_trophy_filled),
+        TabIcon.Drawable(R.drawable.ic_trophy_outlined),
+    ),
+    Exercises(
+        R.string.nav_exercises,
+        TabIcon.Vector(Icons.Filled.List),
+        TabIcon.Vector(Icons.Outlined.List),
+    ),
 }
 
 /**
- * The phone shell: a flat, full-width three-tab bar on the app surface, one tab per
+ * The phone shell: a flat, full-width four-tab bar on the app surface, one tab per
  * [Destination], with a stadium capsule behind the selected icon only.
  */
 @Composable
-fun LiftingShell(
-    isDark: Boolean,
-    onToggleTheme: () -> Unit,
-) {
+fun LiftingShell() {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
 
@@ -104,24 +131,22 @@ fun LiftingShell(
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 when (destination) {
-                    Destination.Today -> TodayScreen(
+                    Destination.Home -> TodayScreen(
                         session = session,
-                        onRequestAddLift = { selectedOrdinal = Destination.Lifts.ordinal },
+                        onRequestAddLift = { selectedOrdinal = Destination.Exercises.ordinal },
                         onLogSet = { lift -> session.logSet(lift) },
                         modifier = Modifier.fillMaxSize(),
                     )
 
-                    Destination.Lifts -> LiftsScreen(
+                    Destination.Plan -> PlanScreen(modifier = Modifier.fillMaxSize())
+
+                    Destination.Comp -> CompScreen(modifier = Modifier.fillMaxSize())
+
+                    Destination.Exercises -> LiftsScreen(
                         onAddToSession = { lift ->
                             session.add(lift)
-                            selectedOrdinal = Destination.Today.ordinal
+                            selectedOrdinal = Destination.Home.ordinal
                         },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-
-                    Destination.System -> SystemScreen(
-                        isDark = isDark,
-                        onToggleTheme = onToggleTheme,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -266,19 +291,36 @@ private fun NavTab(
                     }
                     .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
             )
-            Icon(
-                imageVector = if (selected) entry.filledIcon else entry.outlinedIcon,
-                contentDescription = null,
+            TabGlyph(
+                icon = if (selected) entry.filledIcon else entry.outlinedIcon,
                 tint = iconColor,
-                modifier = Modifier.size(Metrics.iconSize),
             )
         }
         Text(
-            text = entry.label,
+            text = stringResource(entry.label),
             style = MaterialTheme.typography.labelLarge,
             color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun TabGlyph(icon: TabIcon, tint: Color) {
+    when (icon) {
+        is TabIcon.Vector -> Icon(
+            imageVector = icon.image,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(Metrics.iconSize),
+        )
+
+        is TabIcon.Drawable -> Icon(
+            painter = painterResource(icon.id),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(Metrics.iconSize),
         )
     }
 }
@@ -310,51 +352,67 @@ private fun BarPreview(destination: Destination) {
     }
 }
 
-@Preview(name = "Nav bar light, Today", showBackground = true)
+@Preview(name = "Nav bar light, Home", showBackground = true)
 @Composable
-private fun NavBarLightTodayPreview() {
+private fun NavBarLightHomePreview() {
     LiftingHubTheme(darkTheme = false) {
-        BarPreview(destination = Destination.Today)
+        BarPreview(destination = Destination.Home)
     }
 }
 
-@Preview(name = "Nav bar light, Lifts", showBackground = true)
+@Preview(name = "Nav bar light, Plan", showBackground = true)
 @Composable
-private fun NavBarLightLiftsPreview() {
+private fun NavBarLightPlanPreview() {
     LiftingHubTheme(darkTheme = false) {
-        BarPreview(destination = Destination.Lifts)
+        BarPreview(destination = Destination.Plan)
     }
 }
 
-@Preview(name = "Nav bar light, System", showBackground = true)
+@Preview(name = "Nav bar light, Comp", showBackground = true)
 @Composable
-private fun NavBarLightSystemPreview() {
+private fun NavBarLightCompPreview() {
     LiftingHubTheme(darkTheme = false) {
-        BarPreview(destination = Destination.System)
+        BarPreview(destination = Destination.Comp)
     }
 }
 
-@Preview(name = "Nav bar dark, Today", showBackground = true)
+@Preview(name = "Nav bar light, Exercises", showBackground = true)
 @Composable
-private fun NavBarDarkTodayPreview() {
-    LiftingHubTheme(darkTheme = true) {
-        BarPreview(destination = Destination.Today)
+private fun NavBarLightExercisesPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        BarPreview(destination = Destination.Exercises)
     }
 }
 
-@Preview(name = "Nav bar dark, Lifts", showBackground = true)
+@Preview(name = "Nav bar dark, Home", showBackground = true)
 @Composable
-private fun NavBarDarkLiftsPreview() {
+private fun NavBarDarkHomePreview() {
     LiftingHubTheme(darkTheme = true) {
-        BarPreview(destination = Destination.Lifts)
+        BarPreview(destination = Destination.Home)
     }
 }
 
-@Preview(name = "Nav bar dark, System", showBackground = true)
+@Preview(name = "Nav bar dark, Plan", showBackground = true)
 @Composable
-private fun NavBarDarkSystemPreview() {
+private fun NavBarDarkPlanPreview() {
     LiftingHubTheme(darkTheme = true) {
-        BarPreview(destination = Destination.System)
+        BarPreview(destination = Destination.Plan)
+    }
+}
+
+@Preview(name = "Nav bar dark, Comp", showBackground = true)
+@Composable
+private fun NavBarDarkCompPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        BarPreview(destination = Destination.Comp)
+    }
+}
+
+@Preview(name = "Nav bar dark, Exercises", showBackground = true)
+@Composable
+private fun NavBarDarkExercisesPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        BarPreview(destination = Destination.Exercises)
     }
 }
 
@@ -363,7 +421,7 @@ private fun NavBarDarkSystemPreview() {
 private fun ShellLightPreview() {
     LiftingHubTheme(darkTheme = false) {
         PreviewSurface {
-            LiftingShell(isDark = false, onToggleTheme = {})
+            LiftingShell()
         }
     }
 }
