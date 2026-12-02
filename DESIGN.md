@@ -372,7 +372,7 @@ first, they are cheap. **Five-second test:** if 1, 5 or 6 are missing, it reads 
 | Use 4–8dp radii anywhere | That is the single strongest "not Expressive" signal |
 | Make every control a pill | Then nothing is a pill; the selection capsule and primary action lose their weight |
 | Border or divider between surfaces | Tier + shape + shadow separate; borders flatten |
-| Give every element a shadow | Three shadows exist, for a reason |
+| Give every element a shadow | Two shadows exist, for a reason |
 | Blur more than one surface | Glass everywhere means no foreground |
 | Cap headings at SemiBold and everything at 16sp | Hierarchy becomes invisible |
 | Animate geometry on a theme change | Colour lerps; layout stays |
