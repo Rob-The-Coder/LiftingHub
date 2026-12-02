@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
 import com.liftinghub.ui.components.AppSheet
@@ -42,7 +44,7 @@ fun LiftsScreen(
         verticalArrangement = Arrangement.spacedBy(Metrics.listGap),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text("Lifts", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.nav_exercises), style = MaterialTheme.typography.titleLarge)
             Text(
                 "${Lifts.catalog.size} lifts, tap one for what it is.",
                 style = MaterialTheme.typography.bodyMedium,
