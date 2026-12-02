@@ -13,8 +13,8 @@ media-first screen structure — build your own screens on these primitives.
 ## 0. Build order (do not reorder)
 
 1. `ui/theme/` — colour, type, shape, spacing, motion. No screens yet.
-2. **The kitchen sink** — one route rendering every primitive in every state, dark and light,
-   narrow and wide. This is the only place the system is judged in isolation.
+2. **The kitchen sink** — preview-only, not a route: every primitive in every state, dark and
+   light, narrow and wide. This is the only place the system is judged in isolation.
 3. The five primitives (§10). Nothing else is a component.
 4. First screen, scored against the gate (§12).
 5. Only then: further screens, each scored.
@@ -182,7 +182,7 @@ object Spacing { val xxs = 4.dp; val xs = 8.dp; val sm = 16.dp; val md = 24.dp; 
 | List thumbnail | 48 |
 | Grid thumbnail | 128 (large) / 104 (small) |
 | Carousel item | 115 wide, 5 apart, 12 radius |
-| Nav bar | 72 tall, three full-height tab targets, no shadow, capsule 58 × 35 |
+| Nav bar | 72 tall, four full-height tab targets, no shadow, capsule 58 × 35 |
 | Mini player / bottom pill | 64–66, 12 side padding, 6 above the bar |
 | Section gap | 24 narrow, 32 wide |
 
@@ -249,7 +249,8 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
 ## 8. Icons and imagery
 
 - **Material Symbols**, `Outlined` when unselected, `Filled` when selected. 24dp default, 20dp in
-  dense controls, never below 18.
+  dense controls, never below 18. Where the set has no glyph, a local vector drawable stands in
+  (the trophy): same 24dp, same outline/filled pairing, tinted by `Icon`.
 - Icon buttons are 40–48dp targets even when the glyph is 20.
 - Images are 1:1 unless the content says otherwise, `ContentScale.Crop`, radius 12 (thumbnail) or
   20–28 (hero). An image never borrows the container's radius and is never a chip.
@@ -261,14 +262,14 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
 ## 9. Shell and navigation
 
 - **Phone: flat bar** — full width, pinned to the bottom, sitting directly on `surface`: no
-  container, no shadow, no side margins, no divider. Three equal thirds; each tab is a full-height
+  container, no shadow, no side margins, no divider. Four equal quarters; each tab is a full-height
   target (`Role.Tab`) with its icon above its label, both always visible, label `labelLarge`.
 - **Selection is a capsule behind the icon only** — 58 × 35, full radius, `secondaryContainer` with
   the icon on `onSecondaryContainer`; the selected label reads `onSurface` on the page, unselected
   icons and labels stay `onSurfaceVariant`. The capsule is decoration: icons and labels hold their
   position, so nothing shifts when the tab changes. On a change the old capsule fades and scales out
   in place while the new one does the reverse (`spring(0.9f, 700f)`); nothing travels between tabs.
-- **Adding a lift lives on the Lifts screen**, not in the bar: its tile → sheet → "Add to today"
+- **Adding a lift lives on the Exercises screen**, not in the bar: its tile → sheet → "Add to today"
   path. The shell has no separate circular action.
 - **Wide: rail** at 96dp collapsed / 220dp expanded, width animated `spring(0.82, 380)`, selected
   indicator `secondaryContainer`, icons above labels when collapsed.
