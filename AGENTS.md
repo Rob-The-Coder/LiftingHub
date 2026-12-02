@@ -76,7 +76,7 @@ Then:
 ```
 
 From a factory worktree, `bash <main checkout>/factory/checks.sh` runs all
-three the way the gate does, and sets both variables itself.
+three the way the gate does, and sets those variables itself.
 
 Never weaken a check to make it pass: no test is skipped or special-cased, and
 lint stays at its default severity.
