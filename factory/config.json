@@ -1,0 +1,37 @@
+{
+  "concurrency": 2,
+  "max_rounds": 3,
+  "base_branch": "main",
+  "merge_method": "merge",
+  "provider": "opencode-go",
+  "routing": {
+    "low": {
+      "code": "opencode-go/deepseek-v4.1-flash"
+    },
+    "medium": {
+      "code": "opencode-go/glm-5.3"
+    },
+    "high": {
+      "code": "opencode-go/glm-5.3"
+    }
+  },
+  "surface_reviewers": {
+    "ui": {
+      "ux": "opencode-go/deepseek-v4.1-flash",
+      "ui": "opencode-go/glm-5.3"
+    },
+    "security": {
+      "security": "opencode-go/deepseek-v4.1-flash"
+    }
+  },
+  "protected_paths": [
+    "AGENTS.md",
+    "DESIGN.md",
+    "factory/*",
+    "app/build.gradle.kts",
+    "app/src/main/AndroidManifest.xml",
+    "gradle/*"
+  ],
+  "transcripts_dir": null,
+  "prices_usd_per_mtok": {}
+}
