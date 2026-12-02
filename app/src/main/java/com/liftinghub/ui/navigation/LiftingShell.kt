@@ -1,19 +1,21 @@
 package com.liftinghub.ui.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -21,7 +23,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +37,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +53,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
 import com.liftinghub.ui.components.AppSheet
@@ -57,7 +67,9 @@ import com.liftinghub.ui.screens.LiftsScreen
 import com.liftinghub.ui.screens.SessionLift
 import com.liftinghub.ui.screens.SystemScreen
 import com.liftinghub.ui.screens.TodayScreen
+import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppSprings
+import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 
@@ -101,8 +113,11 @@ fun LiftingShell(
                         WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                     ),
                 )
+                .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.md)
-                .padding(bottom = Metrics.navBarHeight + Metrics.navVerticalPadding),
+                .padding(
+                    bottom = Metrics.navBarHeight + Metrics.navOuterVerticalMargin * 2,
+                ),
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 when (destination) {
@@ -132,12 +147,10 @@ fun LiftingShell(
 
         NavBar(
             destination = destination,
+            addingLift = addingLift,
             onSelect = { selectedOrdinal = it.ordinal },
             onAction = { addingLift = true },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = Spacing.sm),
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
 
@@ -207,15 +220,41 @@ private fun MutableList<SessionLift>.logSet(lift: Lift) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NavBar(
     destination: Destination,
+    addingLift: Boolean,
     onSelect: (Destination) -> Unit,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val actionContainerColor by animateColorAsState(
+        targetValue = if (addingLift) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = AppMotion.defaultEffectsSpec<Color>(),
+        label = "navActionContainer",
+    )
+    val actionContentColor by animateColorAsState(
+        targetValue = if (addingLift) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = AppMotion.defaultEffectsSpec<Color>(),
+        label = "navActionContent",
+    )
+
+    // The row is the bar's footprint: the 64dp pill plus the outer margin above and below.
+    // The side margins sit on the outermost elements, so the row's box is that footprint.
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .wrapContentWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .height(Metrics.navBarHeight + Metrics.navOuterVerticalMargin * 2),
         horizontalArrangement = Arrangement.spacedBy(Metrics.navActionGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -223,15 +262,15 @@ private fun NavBar(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             shadowElevation = Metrics.navShadow,
+            modifier = Modifier
+                .wrapContentWidth()
+                .padding(start = Metrics.navOuterHorizontalMargin),
         ) {
             Row(
                 modifier = Modifier
                     .height(Metrics.navBarHeight)
-                    .padding(
-                        horizontal = Metrics.navHorizontalPadding,
-                        vertical = Metrics.navVerticalPadding,
-                    ),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
+                    .padding(horizontal = Metrics.navPillInnerPadding),
+                horizontalArrangement = Arrangement.spacedBy(Metrics.navItemGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Destination.entries.forEach { entry ->
@@ -246,14 +285,16 @@ private fun NavBar(
 
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = actionContainerColor,
             shadowElevation = Metrics.navShadow,
+            modifier = Modifier.padding(end = Metrics.navOuterHorizontalMargin),
         ) {
             Box(modifier = Modifier.size(Metrics.navBarHeight)) {
                 IconButton(onClick = onAction, modifier = Modifier.fillMaxSize()) {
                     Icon(
                         imageVector = Icons.Filled.Add,
                         contentDescription = "Add a lift",
+                        tint = actionContentColor,
                         modifier = Modifier.size(Metrics.iconSize),
                     )
                 }
@@ -262,49 +303,150 @@ private fun NavBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NavItem(
     entry: Destination,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
-        shape = CircleShape,
-        color = if (selected) {
+    val indicatorColor by animateColorAsState(
+        targetValue = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            Color.Transparent
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f)
         },
-        modifier = Modifier.height(Metrics.navItemSize),
+        animationSpec = AppMotion.defaultEffectsSpec<Color>(),
+        label = "navIndicator",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = AppMotion.defaultEffectsSpec<Color>(),
+        label = "navContent",
+    )
+
+    Row(
+        modifier = Modifier
+            .height(Metrics.navItemSize)
+            .clip(CircleShape)
+            .background(indicatorColor)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.Tab,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The target is the whole 48dp item; the 16dp padding belongs to its content.
         Row(
-            modifier = Modifier
-                .fillMaxHeight()
-                .clickable(onClick = onClick)
-                .padding(horizontal = Metrics.navItemHorizontalPadding),
+            modifier = Modifier.padding(horizontal = Metrics.navItemHorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
             AnimatedVisibility(
                 visible = selected,
                 enter = fadeIn() + expandHorizontally(AppSprings.navBarIcon),
                 exit = fadeOut() + shrinkHorizontally(AppSprings.navBarIcon),
             ) {
-                Icon(
-                    imageVector = entry.filledIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(Metrics.denseIconSize),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = entry.filledIcon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(Metrics.denseIconSize),
+                    )
+                    Spacer(modifier = Modifier.width(Metrics.navIconLabelGap))
+                }
             }
             Text(
                 text = entry.label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/**
+ * The shell's full-size surface, for previews. The preview renderer leaves initial focus on
+ * the first focusable node and paints its state layer, so this takes that focus and the bar
+ * renders in its own colours.
+ */
+@Composable
+private fun PreviewSurface(content: @Composable BoxScope.() -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface)
+            .focusable(),
+        content = content,
+    )
+}
+
+@Composable
+private fun BarPreview(destination: Destination, addingLift: Boolean) {
+    PreviewSurface {
+        NavBar(
+            destination = destination,
+            addingLift = addingLift,
+            onSelect = {},
+            onAction = {},
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+@Preview(name = "Nav bar light, Today", showBackground = true)
+@Composable
+private fun NavBarLightTodayPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        BarPreview(destination = Destination.Today, addingLift = false)
+    }
+}
+
+@Preview(name = "Nav bar light, Lifts", showBackground = true)
+@Composable
+private fun NavBarLightLiftsPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        BarPreview(destination = Destination.Lifts, addingLift = false)
+    }
+}
+
+@Preview(name = "Nav bar dark, Today", showBackground = true)
+@Composable
+private fun NavBarDarkTodayPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        BarPreview(destination = Destination.Today, addingLift = false)
+    }
+}
+
+@Preview(name = "Nav bar dark, Lifts", showBackground = true)
+@Composable
+private fun NavBarDarkLiftsPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        BarPreview(destination = Destination.Lifts, addingLift = false)
+    }
+}
+
+@Preview(name = "Nav bar action active", showBackground = true)
+@Composable
+private fun NavBarActionActivePreview() {
+    LiftingHubTheme(darkTheme = false) {
+        BarPreview(destination = Destination.Today, addingLift = true)
+    }
+}
+
+@Preview(name = "Shell light", showBackground = true)
+@Composable
+private fun ShellLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewSurface {
+            LiftingShell(isDark = false, onToggleTheme = {})
         }
     }
 }
