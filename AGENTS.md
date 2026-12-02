@@ -60,6 +60,9 @@ Gradle and the Android tools at the repo's caches first:
 
 ```bash
 main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+sdk="$(sed -n 's/^sdk\.dir=//p' "$main/local.properties" 2>/dev/null)"
+export ANDROID_HOME="${ANDROID_HOME:-$sdk}"
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 export GRADLE_USER_HOME="$main/.gradle-home"
 export ANDROID_USER_HOME="$main/.android-home"
 ```
