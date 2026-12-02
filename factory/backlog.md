@@ -3,6 +3,7 @@
 /factory next takes the first unchecked item, checks it, and runs it.
 Keep one feature per line as `- [ ]`, small enough for one pass through the loop.
 
+- [x] The navbar must have this 4 elements: Home (with an icon of a house), Plan (with an icon of a calendar), Competitions or Comp for short (with an icon of a trophy) and Exercises (with an icon representing a list) → 003-navbar-four-tabs
 - [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
 - [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
 - [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
