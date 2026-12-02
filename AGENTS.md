@@ -105,9 +105,12 @@ Any UI change ships at least one `@Preview` for each state it adds (empty,
 populated, error; light and dark), sized for a phone, beside the composable it
 shows. Previews are debug tooling already in the build, not app behaviour.
 
-**A device, when there is one.** This sandbox cannot start an emulator (no
-`/dev/kvm`), but it shares localhost with the machine, so an emulator the human
-started is reachable. Check `adb devices` first; when a device is listed:
+**A device, when there is one.** In the workspace sandbox an emulator cannot be
+started: `/dev/kvm` is hidden and `$HOME` is read-only. The sandbox still shares
+localhost with the machine, so an emulator the human started is reachable. In a
+session with full access the same commands work locally
+(`android emulator start Pixel_10`, and `android emulator stop Pixel_10` when you
+are done). Either way, check `adb devices` first; when a device is listed:
 
 ```bash
 android run --apks=app/build/outputs/apk/debug/app-debug.apk   # install + launch
