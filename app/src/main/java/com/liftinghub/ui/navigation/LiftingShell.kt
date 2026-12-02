@@ -74,9 +74,6 @@ private enum class Destination(
 /**
  * The phone shell: a flat, full-width three-tab bar on the app surface, one tab per
  * [Destination], with a stadium capsule behind the selected icon only.
- *
- * DESIGN §9 still describes the floating pill bar this replaces. That divergence is recorded
- * for the approver; `DESIGN.md` is not edited here.
  */
 @Composable
 fun LiftingShell(

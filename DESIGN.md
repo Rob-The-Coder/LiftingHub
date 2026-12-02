@@ -63,7 +63,7 @@ item and validate (§2.3).
 | Need | Role |
 | --- | --- |
 | Page background | `surface` |
-| Chrome: bars, floating controls | `surfaceContainer` |
+| Chrome: sheets, floating controls | `surfaceContainer` (the nav bar is unfilled, on `surface`) |
 | Cards, sheet content | `surfaceContainerLow` / `surfaceContainerHigh` |
 | Selection, active pill | `secondaryContainer` / `onSecondaryContainer` |
 | Body text | `onSurface` |
@@ -120,7 +120,7 @@ for the Expressive read than any animation.
 | Dialog | 28 |
 | Menu surface / group / item | 28 / 20 / 8 (item only) |
 | Thumbnail in a list row | 12 (the one exception: it must not read as a button) |
-| Floating nav bar, its items, FAB-ish action | full |
+| Nav bar selection capsule, its icon | full |
 
 **Concentric nesting:** inner radius ≈ outer radius − the padding between them, floored at 12dp.
 A 24dp card with 16dp padding holds a 12dp thumbnail; the same card with 8dp padding holds a 16dp
@@ -182,7 +182,7 @@ object Spacing { val xxs = 4.dp; val xs = 8.dp; val sm = 16.dp; val md = 24.dp; 
 | List thumbnail | 48 |
 | Grid thumbnail | 128 (large) / 104 (small) |
 | Carousel item | 115 wide, 5 apart, 12 radius |
-| Floating nav bar | 64 tall, 48 items, 6 shadow |
+| Nav bar | 72 tall, three full-height tab targets, no shadow, capsule 58 × 35 |
 | Mini player / bottom pill | 64–66, 12 side padding, 6 above the bar |
 | Section gap | 24 narrow, 32 wide |
 
@@ -209,7 +209,7 @@ MaterialExpressiveTheme(
 
 | Where | Spec | Settles |
 | --- | --- | --- |
-| Nav bar reveal/hide, nav item icon | `spring(0.9f, 700f)` | ~210ms |
+| Nav capsule fade and scale in place | `spring(0.9f, 700f)` | ~210ms |
 | Rail / panel width | `spring(0.82f, 380f)` | ~250ms |
 | Press feedback, morph return | `spring(0.6f, 500f)` | ~300ms, ~9% overshoot |
 | Scheme colour change | `motionScheme.defaultEffectsSpec()` | expressive |
@@ -237,7 +237,8 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
 
 - **No borders**, except one hairline on the mini player (25% `outline`) where a floating pill sits on
   artwork. That is the budget.
-- **Three shadows exist:** nav bar 6dp, floating pill 8dp, dialog/player art 24dp. Nothing else casts.
+- **Two shadows exist:** floating pill 8dp, dialog/player art 24dp. Nothing else casts — the nav bar
+  is flat on the page, separated by shape alone.
 - Separation order: **tier first** (`surface` → `surfaceContainer` → `...High` → `...Highest`), then
   shape, then shadow. When everything is elevated, nothing is.
 - **Blur budget: one surface per screen**, and only when there is an image to blur. No blur behind
@@ -259,12 +260,16 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
 
 ## 9. Shell and navigation
 
-- **Phone: floating pill bar** — `CircleShape`, 64dp tall, `surfaceContainer`, 6dp shadow, 16dp side
-  padding, 8dp vertical; items 48dp, `CircleShape`, 16dp horizontal padding, label `labelLarge`,
-  always visible; the selected item gains its icon (`fadeIn + expandHorizontally`, spring 0.9/700) on
-  a `secondaryContainer` pill.
-- **One separate circular action** beside the pill (search, or your primary action), same 64dp and
-  shadow, 12dp gap.
+- **Phone: flat bar** — full width, pinned to the bottom, sitting directly on `surface`: no
+  container, no shadow, no side margins, no divider. Three equal thirds; each tab is a full-height
+  target (`Role.Tab`) with its icon above its label, both always visible, label `labelLarge`.
+- **Selection is a capsule behind the icon only** — 58 × 35, full radius, `secondaryContainer` with
+  the icon on `onSecondaryContainer`; the selected label reads `onSurface` on the page, unselected
+  icons and labels stay `onSurfaceVariant`. The capsule is decoration: icons and labels hold their
+  position, so nothing shifts when the tab changes. On a change the old capsule fades and scales out
+  in place while the new one does the reverse (`spring(0.9f, 700f)`); nothing travels between tabs.
+- **Adding a lift lives on the Lifts screen**, not in the bar: its tile → sheet → "Add to today"
+  path. The shell has no separate circular action.
 - **Wide: rail** at 96dp collapsed / 220dp expanded, width animated `spring(0.82, 380)`, selected
   indicator `secondaryContainer`, icons above labels when collapsed.
 - **The bar hides on detail routes** (`routeStack.isNotEmpty()`), and content reflows by its height.
@@ -365,7 +370,7 @@ first, they are cheap. **Five-second test:** if 1, 5 or 6 are missing, it reads 
 | Do not | Because |
 | --- | --- |
 | Use 4–8dp radii anywhere | That is the single strongest "not Expressive" signal |
-| Make every control a pill | Then nothing is a pill; the nav bar and primary action lose their weight |
+| Make every control a pill | Then nothing is a pill; the selection capsule and primary action lose their weight |
 | Border or divider between surfaces | Tier + shape + shadow separate; borders flatten |
 | Give every element a shadow | Three shadows exist, for a reason |
 | Blur more than one surface | Glass everywhere means no foreground |
@@ -402,7 +407,7 @@ gradient** as the accent region.
 | Type scale | `ui/theme/Type.kt` | §3 |
 | Spacing, fixed metrics, density | `ui/theme/Spacing.kt` | §5 |
 | Motion scheme, springs, transitions | `ui/theme/Motion.kt` | §7, §10.6 |
-| Floating pill bar, rail | `ui/navigation/` | §10 |
+| Flat nav bar, rail | `ui/navigation/` | §10 |
 | Player/sheet morph, mini player | `ui/components/` | §13 |
 
 Two things to keep from that audit verbatim: the **shape floor of 16dp** and the **spring set in
