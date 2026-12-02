@@ -83,8 +83,10 @@ lint stays at its default severity.
 
 ## Looking at the UI
 
-There is no emulator here. To see a screen, render its `@Preview` with the
-Android CLI (the `android-cli` skill documents the rest):
+Two ways, in this order.
+
+**Previews, always.** Render the `@Preview` composables (the `android-cli`
+skill documents the rest):
 
 ```bash
 android preview list app                                  # fully-qualified names
@@ -100,6 +102,22 @@ Any UI change ships at least one `@Preview` for each state it adds (empty,
 populated, error; light and dark), sized for a phone, beside the composable it
 shows. Previews are debug tooling already in the build, not app behaviour.
 
+**A device, when there is one.** This sandbox cannot start an emulator (no
+`/dev/kvm`), but it shares localhost with the machine, so an emulator the human
+started is reachable. Check `adb devices` first; when a device is listed:
+
+```bash
+android run --apks=app/build/outputs/apk/debug/app-debug.apk   # install + launch
+android layout                                                 # JSON tree on screen
+android screen capture -o shot.png                             # then read_image it
+adb shell input tap <x> <y>                                    # coordinates from layout
+```
+
+The device is shared and stateful. One job at a time drives it, nothing may wipe
+its data, and you force-stop what you installed when you finish
+(`adb shell am force-stop com.liftinghub`). If no device is listed, use previews
+and say so; never claim you tapped through a flow you could not.
+
 ## Reference UI
 
 The product's look is inspired by another app. Its screenshots live in
@@ -109,6 +127,11 @@ changing a screen, open the relevant ones with `read_image` and match their
 layout, density, spacing and motion — except where `DESIGN.md` decides
 otherwise. Never copy text, assets or code from it; match the feel, not the
 file.
+
+When a device is up and the reference APK is in that folder, you may run it
+(`android run --apks=design/reference/<file>.apk`) and look at it with
+`android layout` and `android screen capture`. Force-stop it when you finish so
+the next job finds a clean device.
 
 ## Do not touch
 

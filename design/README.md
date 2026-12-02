@@ -8,9 +8,11 @@ gitignored: never commit third-party screenshots, APKs or assets to this repo.
 - `reference/<screen>-<state>.png` — phone-sized screenshots, one per screen and
   state (home, list, detail, sheet, empty, error; light and dark). Capture at a
   phone ratio so proportions match the app you are copying.
-- `reference/*.apk` — the reference app itself, if you have it. This machine has
-  no emulator and no `/dev/kvm`, so an APK cannot be navigated here. It is still
-  useful for extracting colours, dimensions and strings statically
+- `reference/*.apk` — the reference app itself, if you have it. Agents cannot
+  start an emulator, but when you have one running (`android emulator start
+  Pixel_10`) they can install and drive the APK with `android run
+  --apks=design/reference/<file>.apk` and inspect it with `android layout` and
+  `android screen capture`. Without a device it is still useful statically
   (`aapt2 dump resources`, `aapt2 dump badging`).
 
 ## How agents use it
