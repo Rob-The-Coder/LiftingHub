@@ -47,5 +47,8 @@ factory/jobs/
 # Agent harness stays on this machine
 .dsh/
 
+# Third-party reference material (screenshots, APKs) stays local
+design/reference/
+
 # graphify
 graphify-out/

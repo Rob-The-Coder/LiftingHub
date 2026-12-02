@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Print the exact provider and model for every agent one job will spawn.
+
+Usage: agents <job-id>
+
+Reviewers come from job.json `agents.reviewers`, which factory/bin/route wrote
+from config.json's routing table, so a medium or high risk job really does run
+its code review on the stronger model. intake, spec-writer, builder and approver
+come from their agent file's `model:` frontmatter.
+
+The orchestrator passes these strings to `subagent` verbatim. A spawn that
+omits `model` silently runs the child on the orchestrator's own model instead,
+which is why this exists.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+FACTORY = REPO / "factory"
+AGENTS = REPO / ".dsh" / "agents"
+CONFIG = json.loads((FACTORY / "config.json").read_text())
+
+ROLES = ["intake", "spec-writer", "builder", "approver"]
+REVIEW_ORDER = ["code", "security", "ux", "ui"]
+
+
+def die(msg):
+    print(f"agents: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def frontmatter_model(role):
+    path = AGENTS / f"{role}.md"
+    if not path.exists():
+        return None
+    text = path.read_text()
+    block = re.match(r"^---\n(.*?)\n---", text, re.S)
+    if not block:
+        return None
+    m = re.search(r"^model:\s*(\S+)\s*$", block.group(1), re.M)
+    return m.group(1) if m else None
+
+
+def main(argv):
+    if len(argv) != 1:
+        die("usage: agents <job-id>")
+    job_id = argv[0]
+    path = FACTORY / "jobs" / job_id / "job.json"
+    if not path.exists():
+        die(f"no job {job_id}")
+    job = json.loads(path.read_text())
+    provider = CONFIG["provider"]
+
+    rows = []
+    for role in ROLES:
+        model = frontmatter_model(role)
+        rows.append((role, model))
+
+    reviewers = (job.get("agents") or {}).get("reviewers") or {}
+    ordered = [r for r in REVIEW_ORDER if r in reviewers]
+    ordered += [r for r in reviewers if r not in ordered]
+    for r in ordered:
+        rows.append((f"reviewer-{r}", reviewers[r]))
+
+    if not reviewers:
+        print(f"{job_id}: not routed yet (run factory/bin/route {job_id})", file=sys.stderr)
+
+    number = job_id.split("-", 1)[0]
+    width = max(len(f"{role}-{number}") for role, _ in rows)
+    missing = False
+    for role, model in rows:
+        name = f"{role}-{number}" if role != "intake" else f"intake-{number}"
+        if not model:
+            missing = True
+            print(f"{name.ljust(width)}  {provider}  -", file=sys.stderr)
+            continue
+        print(f"{name.ljust(width)}  {provider}  {model}")
+    if missing:
+        die("a role has no model: frontmatter; fix the agent file")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

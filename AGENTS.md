@@ -93,11 +93,22 @@ android preview render --output <dir> --component-tree \
 ```
 
 `--component-tree` also writes a JSON tree with bounds and semantics, which is
-the cheapest way to check touch targets and labels.
+the cheapest way to check touch targets and labels. The PNG is not visible
+through `Read`: call `read_image` on it to see the screen.
 
 Any UI change ships at least one `@Preview` for each state it adds (empty,
 populated, error; light and dark), sized for a phone, beside the composable it
 shows. Previews are debug tooling already in the build, not app behaviour.
+
+## Reference UI
+
+The product's look is inspired by another app. Its screenshots live in
+`design/reference/` in the main checkout (gitignored: third-party material is
+never committed), and the folder's README says how they are captured. Before
+changing a screen, open the relevant ones with `read_image` and match their
+layout, density, spacing and motion — except where `DESIGN.md` decides
+otherwise. Never copy text, assets or code from it; match the feel, not the
+file.
 
 ## Do not touch
 
