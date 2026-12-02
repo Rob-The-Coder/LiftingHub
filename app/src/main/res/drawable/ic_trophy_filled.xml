@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A solid trophy: cup, two ring handles, stem and base. Black is the one colour a vector
+     drawable can carry; Icon(tint = ...) recolours it to the tab's icon role. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6,3H18V9.6C18,12.91 15.31,15.6 12,15.6C8.69,15.6 6,12.91 6,9.6Z
+            M10.8,14.4H13.2V18.4H10.8Z
+            M7.2,18H16.8A1.5,1.5 0,0 1,16.8,21H7.2A1.5,1.5 0,0 1,7.2,18Z
+            M6,3.6A3,3 0,0 0,6,9.6L6,7.8A1.2,1.2 0,0 1,6,5.4Z
+            M18,3.6A3,3 0,0 1,18,9.6L18,7.8A1.2,1.2 0,0 0,18,5.4Z" />
+</vector>

@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LiftingHub</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_plan">Plan</string>
+    <string name="nav_comp">Comp</string>
+    <string name="nav_exercises">Exercises</string>
+    <string name="comp_title">Competitions</string>
+    <string name="plan_not_built">Training plans are not built yet.</string>
+    <string name="comp_not_built">Competitions are not built yet.</string>
 </resources>
