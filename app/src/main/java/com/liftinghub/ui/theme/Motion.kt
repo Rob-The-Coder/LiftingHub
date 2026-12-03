@@ -12,9 +12,6 @@ val AppMotion: MotionScheme = MotionScheme.expressive()
 
 /** DESIGN §6.1: the springs that matter, on top of the scheme. */
 object AppSprings {
-    /** The nav capsule appearing on the selected tab. Settles around 120ms. */
-    val navBar = spring<Float>(dampingRatio = 0.9f, stiffness = 1800f)
-
     /** Rail / panel width. Settles around 250ms. */
     val panel = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
 
