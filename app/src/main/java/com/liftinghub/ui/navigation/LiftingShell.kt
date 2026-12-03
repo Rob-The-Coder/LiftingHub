@@ -6,6 +6,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,14 +42,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -209,6 +218,8 @@ private fun NavBar(
     destination: Destination,
     onSelect: (Destination) -> Unit,
     modifier: Modifier = Modifier,
+    heldTab: Destination? = null,
+    heldInteractionSource: MutableInteractionSource? = null,
 ) {
     // The bar is the page: full width on `surface`, no fill, no shadow and no margins.
     Row(
@@ -226,6 +237,7 @@ private fun NavBar(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
+                interactionSource = if (entry == heldTab) heldInteractionSource else null,
             )
         }
     }
@@ -238,7 +250,12 @@ private fun NavTab(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    interactionSource: MutableInteractionSource? = null,
 ) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val focused by source.collectIsFocusedAsState()
+    val hovered by source.collectIsHoveredAsState()
     val iconColor by animateColorAsState(
         targetValue = if (selected) {
             MaterialTheme.colorScheme.onSecondaryContainer
@@ -264,12 +281,26 @@ private fun NavTab(
         animationSpec = AppSprings.navBar,
         label = "navCapsule",
     )
+    // Press, focus and hover paint inside the capsule, independent of the capsule's own fade,
+    // so an unselected tab answers a finger too. The spring's overshoot is clamped away.
+    val pressLayerColor = if (selected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val pressProgress by animateFloatAsState(
+        targetValue = if (pressed || focused || hovered) 1f else 0f,
+        animationSpec = AppSprings.press,
+        label = "navPressLayer",
+    )
 
     Column(
         modifier = modifier.selectable(
             selected = selected,
-            onClick = onClick,
+            interactionSource = source,
+            indication = null,
             role = Role.Tab,
+            onClick = onClick,
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(
@@ -290,6 +321,16 @@ private fun NavTab(
                         scaleY = capsuleProgress
                     }
                     .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        color = pressLayerColor.copy(
+                            alpha = (pressProgress * Metrics.navPressLayerAlpha).coerceIn(0f, 1f),
+                        ),
+                        shape = CircleShape,
+                    ),
             )
             TabGlyph(
                 icon = if (selected) entry.filledIcon else entry.outlinedIcon,
@@ -348,6 +389,26 @@ private fun BarPreview(destination: Destination) {
             destination = destination,
             onSelect = {},
             modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+@Composable
+private fun HeldBarPreview(destination: Destination, held: Destination) {
+    val heldInteractionSource = remember { MutableInteractionSource() }
+    LaunchedEffect(heldInteractionSource) {
+        // The source has no replay: wait a frame so the tab's collector is listening before
+        // the press is emitted.
+        withFrameNanos { }
+        heldInteractionSource.emit(PressInteraction.Press(Offset.Zero))
+    }
+    PreviewSurface {
+        NavBar(
+            destination = destination,
+            onSelect = {},
+            modifier = Modifier.align(Alignment.BottomCenter),
+            heldTab = held,
+            heldInteractionSource = heldInteractionSource,
         )
     }
 }
@@ -413,6 +474,22 @@ private fun NavBarDarkCompPreview() {
 private fun NavBarDarkExercisesPreview() {
     LiftingHubTheme(darkTheme = true) {
         BarPreview(destination = Destination.Exercises)
+    }
+}
+
+@Preview(name = "Nav bar light, Plan pressed", showBackground = true)
+@Composable
+private fun NavBarLightPlanPressedPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        HeldBarPreview(destination = Destination.Home, held = Destination.Plan)
+    }
+}
+
+@Preview(name = "Nav bar dark, Plan pressed", showBackground = true)
+@Composable
+private fun NavBarDarkPlanPressedPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        HeldBarPreview(destination = Destination.Plan, held = Destination.Plan)
     }
 }
 

@@ -67,6 +67,9 @@ object Metrics {
     val navCapsuleHeight = 35.dp
     val navIconLabelGap = Spacing.xxs
 
+    /** The tab's press state layer, painted inside the capsule: M3's pressed opacity. */
+    val navPressLayerAlpha = 0.12f
+
     // Sheet (DESIGN §10.5)
     val sheetTopRadius = 32.dp
 
