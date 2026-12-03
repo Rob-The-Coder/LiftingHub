@@ -274,11 +274,11 @@ private fun NavTab(
         animationSpec = AppMotion.defaultEffectsSpec<Color>(),
         label = "navLabel",
     )
-    // One spring fades and scales the capsule where it is. The capsule box is always in the
-    // layout, so the selection never shifts the icon or the label.
+    // The scheme's spatial spring fades the capsule in place, at full size, in both directions.
+    // The capsule box is always in the layout, so the selection never shifts the icon or the label.
     val capsuleProgress by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = AppSprings.navBar,
+        animationSpec = AppMotion.defaultSpatialSpec<Float>(),
         label = "navCapsule",
     )
     // Press, focus and hover paint inside the capsule, independent of the capsule's own fade,
@@ -324,8 +324,6 @@ private fun NavTab(
                     .matchParentSize()
                     .graphicsLayer {
                         alpha = capsuleProgress
-                        scaleX = capsuleProgress
-                        scaleY = capsuleProgress
                     }
                     .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
             )
