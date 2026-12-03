@@ -70,6 +70,9 @@ object Metrics {
     /** The tab's press state layer, painted inside the capsule: M3's pressed opacity. */
     val navPressLayerAlpha = 0.12f
 
+    /** The glyph's scale at the far end of the outlined↔filled swap. */
+    val navGlyphSwapScale = 0.85f
+
     // Sheet (DESIGN §10.5)
     val sheetTopRadius = 32.dp
 

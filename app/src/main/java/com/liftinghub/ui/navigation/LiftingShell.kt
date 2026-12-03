@@ -293,6 +293,13 @@ private fun NavTab(
         animationSpec = AppSprings.press,
         label = "navPressLayer",
     )
+    // One float swaps the two glyphs: the outgoing one fades and shrinks out in place while the
+    // incoming one fades and grows in, so the box never changes size.
+    val glyphProgress by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = AppMotion.fastEffectsSpec<Float>(),
+        label = "navGlyph",
+    )
 
     Column(
         modifier = modifier.selectable(
@@ -332,10 +339,31 @@ private fun NavTab(
                         shape = CircleShape,
                     ),
             )
-            TabGlyph(
-                icon = if (selected) entry.filledIcon else entry.outlinedIcon,
-                tint = iconColor,
-            )
+            Box(
+                modifier = Modifier.size(Metrics.iconSize),
+                contentAlignment = Alignment.Center,
+            ) {
+                TabGlyph(
+                    icon = entry.outlinedIcon,
+                    tint = iconColor,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = 1f - glyphProgress
+                        scaleX = 1f - (1f - Metrics.navGlyphSwapScale) * glyphProgress
+                        scaleY = 1f - (1f - Metrics.navGlyphSwapScale) * glyphProgress
+                    },
+                )
+                TabGlyph(
+                    icon = entry.filledIcon,
+                    tint = iconColor,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = glyphProgress
+                        scaleX = Metrics.navGlyphSwapScale +
+                            (1f - Metrics.navGlyphSwapScale) * glyphProgress
+                        scaleY = Metrics.navGlyphSwapScale +
+                            (1f - Metrics.navGlyphSwapScale) * glyphProgress
+                    },
+                )
+            }
         }
         Text(
             text = stringResource(entry.label),
@@ -348,20 +376,20 @@ private fun NavTab(
 }
 
 @Composable
-private fun TabGlyph(icon: TabIcon, tint: Color) {
+private fun TabGlyph(icon: TabIcon, tint: Color, modifier: Modifier = Modifier) {
     when (icon) {
         is TabIcon.Vector -> Icon(
             imageVector = icon.image,
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(Metrics.iconSize),
+            modifier = modifier.size(Metrics.iconSize),
         )
 
         is TabIcon.Drawable -> Icon(
             painter = painterResource(icon.id),
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(Metrics.iconSize),
+            modifier = modifier.size(Metrics.iconSize),
         )
     }
 }
