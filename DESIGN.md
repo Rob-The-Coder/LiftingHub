@@ -209,7 +209,7 @@ MaterialExpressiveTheme(
 
 | Where | Spec | Settles |
 | --- | --- | --- |
-| Nav capsule fade in place | `motionScheme.defaultSpatialSpec()` | expressive |
+| Nav capsule narrowing and glyph swap | `motionScheme.defaultSpatialSpec()` | expressive |
 | Rail / panel width | `spring(0.82f, 380f)` | ~250ms |
 | Press feedback, morph return | `spring(0.6f, 500f)` | ~300ms, ~9% overshoot |
 | Scheme colour change | `motionScheme.defaultEffectsSpec()` | expressive |
@@ -267,9 +267,12 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
 - **Selection is a capsule behind the icon only** — 58 × 35, full radius, `secondaryContainer` with
   the icon on `onSecondaryContainer`; the selected label reads `onSurface` on the page, unselected
   icons and labels stay `onSurfaceVariant`. The capsule is decoration: icons and labels hold their
-  position, so nothing shifts when the tab changes. On a change the old capsule fades out in place at
-  its full 58 × 35 size and the new one fades in (`motionScheme.defaultSpatialSpec()`, alpha only);
-  nothing travels between tabs.
+  position, so nothing shifts when the tab changes. On a change the old capsule collapses
+  horizontally toward its centre as it fades and the new one grows back out of it, its height pinned
+  at 35 and its width re-measured on the same `motionScheme.defaultSpatialSpec()` float that drives
+  its alpha, so the stadium's radius stays true instead of being squashed by a scale. The glyph
+  swaps outlined ↔ filled on that same spec: the outgoing one shrinks to 0.8 as it fades, the
+  incoming one grows back from 0.8. Nothing travels between tabs.
 - **Adding a lift lives on the Exercises screen**, not in the bar: its tile → sheet → "Add to today"
   path. The shell has no separate circular action.
 - **Wide: rail** at 96dp collapsed / 220dp expanded, width animated `spring(0.82, 380)`, selected
