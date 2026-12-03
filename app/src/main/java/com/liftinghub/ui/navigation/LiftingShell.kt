@@ -274,14 +274,14 @@ private fun NavTab(
         animationSpec = AppMotion.defaultEffectsSpec<Color>(),
         label = "navLabel",
     )
-    // The scheme's spatial spring fades the capsule in place, at full size, in both directions.
-    // The capsule box is always in the layout, so the selection never shifts the icon or the label.
+    // The scheme's spatial spring narrows the capsule toward its centre as it fades, in both
+    // directions. Its box is always in the layout, so the selection never shifts icon or label.
     val capsuleProgress by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = AppMotion.defaultSpatialSpec<Float>(),
         label = "navCapsule",
     )
-    // Press, focus and hover paint inside the capsule, independent of the capsule's own fade,
+    // Press, focus and hover paint inside the capsule, independent of the capsule's own fill,
     // so an unselected tab answers a finger too. The spring's overshoot is clamped away.
     val pressLayerColor = if (selected) {
         MaterialTheme.colorScheme.onSecondaryContainer
@@ -297,7 +297,7 @@ private fun NavTab(
     // incoming one fades and grows in, so the box never changes size.
     val glyphProgress by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = AppMotion.fastEffectsSpec<Float>(),
+        animationSpec = AppMotion.defaultSpatialSpec<Float>(),
         label = "navGlyph",
     )
 
@@ -321,7 +321,10 @@ private fun NavTab(
         ) {
             Box(
                 modifier = Modifier
-                    .matchParentSize()
+                    .size(
+                        width = Metrics.navCapsuleWidth * capsuleProgress,
+                        height = Metrics.navCapsuleHeight,
+                    )
                     .graphicsLayer {
                         alpha = capsuleProgress
                     }
