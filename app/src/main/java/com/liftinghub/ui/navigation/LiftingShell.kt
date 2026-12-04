@@ -63,6 +63,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -283,6 +285,7 @@ private fun NavTab(
     interactionSource: MutableInteractionSource? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
+    val hapticFeedback = LocalHapticFeedback.current
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
     val hovered by source.collectIsHoveredAsState()
@@ -339,7 +342,11 @@ private fun NavTab(
             interactionSource = source,
             indication = null,
             role = Role.Tab,
-            onClick = onClick,
+            onClick = {
+                // The selection tick: the tap is accepted here, and the call has no visible output.
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                onClick()
+            },
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(

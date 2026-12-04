@@ -4,12 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -80,6 +84,39 @@ class NavBarTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    /** Records every haptic the shell asks for, in order, so a tick can be counted and typed. */
+    private class RecordingHapticFeedback : HapticFeedback {
+        val performed = mutableListOf<HapticFeedbackType>()
+
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            performed += hapticFeedbackType
+        }
+    }
+
+    /** [show] with a recording haptic installed over the whole shell. */
+    private fun showRecording(): RecordingHapticFeedback {
+        val haptics = RecordingHapticFeedback()
+        compose.setContent {
+            LiftingHubTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    LiftingShell()
+                }
+            }
+        }
+        compose.waitForIdle()
+        return haptics
+    }
+
+    private fun assertOneMoreTick(haptics: RecordingHapticFeedback, before: Int, message: String) {
+        compose.waitForIdle()
+        assertEquals("$message ticks exactly once", before + 1, haptics.performed.size)
+        assertEquals(
+            "$message uses the selection tick",
+            HapticFeedbackType.ToggleOn,
+            haptics.performed.last(),
+        )
     }
 
     private fun label(@StringRes id: Int): String = compose.activity.getString(id)
@@ -505,5 +542,75 @@ class NavBarTest {
             0,
             shot.countExact(unselected, scheme.onSecondaryContainer),
         )
+    }
+
+    @Test
+    fun `a plain render records no selection tick`() {
+        val haptics = showRecording()
+
+        assertTrue("an untouched bar must be silent", haptics.performed.isEmpty())
+    }
+
+    @Test
+    fun `each tab tap ticks once and still swaps the screen`() {
+        val haptics = showRecording()
+        val screens = listOf(
+            R.string.nav_plan to R.string.plan_not_built,
+            R.string.nav_comp to R.string.comp_title,
+            R.string.nav_exercises to null,
+        )
+
+        screens.forEach { (destination, marker) ->
+            val before = haptics.performed.size
+            tab(destination).performClick()
+            assertOneMoreTick(haptics, before, label(destination))
+
+            tab(destination).assertIsSelected()
+            if (marker != null) {
+                compose.onNodeWithText(label(marker)).assertExists()
+            } else {
+                // The Exercises screen lists the catalogue; "Snatch" is its first lift.
+                compose.onNodeWithText("Snatch").assertExists()
+            }
+        }
+
+        // And back to Home: the tap is a normal switch by now, so it ticks like the other three.
+        val beforeHome = haptics.performed.size
+        tab(R.string.nav_home).performClick()
+        assertOneMoreTick(haptics, beforeHome, label(R.string.nav_home))
+
+        tab(R.string.nav_home).assertIsSelected()
+        compose.onNodeWithText("Today").assertExists()
+    }
+
+    @Test
+    fun `tapping the selected tab ticks once and stays on its screen`() {
+        val haptics = showRecording()
+        val before = haptics.performed.size
+
+        tab(R.string.nav_home).performClick()
+        assertOneMoreTick(haptics, before, "Home")
+
+        tab(R.string.nav_home).assertIsSelected()
+        compose.onNodeWithText("Today").assertExists()
+    }
+
+    @Test
+    fun `a held finger records nothing`() {
+        val haptics = showRecording()
+        val plan = compose.onNode(hasText(label(R.string.nav_plan)) and isSelectable())
+
+        plan.performTouchInput { down(center) }
+        compose.waitForIdle()
+        assertTrue("a finger down must not tick", haptics.performed.isEmpty())
+
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.waitForIdle()
+        assertTrue("a held finger must not tick", haptics.performed.isEmpty())
+
+        plan.performTouchInput { cancel() }
+        compose.waitForIdle()
+        assertTrue("a cancelled press must not tick", haptics.performed.isEmpty())
+        tab(R.string.nav_home).assertIsSelected()
     }
 }
