@@ -262,16 +262,18 @@ private fun NavTab(
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = AppMotion.defaultEffectsSpec<Color>(),
+        animationSpec = AppMotion.defaultSpatialSpec<Color>(),
         label = "navIcon",
     )
+    // The selection tint rides the capsule's own spec, so the icon, the label and the pill settle
+    // together.
     val labelColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.onSurface
+            MaterialTheme.colorScheme.onSecondaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
-        animationSpec = AppMotion.defaultEffectsSpec<Color>(),
+        animationSpec = AppMotion.defaultSpatialSpec<Color>(),
         label = "navLabel",
     )
     // The scheme's spatial spring narrows the capsule toward its centre as it fades, in both
