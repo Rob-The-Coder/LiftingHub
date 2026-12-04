@@ -2,8 +2,14 @@ package com.liftinghub.ui.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -112,8 +118,10 @@ private enum class Destination(
 
 /**
  * The phone shell: a flat, full-width four-tab bar on the app surface, one tab per
- * [Destination], with a stadium capsule behind the selected icon only.
+ * [Destination], with a stadium capsule behind the selected icon only. The page area cross-fades
+ * when the selected tab changes.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LiftingShell() {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
@@ -139,25 +147,44 @@ fun LiftingShell() {
                 .padding(bottom = Metrics.navBarHeight + Spacing.xxs),
         ) {
             Box(modifier = Modifier.weight(1f)) {
-                when (destination) {
-                    Destination.Home -> TodayScreen(
-                        session = session,
-                        onRequestAddLift = { selectedOrdinal = Destination.Exercises.ordinal },
-                        onLogSet = { lift -> session.logSet(lift) },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                // DESIGN §6.2: the page area cross-fades, scale and fade mirrored in and out.
+                AnimatedContent(
+                    targetState = destination,
+                    transitionSpec = {
+                        fadeIn(animationSpec = AppMotion.fastEffectsSpec<Float>()) +
+                            scaleIn(
+                                animationSpec = AppMotion.fastSpatialSpec<Float>(),
+                                initialScale = PageTransitionScale,
+                            ) togetherWith
+                            fadeOut(animationSpec = AppMotion.fastEffectsSpec<Float>()) +
+                            scaleOut(
+                                animationSpec = AppMotion.fastSpatialSpec<Float>(),
+                                targetScale = PageTransitionScale,
+                            )
+                    },
+                    label = "page",
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    when (page) {
+                        Destination.Home -> TodayScreen(
+                            session = session,
+                            onRequestAddLift = { selectedOrdinal = Destination.Exercises.ordinal },
+                            onLogSet = { lift -> session.logSet(lift) },
+                            modifier = Modifier.fillMaxSize(),
+                        )
 
-                    Destination.Plan -> PlanScreen(modifier = Modifier.fillMaxSize())
+                        Destination.Plan -> PlanScreen(modifier = Modifier.fillMaxSize())
 
-                    Destination.Comp -> CompScreen(modifier = Modifier.fillMaxSize())
+                        Destination.Comp -> CompScreen(modifier = Modifier.fillMaxSize())
 
-                    Destination.Exercises -> LiftsScreen(
-                        onAddToSession = { lift ->
-                            session.add(lift)
-                            selectedOrdinal = Destination.Home.ordinal
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                        Destination.Exercises -> LiftsScreen(
+                            onAddToSession = { lift ->
+                                session.add(lift)
+                                selectedOrdinal = Destination.Home.ordinal
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
         }
@@ -169,6 +196,9 @@ fun LiftingShell() {
         )
     }
 }
+
+/** DESIGN §6.2: a page enters and leaves at 0.96 of its size, scaled about its centre. */
+private const val PageTransitionScale = 0.96f
 
 /**
  * The session survives rotation and process death. Only the lift name and the two counts are
