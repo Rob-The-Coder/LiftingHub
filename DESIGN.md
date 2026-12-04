@@ -65,7 +65,7 @@ item and validate (§2.3).
 | Page background | `surface` |
 | Chrome: sheets, floating controls | `surfaceContainer` (the nav bar is unfilled, on `surface`) |
 | Cards, sheet content | `surfaceContainerLow` / `surfaceContainerHigh` |
-| Selection, active pill | `secondaryContainer` / `onSecondaryContainer` |
+| Selection: active pill, its icon and label | `secondaryContainer` / `onSecondaryContainer` |
 | Body text | `onSurface` |
 | Secondary text, icons | `onSurfaceVariant` |
 | The one accent region | `primaryContainer` / `onPrimaryContainer` |
@@ -265,14 +265,15 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
   container, no shadow, no side margins, no divider. Four equal quarters; each tab is a full-height
   target (`Role.Tab`) with its icon above its label, both always visible, label `labelLarge`.
 - **Selection is a capsule behind the icon only** — 58 × 35, full radius, `secondaryContainer` with
-  the icon on `onSecondaryContainer`; the selected label reads `onSurface` on the page, unselected
-  icons and labels stay `onSurfaceVariant`. The capsule is decoration: icons and labels hold their
-  position, so nothing shifts when the tab changes. On a change the old capsule collapses
-  horizontally toward its centre as it fades and the new one grows back out of it, its height pinned
-  at 35 and its width re-measured on the same `motionScheme.defaultSpatialSpec()` float that drives
-  its alpha, so the stadium's radius stays true instead of being squashed by a scale. The glyph
-  swaps outlined ↔ filled on that same spec: the outgoing one shrinks to 0.8 as it fades, the
-  incoming one grows back from 0.8. Nothing travels between tabs.
+  the icon and the label on `onSecondaryContainer`; unselected icons and labels stay
+  `onSurfaceVariant`. The capsule is decoration: icons and labels hold their position, so nothing
+  shifts when the tab changes. On a change the old capsule collapses horizontally toward its centre
+  as it fades and the new one grows back out of it, its height pinned at 35 and its width
+  re-measured on the same `motionScheme.defaultSpatialSpec()` float that drives its alpha, so the
+  stadium's radius stays true instead of being squashed by a scale. The glyph swaps outlined ↔
+  filled on that same spec: the outgoing one shrinks to 0.8 as it fades, the incoming one grows back
+  from 0.8. The icon's and the label's colour ride that spec too, so the tint lands with the capsule
+  rather than ahead of it. Nothing travels between tabs.
 - **Adding a lift lives on the Exercises screen**, not in the bar: its tile → sheet → "Add to today"
   path. The shell has no separate circular action.
 - **Wide: rail** at 96dp collapsed / 220dp expanded, width animated `spring(0.82, 380)`, selected
