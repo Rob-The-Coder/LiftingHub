@@ -63,6 +63,10 @@ object Metrics {
 
     // Navigation shell (DESIGN §9)
     val navBarHeight = 72.dp
+
+    /** The static top bar's content height, below the status-bar strip (DESIGN §11). */
+    val topBarHeight = 64.dp
+
     val navCapsuleWidth = 58.dp
     val navCapsuleHeight = 35.dp
     val navIconLabelGap = Spacing.xxs
@@ -78,6 +82,19 @@ object Metrics {
 
     /** The sheet separates by tier and shape, so it carries no tonal elevation. */
     val sheetTonalElevation = 0.dp
+
+    // Profile sheet (DESIGN §2.2, §10)
+    /** The identity medallion: the sheet's one saturated accent region. */
+    val profileBadgeSize = 64.dp
+
+    /** The person glyph centred in the medallion. */
+    val profileBadgeGlyph = 32.dp
+
+    /** A row card's minimum height, so a short label still reads as a target. */
+    val profileRowMinHeight = 56.dp
+
+    /** A row card's horizontal inset, between the card edge and its glyph. */
+    val profileRowHorizontal = 20.dp
 
     // Progress (DESIGN §10.4)
     val progressThickness = 6.dp
