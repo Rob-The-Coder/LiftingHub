@@ -17,8 +17,8 @@ import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Spacing
 
 /**
- * A placeholder for competitions: the heading and one honest line saying it is not built.
- * The real screen gets its own backlog item.
+ * A placeholder for competitions: one honest line saying it is not built. The shell's top bar
+ * carries the page title. The real screen gets its own backlog item.
  */
 @Composable
 fun CompScreen(modifier: Modifier = Modifier) {
@@ -26,11 +26,6 @@ fun CompScreen(modifier: Modifier = Modifier) {
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
     ) {
-        Text(
-            stringResource(R.string.comp_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
         Text(
             stringResource(R.string.comp_not_built),
             style = MaterialTheme.typography.bodyMedium,

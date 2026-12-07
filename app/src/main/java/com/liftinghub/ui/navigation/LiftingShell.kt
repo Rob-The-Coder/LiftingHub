@@ -40,18 +40,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.List
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,6 +76,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
+import com.liftinghub.ui.components.AppSheet
+import com.liftinghub.ui.components.ProfileSheetContent
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.screens.CompScreen
@@ -93,25 +100,30 @@ private sealed interface TabIcon {
 
 private enum class Destination(
     @StringRes val label: Int,
+    @StringRes val title: Int,
     val filledIcon: TabIcon,
     val outlinedIcon: TabIcon,
 ) {
     Home(
+        R.string.nav_home,
         R.string.nav_home,
         TabIcon.Vector(Icons.Filled.Home),
         TabIcon.Vector(Icons.Outlined.Home),
     ),
     Plan(
         R.string.nav_plan,
+        R.string.nav_plan,
         TabIcon.Vector(Icons.Filled.DateRange),
         TabIcon.Vector(Icons.Outlined.DateRange),
     ),
     Comp(
         R.string.nav_comp,
+        R.string.comp_title,
         TabIcon.Drawable(R.drawable.ic_trophy_filled),
         TabIcon.Drawable(R.drawable.ic_trophy_outlined),
     ),
     Exercises(
+        R.string.nav_exercises,
         R.string.nav_exercises,
         TabIcon.Vector(Icons.Filled.List),
         TabIcon.Vector(Icons.Outlined.List),
@@ -119,15 +131,16 @@ private enum class Destination(
 }
 
 /**
- * The phone shell: a flat, full-width four-tab bar on the app surface, one tab per
- * [Destination], with a stadium capsule behind the selected icon only. The page area cross-fades
- * when the selected tab changes.
+ * The phone shell: a static top bar with the page title and an account action on
+ * `surfaceContainer`, then the page, and a flat four-tab bar pinned to the bottom with one tab
+ * per [Destination]. The page area cross-fades when the selected tab changes.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LiftingShell() {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
+    var profileOpen by rememberSaveable { mutableStateOf(false) }
 
     val session = rememberSaveable(saver = SessionSaver) { mutableStateListOf<SessionLift>() }
 
@@ -140,15 +153,25 @@ fun LiftingShell() {
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                    ),
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                 )
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.md)
                 .padding(bottom = Metrics.navBarHeight + Spacing.xxs),
         ) {
-            Box(modifier = Modifier.weight(1f)) {
+            TopBar(
+                destination = destination,
+                onProfileClick = { profileOpen = true },
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(
+                        start = Spacing.screenHorizontal,
+                        top = Spacing.xs,
+                        end = Spacing.screenHorizontal,
+                    ),
+            ) {
                 // DESIGN §6.2: the page area cross-fades, scale and fade mirrored in and out.
                 AnimatedContent(
                     targetState = destination,
@@ -196,6 +219,56 @@ fun LiftingShell() {
             onSelect = { selectedOrdinal = it.ordinal },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+
+        if (profileOpen) {
+            AppSheet(onDismiss = { profileOpen = false }) {
+                ProfileSheetContent()
+            }
+        }
+    }
+}
+
+/**
+ * DESIGN §11: the static top bar. The surface runs to the window's top edge and covers the
+ * status-bar strip, while the row below it holds the page title at the left and the one account
+ * action at the right. No scroll behaviour, no logo, no elevation.
+ */
+@Composable
+private fun TopBar(
+    destination: Destination,
+    onProfileClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                .fillMaxWidth()
+                .height(Metrics.topBarHeight)
+                .padding(horizontal = Spacing.screenHorizontal),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(destination.title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
+                onClick = onProfileClick,
+                modifier = Modifier.size(Metrics.touchTarget),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AccountCircle,
+                    contentDescription = stringResource(R.string.profile),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(Metrics.iconSize),
+                )
+            }
+        }
     }
 }
 
@@ -482,6 +555,15 @@ private fun HeldBarPreview(destination: Destination, held: Destination) {
     }
 }
 
+@Composable
+private fun TopBarPreview(destination: Destination) {
+    PreviewSurface {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopBar(destination = destination, onProfileClick = {})
+        }
+    }
+}
+
 @Preview(name = "Nav bar light, Home", showBackground = true)
 @Composable
 private fun NavBarLightHomePreview() {
@@ -569,5 +651,29 @@ private fun ShellLightPreview() {
         PreviewSurface {
             LiftingShell()
         }
+    }
+}
+
+@Preview(name = "Top bar light, Home", showBackground = true)
+@Composable
+private fun TopBarLightHomePreview() {
+    LiftingHubTheme(darkTheme = false) {
+        TopBarPreview(destination = Destination.Home)
+    }
+}
+
+@Preview(name = "Top bar dark, Home", showBackground = true)
+@Composable
+private fun TopBarDarkHomePreview() {
+    LiftingHubTheme(darkTheme = true) {
+        TopBarPreview(destination = Destination.Home)
+    }
+}
+
+@Preview(name = "Top bar light, Comp", showBackground = true)
+@Composable
+private fun TopBarLightCompPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        TopBarPreview(destination = Destination.Comp)
     }
 }
