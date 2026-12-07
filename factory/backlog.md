@@ -113,7 +113,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   person glyph — compare spacing, silhouette and the medallion's saturated fill, never copy.
   Force-stop com.liftinghub and
   com.metrolist.music when done.
-- [x] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing. → 013-persist-training-session
+- [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
 - [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
 - [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
 - [ ] Add a Stats screen with a period selector (1 week, 1 month, 3 months) and an overview of sessions, sets and total tonnage for the selected period. It is reached from the profile sheet's inert "Statistics" row: wire that row to open it.
