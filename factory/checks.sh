@@ -29,6 +29,18 @@ if [ -z "${ANDROID_USER_HOME:-}" ] && [ -d "$main/.android-home" ]; then
   export ANDROID_USER_HOME="$main/.android-home"
 fi
 
+# The sandbox has no `java` on PATH, so Gradle refuses to start. Fall back to
+# a JDK installed under the user's ~/.jdks when JAVA_HOME and PATH both lack one.
+if [ -z "${JAVA_HOME:-}" ] && ! command -v java >/dev/null 2>&1; then
+  for jdk in "$HOME"/.jdks/*/; do
+    if [ -x "$jdk/bin/java" ]; then
+      export JAVA_HOME="${jdk%/}"
+      export PATH="$JAVA_HOME/bin:$PATH"
+      break
+    fi
+  done
+fi
+
 # --no-daemon plus the in-process Kotlin strategy (README, "Headless builds"):
 # a gate must not leave build daemons behind after its worktree is removed.
 ./gradlew --no-daemon --console=plain \
