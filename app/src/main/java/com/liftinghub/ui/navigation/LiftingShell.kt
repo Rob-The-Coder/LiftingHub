@@ -63,8 +63,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -73,6 +71,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
+import com.liftinghub.ui.haptics.AppHaptic
+import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.screens.CompScreen
 import com.liftinghub.ui.screens.LiftsScreen
 import com.liftinghub.ui.screens.PlanScreen
@@ -285,7 +285,7 @@ private fun NavTab(
     interactionSource: MutableInteractionSource? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    val hapticFeedback = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val pressed by source.collectIsPressedAsState()
     val focused by source.collectIsFocusedAsState()
     val hovered by source.collectIsHoveredAsState()
@@ -343,8 +343,9 @@ private fun NavTab(
             indication = null,
             role = Role.Tab,
             onClick = {
-                // The selection tick: the tap is accepted here, and the call has no visible output.
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                // The tap is accepted here, and AppHaptic.Tap is the lightest event: the call has
+                // no visible output.
+                haptics.perform(AppHaptic.Tap)
                 onClick()
             },
         ),
