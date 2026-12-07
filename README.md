@@ -14,11 +14,12 @@ against.
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
+| `ui/components/ProfileSheetContent.kt` | The profile sheet: an account header, the Statistics and Settings rows, and the app's name, version and licence. Every control is inert. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
-| `ui/navigation/LiftingShell.kt` | Flat four-tab bar — Home, Plan, Comp, Exercises — and session state; adding a lift lives on the Exercises screen. |
+| `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile sheet, adding a lift lives on the Exercises screen. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
-| `ui/screens/PlanScreen.kt` | The Plan placeholder: a heading and one line saying plans are not built. |
-| `ui/screens/CompScreen.kt` | The Comp placeholder: a heading and one line saying competitions are not built. |
+| `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
+| `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
@@ -32,9 +33,10 @@ nothing else.
 The bar has four destinations. Home starts empty and says what to do; adding a lift takes you to
 Exercises, the library, where a tile opens a sheet that adds it to today; logging a set moves the
 wavy progress, and the accent region always shows the lift that still has sets left. Plan and Comp
-are empty screens: a heading and one line saying the feature is not built yet. The theme follows
-the system. The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and
-survives only as previews.
+are empty screens: one line saying the feature is not built yet. The top bar's account action opens
+the profile sheet: an account header, two inert rows, and the app's version and licence. The theme
+follows the system. The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route
+and survives only as previews.
 
 ## Build and run
 
