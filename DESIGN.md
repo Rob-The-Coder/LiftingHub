@@ -70,6 +70,7 @@ item and validate (§2.3).
 | Secondary text, icons | `onSurfaceVariant` |
 | The one accent region | `primaryContainer` / `onPrimaryContainer` |
 | The one accent control | `primary` / `onPrimary` |
+| Badge, identity medallion | `primary` / `onPrimary` |
 | Destructive | `error` / `errorContainer` |
 
 **One accent region per screen, maximum.** A region is an area — a card plus its header, a band —
