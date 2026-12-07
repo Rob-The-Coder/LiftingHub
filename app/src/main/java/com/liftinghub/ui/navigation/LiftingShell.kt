@@ -76,8 +76,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
-import com.liftinghub.ui.components.AppSheet
-import com.liftinghub.ui.components.ProfileSheetContent
+import com.liftinghub.ui.components.ProfileCardDialog
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.screens.CompScreen
@@ -221,9 +220,7 @@ fun LiftingShell() {
         )
 
         if (profileOpen) {
-            AppSheet(onDismiss = { profileOpen = false }) {
-                ProfileSheetContent()
-            }
+            ProfileCardDialog(onDismiss = { profileOpen = false })
         }
     }
 }

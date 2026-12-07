@@ -91,7 +91,7 @@ object Metrics {
     val profileBadgeGlyph = 32.dp
 
     /** A row card's minimum height, so a short label still reads as a target. */
-    val profileRowMinHeight = 56.dp
+    val profileRowMinHeight = 72.dp
 
     /** A row card's horizontal inset, between the card edge and its glyph. */
     val profileRowHorizontal = 20.dp
@@ -105,4 +105,7 @@ object Metrics {
     // The two shadows that exist (DESIGN §7). The flat nav bar casts none.
     val pillShadow = 8.dp
     val dialogShadow = 24.dp
+
+    /** The platform dialog's dim behind a floating card, as measured on the reference. */
+    val dialogScrimAlpha = 0.6f
 }
