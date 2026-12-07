@@ -231,6 +231,30 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
   that is already on screen.
 - **Reduced motion:** `MotionDurationScale == 0` ⇒ snap. Never `!important` around it.
 
+### 6.3 Haptics
+
+One vocabulary, one provider (`ui/haptics/AppHaptics.kt`): a component names what a touch meant and
+the provider plays it. Nothing calls the platform directly.
+
+| Event | Meaning | API 30+ | Below 30 |
+| --- | --- | --- | --- |
+| `Tap` | A tab or row took the tap | `VIRTUAL_KEY` | `VIRTUAL_KEY` |
+| `Confirm` | The user committed a choice | `CONFIRM` | `VIRTUAL_KEY` |
+| `Complete` | A set or an action finished | `GESTURE_THRESHOLD_ACTIVATE` | `VIRTUAL_KEY` |
+| `Reject` | The action was refused or invalid | `REJECT` | `VIRTUAL_KEY` |
+
+- **The vocabulary is the rule.** No component performs a haptic except through
+  `LocalAppHaptics.perform(AppHaptic.…)`. A new haptic site adds an event to `AppHaptic` and a row to
+  the table above — never a platform call, never a raw `HapticFeedbackType` in a composable.
+- **One provider, at the shell root,** carrying the `enabled` gate. A test injects a player and
+  asserts the events, not the vibration.
+- **Confirm, do not announce.** Play when the app accepts the touch — not on press-down, not on
+  release — and never as the only carrier of information: the screen must show the same answer.
+- **One event per gesture.** A tap that changes selection ticks once.
+- **Below API 30 every event is `VIRTUAL_KEY`.** Keep the four distinct in code so raising the floor
+  later earns the difference without a rewrite.
+- **No intensity setting.** Tune an event by choosing a heavier constant, not by multiplying it.
+
 ---
 
 ## 7. Surfaces and elevation

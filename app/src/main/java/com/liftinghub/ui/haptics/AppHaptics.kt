@@ -17,8 +17,7 @@ import androidx.compose.ui.platform.LocalView
  * haptic site adds an event here rather than calling the platform, so the feel of the app keeps one
  * definition.
  *
- * `DESIGN.md` does not describe the vocabulary yet; its section is still to be written by hand,
- * because `DESIGN.md` is a protected path the factory may not touch.
+ * See `DESIGN.md` §6.3 for the vocabulary, the mapping table and the one-event-per-gesture rules.
  */
 enum class AppHaptic {
     /** A light selection: a tab took the tap, a row was chosen. The lightest answer. */
