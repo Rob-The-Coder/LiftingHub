@@ -50,7 +50,7 @@ class LiftingShellTest {
     fun `a tab tap shows the new page and coming back shows the first page again`() {
         show()
 
-        compose.onNodeWithText("Today").assertIsDisplayed()
+        compose.onNodeWithText("Nothing logged yet.").assertIsDisplayed()
 
         listOf(
             R.string.nav_plan to label(R.string.plan_not_built),
@@ -67,6 +67,6 @@ class LiftingShellTest {
         tab(R.string.nav_home).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Today").assertIsDisplayed()
+        compose.onNodeWithText("Nothing logged yet.").assertIsDisplayed()
     }
 }
