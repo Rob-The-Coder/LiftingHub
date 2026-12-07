@@ -254,7 +254,7 @@ class NavBarTest {
         listOf(R.string.nav_plan, R.string.nav_comp, R.string.nav_exercises).forEach { id ->
             tab(id).assertIsNotSelected()
         }
-        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("Nothing logged yet.").assertExists()
     }
 
     @Test
@@ -280,7 +280,7 @@ class NavBarTest {
                 // The Exercises screen lists the catalogue; "Snatch" is its first lift.
                 compose.onNodeWithText("Snatch").assertExists()
             }
-            compose.onNodeWithText("Today").assertDoesNotExist()
+            compose.onNodeWithText("Nothing logged yet.").assertDoesNotExist()
         }
 
         // And back to Home: the earlier screen must not linger behind it.
@@ -288,7 +288,7 @@ class NavBarTest {
         compose.waitForIdle()
         tab(R.string.nav_home).assertIsSelected()
         compose.onNodeWithText(label(R.string.plan_not_built)).assertDoesNotExist()
-        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("Nothing logged yet.").assertExists()
     }
 
     @Test
@@ -579,7 +579,7 @@ class NavBarTest {
         assertOneMoreTick(haptics, beforeHome, label(R.string.nav_home))
 
         tab(R.string.nav_home).assertIsSelected()
-        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("Nothing logged yet.").assertExists()
     }
 
     @Test
@@ -591,7 +591,7 @@ class NavBarTest {
         assertOneMoreTick(haptics, before, "Home")
 
         tab(R.string.nav_home).assertIsSelected()
-        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("Nothing logged yet.").assertExists()
     }
 
     @Test

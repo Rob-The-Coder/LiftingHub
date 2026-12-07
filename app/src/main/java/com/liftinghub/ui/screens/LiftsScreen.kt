@@ -44,7 +44,6 @@ fun LiftsScreen(
         verticalArrangement = Arrangement.spacedBy(Metrics.listGap),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text(stringResource(R.string.nav_exercises), style = MaterialTheme.typography.titleLarge)
             Text(
                 "${Lifts.catalog.size} lifts, tap one for what it is.",
                 style = MaterialTheme.typography.bodyMedium,

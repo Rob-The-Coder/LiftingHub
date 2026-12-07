@@ -52,7 +52,6 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text("Today", style = MaterialTheme.typography.titleLarge)
             Text(
                 when (session.size) {
                     0 -> "Nothing logged yet."
