@@ -4,16 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,6 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.liftinghub.R
+import com.liftinghub.ui.haptics.AppHaptic
+import com.liftinghub.ui.haptics.AppHapticsProvider
+import com.liftinghub.ui.haptics.HapticPlayer
 import com.liftinghub.ui.theme.LiftingHubTheme
 import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
@@ -87,20 +86,20 @@ class NavBarTest {
     }
 
     /** Records every haptic the shell asks for, in order, so a tick can be counted and typed. */
-    private class RecordingHapticFeedback : HapticFeedback {
-        val performed = mutableListOf<HapticFeedbackType>()
+    private class RecordingHaptics : HapticPlayer {
+        val performed = mutableListOf<AppHaptic>()
 
-        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-            performed += hapticFeedbackType
+        override fun invoke(event: AppHaptic) {
+            performed += event
         }
     }
 
-    /** [show] with a recording haptic installed over the whole shell. */
-    private fun showRecording(): RecordingHapticFeedback {
-        val haptics = RecordingHapticFeedback()
+    /** [show] with a recording player installed over the whole shell. */
+    private fun showRecording(enabled: () -> Boolean = { true }): RecordingHaptics {
+        val haptics = RecordingHaptics()
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                AppHapticsProvider(enabled = enabled, player = haptics) {
                     LiftingShell()
                 }
             }
@@ -109,12 +108,12 @@ class NavBarTest {
         return haptics
     }
 
-    private fun assertOneMoreTick(haptics: RecordingHapticFeedback, before: Int, message: String) {
+    private fun assertOneMoreTick(haptics: RecordingHaptics, before: Int, message: String) {
         compose.waitForIdle()
         assertEquals("$message ticks exactly once", before + 1, haptics.performed.size)
         assertEquals(
             "$message uses the selection tick",
-            HapticFeedbackType.ToggleOn,
+            AppHaptic.Tap,
             haptics.performed.last(),
         )
     }
@@ -612,5 +611,16 @@ class NavBarTest {
         compose.waitForIdle()
         assertTrue("a cancelled press must not tick", haptics.performed.isEmpty())
         tab(R.string.nav_home).assertIsSelected()
+    }
+
+    @Test
+    fun `a disabled provider records nothing and the tap still selects`() {
+        val haptics = showRecording(enabled = { false })
+
+        tab(R.string.nav_plan).performClick()
+        compose.waitForIdle()
+
+        assertTrue("a disabled provider must be silent", haptics.performed.isEmpty())
+        tab(R.string.nav_plan).assertIsSelected()
     }
 }
