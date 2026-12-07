@@ -14,6 +14,7 @@ against.
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
+| `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
 | `ui/navigation/LiftingShell.kt` | Flat four-tab bar — Home, Plan, Comp, Exercises — and session state; adding a lift lives on the Exercises screen. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: a heading and one line saying plans are not built. |
