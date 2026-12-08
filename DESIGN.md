@@ -230,6 +230,7 @@ Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `de
   with matching keys). A fade between two screens is the difference between an app and a slideshow.
 - **Entrance stagger, short lists only:** 70ms per index, rise 24dp, scale 0.96 → 1. Never on a list
   that is already on screen.
+- **Profile medallion:** on every open the rosette starts at 60% size and 45° anticlockwise and settles upright on `slowSpatialSpec`.
 - **Reduced motion:** `MotionDurationScale == 0` ⇒ snap. Never `!important` around it.
 
 ### 6.3 Haptics
@@ -335,7 +336,7 @@ inactive `primary.copy(alpha = 0.30f)`. Linear only for indeterminate.
 drag handle, content padded 24dp; corner morph on rise; dismiss thresholds 56dp positional,
 125dp/s velocity. A sheet never has a close button — drag, scrim, back.
 
-The profile card is the one floating sheet: a centred dialog-style card at 16dp side margins, all four corners at 28dp, filled `surface`, no tonal elevation, 16dp content padding, floating on the 8dp shadow, with no drag handle and no close button; a tap outside, the scrim and back all dismiss it, and the nav bar stays visible behind it. It enters on the platform dialog window's own transition, not the 0.95 → 1 enter in §10.1.
+The profile card is the one floating sheet: a centred dialog-style card at 16dp side margins, all four corners at 28dp, filled `surface`, no tonal elevation, 16dp content padding, floating on the 8dp shadow, with no drag handle and no close button; a tap outside, the scrim and back all dismiss it, and the nav bar stays visible behind it. It enters on its own: the card fades and scales 0.95 → 1 on `fastEffectsSpec` and `fastSpatialSpec`, its medallion twists upright on `slowSpatialSpec` (§6.2), and the header, both rows and the footer take the §6.2 stagger; dismissal carries no exit motion.
 
 ### 10.1 Derived pieces (compose them, do not re-invent)
 
