@@ -336,7 +336,7 @@ inactive `primary.copy(alpha = 0.30f)`. Linear only for indeterminate.
 drag handle, content padded 24dp; corner morph on rise; dismiss thresholds 56dp positional,
 125dp/s velocity. A sheet never has a close button — drag, scrim, back.
 
-The profile card is the one floating sheet: a centred dialog-style card at 16dp side margins, all four corners at 28dp, filled `surface`, no tonal elevation, 16dp content padding, floating on the 8dp shadow, with no drag handle and no close button; a tap outside, the scrim and back all dismiss it, and the nav bar stays visible behind it. It enters on its own: the card fades and scales 0.95 → 1 on `fastEffectsSpec` and `fastSpatialSpec`, its medallion twists upright on `slowSpatialSpec` (§6.2), and the header, both rows and the footer take the §6.2 stagger; dismissal carries no exit motion.
+The profile card is the one floating sheet: a centred dialog-style card at 16dp side margins, all four corners at 28dp, filled `surface`, no tonal elevation, 16dp content padding, floating on the 8dp shadow, with no drag handle and no close button; a tap outside, the scrim and back all dismiss it, and the nav bar stays visible behind it. It enters on its own: the card fades and scales 0.95 → 1 on `fastEffectsSpec` and `fastSpatialSpec`, its medallion twists upright on `slowSpatialSpec` (§6.2), and the header, both rows and the footer take the §6.2 stagger; dismissal plays that motion backwards: the card fades to 0 and shrinks to 0.95 on `fastEffectsSpec` + `fastSpatialSpec`, and the dialog closes only when the exit ends.
 
 ### 10.1 Derived pieces (compose them, do not re-invent)
 
@@ -346,7 +346,7 @@ The profile card is the one floating sheet: a centred dialog-style card at 16dp 
 | Segmented control | `ToggleButton` inside `ButtonGroupDefaults.connectedLeading/TrailingButtonShapes`, 48dp |
 | Stat tile | `Surface` 20dp radius, `surfaceContainerHigh`, label `labelMedium`, figure `displaySmall`/`titleLarge`, context `bodySmall` |
 | Menu | exterior 28dp, group 20dp with first/last 20→5 corners, item 8dp, 20dp/16dp padding, icon 16dp gap |
-| Dialog | 28dp radius, `surfaceContainerHigh`, 24dp padding, enter 0.95 → 1 on `fastSpatialSpec` + `fastEffectsSpec` |
+| Dialog | 28dp radius, `surfaceContainerHigh`, 24dp padding, enter 0.95 → 1 and leave 1 → 0.95, alpha 1 → 0 on the same pair |
 | Snackbar | pill, 24dp radius, `inverseSurface`, 16dp horizontal, 120–400dp wide |
 | Switch | stock `Switch` with `thumbContent` = Check/Close at `SwitchDefaults.IconSize` |
 | FAB | `RoundedCornerShape(16.dp)`, enters `fadeIn + slideInVertically { it / 2 }` |
