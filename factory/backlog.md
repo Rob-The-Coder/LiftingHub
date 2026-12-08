@@ -293,12 +293,6 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   density change but still fails if the gap goes back to zero. Verify on the device with the card
   open: the version box ends 5px above the licence box at 1080px width, which is 14px between the
   version text's descender and the top of `GPL-3.0`, and both lines stay centred.
-- [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
-- [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
-- [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
-- [ ] Add a Stats screen with a period selector (1 week, 1 month, 3 months) and an overview of sessions, sets and total tonnage for the selected period. It is reached from the profile sheet's inert "Statistics" row: wire that row to open it.
-- [ ] Add a training-consistency heatmap to Stats: weeks across, weekdays down, each day shaded by the sets logged that day, with a less-to-more legend. Draw it with Compose, no charting library.
-- [ ] Add training-habits charts to Stats: the distribution of sets by hour of day and by weekday, with the peak hour or day called out above the chart. Draw them with Compose, no charting library.
 - [ ] Give the shell its first pushed route and build the Settings screen on it: a hub with an
   in-settings search field and an Interface section whose Appearance row opens an Appearance screen
   holding the app's one real setting, theme mode (System, Light, Dark), applied at once and remembered
@@ -536,3 +530,9 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   Verify on the device: Settings → Info shows this build's version (`0.1.0` today) and "Debug", the
   GitHub card opens the browser at the repository, and back returns to Settings without leaving a
   route behind; force-stop com.liftinghub when done.
+- [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
+- [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
+- [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
+- [ ] Add a Stats screen with a period selector (1 week, 1 month, 3 months) and an overview of sessions, sets and total tonnage for the selected period. It is reached from the profile sheet's inert "Statistics" row: wire that row to open it.
+- [ ] Add a training-consistency heatmap to Stats: weeks across, weekdays down, each day shaded by the sets logged that day, with a less-to-more legend. Draw it with Compose, no charting library.
+- [ ] Add training-habits charts to Stats: the distribution of sets by hour of day and by weekday, with the peak hour or day called out above the chart. Draw them with Compose, no charting library.
