@@ -108,4 +108,23 @@ object Metrics {
 
     /** The platform dialog's dim behind a floating card, as measured on the reference. */
     val dialogScrimAlpha = 0.6f
+
+    // Entrance motion (DESIGN §6.2, §10.1)
+    /** A floating card's scale at the start of its own entrance. */
+    val dialogEnterScale = 0.95f
+
+    /** How far below rest a staggered group starts its rise. */
+    val entranceRise = 24.dp
+
+    /** A staggered group's scale at the start, before it settles at 1. */
+    val entranceScale = 0.96f
+
+    /** The pause between two groups of an entrance stagger, 70ms. */
+    val entranceStaggerMs = 70L
+
+    /** The identity medallion's scale at the start of its twist. */
+    val profileBadgeEntranceScale = 0.6f
+
+    /** The identity medallion's rotation at the start of its twist, anticlockwise. */
+    val profileBadgeEntranceRotation = -45f
 }
