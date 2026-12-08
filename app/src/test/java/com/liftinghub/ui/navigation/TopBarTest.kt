@@ -121,7 +121,7 @@ class TopBarTest {
     }
 
     @Test
-    fun `the card's content is inert`() {
+    fun `the sign-in and Statistics rows are inert`() {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
                 ProfileSheetContent()
@@ -132,7 +132,6 @@ class TopBarTest {
         listOf(
             R.string.profile_sign_in,
             R.string.profile_statistics,
-            R.string.profile_settings,
         ).forEach { id ->
             compose.onNodeWithText(label(id)).assertIsDisplayed().assertHasNoClickAction()
         }
