@@ -1,5 +1,6 @@
 package com.liftinghub.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -24,35 +25,46 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.liftinghub.R
+import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * The profile card's content: an account header card, the two rows that will route to their
  * screens, and the app's name, version and licence. Every control is inert this pass — the
- * card opens to be read, and [ProfileCardDialog] owns dismissing it.
+ * card opens to be read, and [ProfileCardDialog] owns dismissing it. The card fades and scales
+ * in as one piece, the header, both rows and the footer rise in a 70ms stagger, and the
+ * medallion twists upright as it grows.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProfileSheetContent(modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        HeaderCard()
+        HeaderCard(modifier = Modifier.expressiveEntrance(index = 0))
         Spacer(Modifier.height(Spacing.sm))
-        ProfileRow(label = stringResource(R.string.profile_statistics)) {
+        ProfileRow(
+            label = stringResource(R.string.profile_statistics),
+            modifier = Modifier.expressiveEntrance(index = 1),
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_stats_outlined),
                 contentDescription = null,
@@ -61,7 +73,10 @@ fun ProfileSheetContent(modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(Spacing.sm))
-        ProfileRow(label = stringResource(R.string.profile_settings)) {
+        ProfileRow(
+            label = stringResource(R.string.profile_settings),
+            modifier = Modifier.expressiveEntrance(index = 2),
+        ) {
             Icon(
                 imageVector = Icons.Outlined.Settings,
                 contentDescription = null,
@@ -70,7 +85,35 @@ fun ProfileSheetContent(modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(Spacing.md))
-        Footer()
+        Footer(modifier = Modifier.expressiveEntrance(index = 3))
+    }
+}
+
+/**
+ * DESIGN §6.2's entrance stagger: a group starts transparent, 24dp low and at 0.96 scale, then
+ * settles on the slow spatial spring after [index] steps of 70ms. It moves the group on a
+ * graphics layer only, so nothing below it reflows as it arrives.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Modifier.expressiveEntrance(index: Int): Modifier {
+    val inspectionMode = LocalInspectionMode.current
+    val progress = remember { Animatable(if (inspectionMode) 1f else 0f) }
+    // A preview renders one frame, so it shows the group settled rather than mid-entrance.
+    if (!inspectionMode) {
+        LaunchedEffect(Unit) {
+            delay(index * Metrics.entranceStaggerMs)
+            progress.animateTo(1f, AppMotion.slowSpatialSpec<Float>())
+        }
+    }
+    // One layer reads the single progress: opacity, the rise and the scale move together.
+    return graphicsLayer {
+        val value = progress.value
+        val scale = Metrics.entranceScale + (1f - Metrics.entranceScale) * value
+        alpha = value.coerceIn(0f, 1f)
+        translationY = (1f - value) * Metrics.entranceRise.toPx()
+        scaleX = scale
+        scaleY = scale
     }
 }
 
@@ -80,11 +123,17 @@ fun ProfileSheetContent(modifier: Modifier = Modifier) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun HeaderCard() {
+private fun HeaderCard(modifier: Modifier = Modifier) {
+    val inspectionMode = LocalInspectionMode.current
+    val reveal = remember { Animatable(if (inspectionMode) 1f else 0f) }
+    // A preview renders one frame, so it shows the medallion settled: full size and upright.
+    if (!inspectionMode) {
+        LaunchedEffect(Unit) { reveal.animateTo(1f, AppMotion.slowSpatialSpec<Float>()) }
+    }
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(Spacing.sm),
@@ -93,7 +142,17 @@ private fun HeaderCard() {
             Box(
                 modifier = Modifier
                     .size(Metrics.profileBadgeSize)
-                    .clip(MaterialShapes.Cookie12Sided.toShape())
+                    // The layer sits on the 64dp box, before the clip, so the rosette and the
+                    // glyph turn as one piece while the layout box stays where it is.
+                    .graphicsLayer {
+                        val value = reveal.value
+                        val scale = Metrics.profileBadgeEntranceScale +
+                            (1f - Metrics.profileBadgeEntranceScale) * value
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = (1f - value) * Metrics.profileBadgeEntranceRotation
+                    }
+                    .clip(MaterialShapes.Cookie9Sided.toShape())
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
@@ -116,11 +175,15 @@ private fun HeaderCard() {
 
 /** One inert row: the card's fill and shape carry it, and there is nothing to press yet. */
 @Composable
-private fun ProfileRow(label: String, icon: @Composable () -> Unit) {
+private fun ProfileRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+) {
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = Metrics.profileRowMinHeight),
     ) {
@@ -147,7 +210,7 @@ private fun ProfileRow(label: String, icon: @Composable () -> Unit) {
  * go stale. A missing version leaves the app name alone.
  */
 @Composable
-private fun Footer() {
+private fun Footer(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val appName = stringResource(R.string.app_name)
     val versionName = remember(context) {
@@ -156,7 +219,7 @@ private fun Footer() {
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -198,10 +261,25 @@ fun ProfileCardDialog(onDismiss: () -> Unit) {
 
 /**
  * DESIGN §7: the card is a `surface` sheet on the 8dp floating shadow, not a second tier; the
- * page and the card share `surface`, so the shadow and the dim are what separate them.
+ * page and the card share `surface`, so the shadow and the dim are what separate them. It owns
+ * the card's own entrance: the fade and the 0.95 → 1 scale on one graphics layer, so the page
+ * and the dim behind it never move.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProfileCard(modifier: Modifier = Modifier) {
+    val inspectionMode = LocalInspectionMode.current
+    val cardAlpha = remember { Animatable(if (inspectionMode) 1f else 0f) }
+    val cardScale = remember {
+        Animatable(if (inspectionMode) 1f else Metrics.dialogEnterScale)
+    }
+    // A preview renders one frame, so it shows the card settled rather than transparent.
+    if (!inspectionMode) {
+        LaunchedEffect(Unit) {
+            launch { cardAlpha.animateTo(1f, AppMotion.fastEffectsSpec<Float>()) }
+            launch { cardScale.animateTo(1f, AppMotion.fastSpatialSpec<Float>()) }
+        }
+    }
     Surface(
         shape = AppShapes.large,
         color = MaterialTheme.colorScheme.surface,
@@ -209,6 +287,13 @@ private fun ProfileCard(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.sm)
+            // The card's own layer carries the fade and the 0.95 → 1 scale, so it grows as one
+            // piece and nothing inside reflows.
+            .graphicsLayer {
+                alpha = cardAlpha.value
+                scaleX = cardScale.value
+                scaleY = cardScale.value
+            }
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         ProfileSheetContent(modifier = Modifier.padding(Spacing.sm))
