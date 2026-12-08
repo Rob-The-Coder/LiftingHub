@@ -3,6 +3,7 @@ package com.liftinghub.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -222,6 +223,7 @@ private fun Footer(modifier: Modifier = Modifier) {
 
     Column(
         modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Metrics.profileFooterGap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
