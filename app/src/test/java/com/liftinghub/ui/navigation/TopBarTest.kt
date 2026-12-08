@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pins the shell's static top bar and the profile sheet its account action opens. The bar is
+ * Pins the shell's static top bar and the profile card its account action opens. The bar is
  * found by bounds rather than by text, because Home, Plan and Exercises print the same word in
  * the bar as in the tab below it.
  *
@@ -104,7 +104,7 @@ class TopBarTest {
     }
 
     @Test
-    fun `the account action opens the profile sheet`() {
+    fun `the account action opens the profile card`() {
         show()
 
         compose.onNodeWithContentDescription(label(R.string.profile)).performClick()
@@ -116,12 +116,12 @@ class TopBarTest {
             R.string.profile_settings,
             R.string.profile_licence,
         ).forEach { id ->
-            compose.onNodeWithText(label(id)).assertIsDisplayed()
+            compose.onNodeWithText(label(id), useUnmergedTree = true).assertIsDisplayed()
         }
     }
 
     @Test
-    fun `the sheet's content is inert`() {
+    fun `the card's content is inert`() {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
                 ProfileSheetContent()

@@ -1,6 +1,7 @@
 package com.liftinghub.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,19 +28,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.liftinghub.R
+import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 
 /**
- * The profile sheet's content: an account header card, the two rows that will route to their
+ * The profile card's content: an account header card, the two rows that will route to their
  * screens, and the app's name, version and licence. Every control is inert this pass — the
- * sheet opens to be read, and [AppSheet] owns dismissing it.
+ * card opens to be read, and [ProfileCardDialog] owns dismissing it.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -167,31 +172,79 @@ private fun Footer() {
     }
 }
 
-/** The sheet's real background and content inset, without a dialog window around it. */
+/**
+ * The card's dialog: full screen, so the page and nav bar stay visible and dimmed on all four
+ * sides. The dim layer is the only thing that dismisses on a tap; the card swallows its own.
+ */
 @Composable
-private fun SheetPreview() {
+fun ProfileCardDialog(onDismiss: () -> Unit) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = true,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+            contentAlignment = Alignment.Center,
+        ) {
+            ProfileCard()
+        }
+    }
+}
+
+/**
+ * DESIGN §7: the card is a `surface` sheet on the 8dp floating shadow, not a second tier; the
+ * page and the card share `surface`, so the shadow and the dim are what separate them.
+ */
+@Composable
+private fun ProfileCard(modifier: Modifier = Modifier) {
+    Surface(
+        shape = AppShapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = Metrics.pillShadow,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm)
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        ProfileSheetContent(modifier = Modifier.padding(Spacing.sm))
+    }
+}
+
+/** The card on the dimmed page, without a dialog window around it. */
+@Composable
+private fun ProfileCardPreview() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(Spacing.md),
+            .background(MaterialTheme.colorScheme.surface),
+        contentAlignment = Alignment.Center,
     ) {
-        ProfileSheetContent()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = Metrics.dialogScrimAlpha)),
+        )
+        ProfileCard()
     }
 }
 
-@Preview(name = "Profile sheet light", showBackground = true, widthDp = 412, heightDp = 915)
+@Preview(name = "Profile card light", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun ProfileSheetLightPreview() {
+private fun ProfileCardLightPreview() {
     LiftingHubTheme(darkTheme = false) {
-        SheetPreview()
+        ProfileCardPreview()
     }
 }
 
-@Preview(name = "Profile sheet dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Preview(name = "Profile card dark", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
-private fun ProfileSheetDarkPreview() {
+private fun ProfileCardDarkPreview() {
     LiftingHubTheme(darkTheme = true) {
-        SheetPreview()
+        ProfileCardPreview()
     }
 }
