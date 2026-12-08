@@ -4,6 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -83,6 +87,12 @@ class AppearanceScreenTest {
         )
         listOf(R.string.theme_mode_light, R.string.theme_mode_dark).forEach { id ->
             compose.onNodeWithText(label(id)).assertIsDisplayed()
+        }
+        // The current mode is announced as selected, the way a radio group reports it.
+        compose.onNode(hasText(label(R.string.theme_mode_system)) and isSelectable())
+            .assertIsSelected()
+        listOf(R.string.theme_mode_light, R.string.theme_mode_dark).forEach { id ->
+            compose.onNode(hasText(label(id)) and isSelectable()).assertIsNotSelected()
         }
         assertEquals("opening the menu ticks once", listOf(AppHaptic.Tap), haptics.performed)
 

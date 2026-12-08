@@ -1,8 +1,8 @@
 package com.liftinghub.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
@@ -130,25 +132,36 @@ private fun ThemeModeMenu(
         tonalElevation = Metrics.menuTonalElevation,
         shadowElevation = Metrics.pillShadow,
     ) {
-        Column(
-            modifier = Modifier.padding(Spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
-        ) {
-            ThemeMode.entries.forEach { mode ->
-                ThemeModeMenuItem(
-                    mode = mode,
-                    selected = mode == selected,
-                    onClick = { onSelect(mode) },
-                )
-            }
+        ThemeModeMenuContent(selected = selected, onSelect = onSelect)
+    }
+}
+
+/** The menu body, so a preview can show the open state without the popup window. */
+@Composable
+private fun ThemeModeMenuContent(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(Spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+        ThemeMode.entries.forEach { mode ->
+            ThemeModeMenuItem(
+                mode = mode,
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+            )
         }
     }
 }
 
 /**
- * One mode in the menu. The selection is the full-radius `secondaryContainer` fill and the tick;
- * every other item carries a swatch of the surface that mode paints. The slot is swatch-wide in
- * both states, so the labels stay on one line.
+ * One mode in the menu. The selection is the full-radius `secondaryContainer` fill, the tick and
+ * the `selected` state a screen reader announces; every other item carries a swatch of the
+ * surface that mode paints. The slot is swatch-wide in both states, so the labels stay on one
+ * line.
  */
 @Composable
 private fun ThemeModeMenuItem(
@@ -166,7 +179,11 @@ private fun ThemeModeMenuItem(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = Metrics.controlHeight)
-            .clickable(onClick = onClick),
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            ),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = Spacing.sm),
@@ -253,3 +270,48 @@ private fun AppearanceScreenDarkPreview() {
         }
     }
 }
+
+/**
+ * The expanded menu. The preview renderer places a drop-down popup window at the viewport corner
+ * and clips it, so the state is drawn from the menu body on the menu surface instead; the items,
+ * the tick and the swatches are the ones the popup composes.
+ */
+@Preview(name = "Theme mode menu light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun ThemeModeMenuLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            MenuPreview(selected = ThemeMode.System)
+        }
+    }
+}
+
+@Preview(name = "Theme mode menu dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun ThemeModeMenuDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            MenuPreview(selected = ThemeMode.Dark)
+        }
+    }
+}
+
+/** The menu surface, shadow and body, centred on the page. */
+@Composable
+private fun MenuPreview(selected: ThemeMode) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.width(IntrinsicSize.Max),
+            shape = AppShapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = Metrics.menuTonalElevation,
+            shadowElevation = Metrics.pillShadow,
+        ) {
+            ThemeModeMenuContent(selected = selected, onSelect = {})
+        }
+    }
+}
+
