@@ -13,16 +13,23 @@ against.
 | --- | --- |
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
+| `ui/theme/ThemeMode.kt` | The one setting's three values, `System`, `Light` and `Dark`, and the scheme each resolves to. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
-| `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. Every control is inert; the card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
+| `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it. |
+| `ui/components/SettingsRow.kt` | The settings row: a 72dp card on `surfaceContainer` with an optional leading glyph, description and trailing slot; a tap ticks `AppHaptic.Tap`. |
+| `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. The Settings row opens the settings hub; the sign-in header and the Statistics row stay inert. The card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
-| `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, adding a lift lives on the Exercises screen. |
+| `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, adding a lift lives on the Exercises screen. A pushed route covers the tabs and hides the top bar and the bar; back pops one. |
+| `ui/navigation/Route.kt` | The route stack: `Settings` and `Appearance`, saved by name; a name this build no longer knows is dropped on restore. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
 | `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
+| `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the Interface section and its one Appearance row. |
+| `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section and its Theme mode row, whose menu switches the whole scheme. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
+| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and the one `theme_mode` key. |
 
 Colour is generated at runtime, from the wallpaper on Android 12 and up and from the baseline
 tonal scheme below that. Swapping in `materialkolor` later replaces `ui/theme/Colour.kt` and
@@ -35,11 +42,14 @@ Exercises, the library, where a tile opens a sheet that adds it to today; loggin
 wavy progress, and the accent region always shows the lift that still has sets left. Plan and Comp
 are empty screens: one line saying the feature is not built yet. The top bar's account action opens
 the profile card, which floats centred over the dimmed page, its entrance a fade and a 0.95 → 1
-scale, a medallion twisting upright and a 70ms stagger: an account header, two inert rows, and the
-app's version and licence. Back, the platform dim or a tap outside dismiss it: the card plays its
-entrance backwards, fading out and shrinking to 0.95, and the dialog closes only when that motion
-ends. The theme follows the system. The kitchen sink is still in the repo as `SystemScreen.kt`, but
-it has no route and survives only as previews.
+scale, a medallion twisting upright and a 70ms stagger: an account header, the Statistics and
+Settings rows, and the app's version and licence. Back, the platform dim or a tap outside dismiss
+it: the card plays its entrance backwards, fading out and shrinking to 0.95, and the dialog closes
+only when that motion ends. Its Settings row pushes the Settings hub over the tabs, which hides the
+top bar and the bar; the hub's Appearance row opens Appearance, whose Theme mode row switches the
+scheme at once — Light, Dark or System — and the choice is stored, so the app comes back to it on
+the next launch. Back pops one route at a time and the bar returns. The kitchen sink is still in
+the repo as `SystemScreen.kt`, but it has no route and survives only as previews.
 
 ## Build and run
 
@@ -65,13 +75,14 @@ Needs JDK 17 or newer and the Android SDK with platform 37 installed.
 ## State
 
 The session lives in `rememberSaveable` with a list saver, so it survives rotation and process
-death restore. It is not written to disk yet: a cold start from the launcher begins empty.
+death restore. It is not written to disk: a cold start from the launcher begins empty. The one
+thing stored is the theme mode, in the private `preferences` store under `theme_mode`.
 
 ## Not there yet
 
 - Launcher icon. `android:icon` is unset, so the system default shows. That needs your mark.
-- Detail routes and the container transform (`DESIGN.md` §9), the wide-screen rail, filter
-  chips, and the settings screen.
+- The container transform between a row and its screen (`DESIGN.md` §9), the wide-screen rail,
+  filter chips, and the screens behind the hub's other rows.
 - Persistence, and reps and weight per set: today only counts sets.
 
 ## Headless builds
