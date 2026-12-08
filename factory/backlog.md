@@ -113,6 +113,186 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   person glyph — compare spacing, silhouette and the medallion's saturated fill, never copy.
   Force-stop com.liftinghub and
   com.metrolist.music when done.
+- [x] Make the profile card float like the reference instead of rising from the bottom edge. The → 013-profile-card-float
+  reference is not a bottom sheet: its phone path, `AccountPopupDialog` in the reference's
+  `shared/ui/components/`, is a `Dialog` holding a centred card, and on
+  design/reference/metrolist-profile-sheet.png at 1080px wide and 2.625 density that card measures
+  379dp wide (16dp side margins, x 43..1037), floats with its top at 239dp and its bottom at
+  714dp, so the page and the nav bar stay visible and dimmed on all four sides of it, and has 28dp
+  corners and no drag handle. That is the one
+  thing job 012 got wrong, and it got it wrong because this backlog line's predecessor told it to
+  reuse `AppSheet`, not because it departed from its brief. What shipped is `AppSheet` at
+  LiftingShell.kt:224: full-bleed, square at the bottom, pinned to the screen's bottom edge, with a
+  drag handle, covering the whole bottom 45% of the screen and hiding the nav bar behind it.
+  Everything inside the card is already right, so do not touch it: the 96dp header, the 64dp
+  rosette, the type scale, the footer, and the dead rows all match the reference.
+  Presentation, in ProfileSheetContent.kt, replacing only that one call site and leaving `AppSheet`
+  and every other sheet in the app alone. The reference's phone path is a `Dialog`, not the
+  anchored popup it uses elsewhere: `AccountPopupDialog` in
+  `shared/ui/components/AccountPopupDialog.kt` builds a `Dialog` with
+  `DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true)` around a
+  `Box(fillMaxSize)` whose `detectTapGestures` calls the dismiss, `contentAlignment = Center`, and
+  then a card `Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth()` with
+  `RoundedCornerShape(28.dp)`, `color = surface` and `.shadow(6.dp, shape)`, its content padded
+  14dp. Copy that honestly in this app's tokens: `Dialog` with
+  `DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true)` and
+  `onDismissRequest = onDismiss`; inside it a full-size `Box` with
+  `contentAlignment = Alignment.Center` carrying the outside-tap dismissal, which the reference has
+  to implement by hand: with `usePlatformDefaultWidth = false` the dialog fills the window, so the
+  platform has nothing outside to detect and the card would otherwise close only on back. Then the
+  card as a `Surface` with `Modifier.fillMaxWidth().padding(horizontal = Spacing.sm)` (16dp
+  margins, matching the reference's `padding(16.dp)`), `shape = AppShapes.large` (28dp on all four
+  corners, which is the reference's own 28dp and a token that already exists), `color = surface`
+  (the reference's fill, so the `surfaceContainerHigh` rows stay a step darker), and
+  `shadowElevation = Metrics.pillShadow` (the reference casts 6dp; DESIGN §7 admits only an 8dp
+  floating and a 24dp dialog shadow, so use the 8dp one instead of inventing a third). Content
+  padding stays `Spacing.sm`, 2dp off the reference's 14dp because 14dp is not on the scale, and
+  skip the reference's `widthIn(max = 480.dp)`, since on a phone the 16dp margins already decide
+  the width and the cap would need a token that does not exist. The dialog window centres the
+  card, which is where the reference sits (its midpoint is 476dp against a 462dp screen centre).
+  Do not try to reach this shape by padding `AppSheet`, by passing `dragHandle = null`, or by a
+  transparent container, because `ModalBottomSheet` always anchors to the bottom edge.
+  Then the rhythm: the row cards go from 56dp to `Metrics.profileRowMinHeight = 72.dp`, which is
+  the reference's measured row height; keep every gap and the outer padding at `Spacing.sm`, even
+  though the reference spaces its groups 12dp apart, because `Spacing` has no 12dp step — the 12dp
+  values in the app are `Metrics` dimensions, not gaps — and inventing a step for one gap is worse
+  than being 4dp airier.
+  DESIGN.md §10.5 says a sheet is a `ModalBottomSheet` with 32dp top corners, a drag handle and
+  24dp padding, dismissed by drag, scrim or back, and this card has no handle and no drag. So the
+  same job adds a paragraph to §10.5 directly after the sheet paragraph: "The profile card is the
+  one floating sheet: a centred dialog-style card at 16dp side margins, all four corners at 28dp,
+  filled `surface`, no tonal elevation, 16dp content padding, floating on the 8dp shadow, with no
+  drag handle and no close button; a tap outside, the scrim and back all dismiss it, and the nav bar
+  stays visible behind it."
+  DESIGN.md is a protected path, so expect the escalation for approval; make the doc edit and the
+  code change in the same pass, and do not leave §10.5 describing a card the app no longer has.
+  Test, beside TopBarTest.kt in the same Robolectric + `@GraphicsMode(NATIVE)` style: the existing
+  assertions that tapping `content-desc=Profile` reveals "Sign in", "Statistics", "Settings" and
+  "GPL-3.0" must keep passing now that the content lives in a dialog window, so use
+  `useUnmergedTree` where a node needs it rather than moving content back out of the dialog; keep
+  the inert-row assertions. Do not try to automate the dismissal: a dialog window's back press does
+  not route through the activity's `OnBackPressedDispatcher` under Robolectric and Espresso is not
+  on the test classpath, so verify back and scrim by hand on the device instead.
+  Update the two previews: `SheetPreview` currently fakes a `surfaceContainerLow` box with 24dp
+  padding, so it must now show the card centred on a dimmed page with its 16dp margins, its 28dp
+  corners and its 8dp shadow, light and dark, phone-sized. The card and the page share `surface`,
+  so the shadow in the preview and the scrim on the device are what separate them; do not read that
+  as a bug and do not tint the card to compensate. Verify on the device against
+  design/reference/metrolist-profile-sheet.png using the same measurements this brief was written
+  from: the card's left and right edges land 42px from the screen edges at 1080px width, all four
+  corners are round, there is no drag handle, the nav bar is still visible behind the scrim, the
+  row cards are 189px tall, and `adb shell input keyevent KEYCODE_BACK` closes it. Force-stop
+  com.liftinghub when done.
+- [x] Give the profile card the reference's entrance motion, in three layers. Nothing in → 014-profile-card-entrance-motion
+  ProfileSheetContent.kt animates today — no `animate`, `Animatable` or `graphicsLayer` in the file
+  — so the card, its medallion, both rows and the footer all arrive in a single frame at full
+  opacity and full size. The reference does three things at once, all readable from its source and
+  visible when its card opening is recorded at 5× animator scale.
+  The card itself: `PopupMotion.kt` gives the container `alpha` from `Animatable(0f)` and `scale`
+  from `Animatable(0.95f)`, animated together in one `LaunchedEffect` — alpha to 1f on
+  `fastEffectsSpec`, scale to 1f on `fastSpatialSpec`. So in `ProfileCard` wrap the `Surface` in
+  `Modifier.graphicsLayer { alpha = ...; scaleX = ...; scaleY = ... }` fed by two `Animatable`s
+  held in `remember` and started from `LaunchedEffect(Unit)`, reaching 1f on
+  `AppMotion.fastEffectsSpec<Float>()` and `AppMotion.fastSpatialSpec<Float>()` respectively. Leave
+  the platform dim alone, as the reference does.
+  The stagger, which DESIGN §6 already specifies ("Entrance stagger, short lists only: 70ms per
+  index, rise 24dp, scale 0.96 → 1"): the reference wraps each group in
+  `Modifier.expressiveEntrance(index)`, which starts `alpha` 0, `translationY` 24dp and scale 0.96,
+  waits `index * 70ms`, then animates all three to rest on `slowSpatialSpec`. Do the same in
+  `ProfileSheetContent` for the header card, the Statistics row, the Settings row and the footer,
+  with indices 0, 1, 2, 3 and `AppMotion.slowSpatialSpec<Float>()`. The reference numbers its groups
+  0, 2, 3, 4 because it carries one more row than this app; the 70ms step is what matters, not the
+  gaps in the sequence.
+  The medallion's twist, which is the spin that is missing: in `AccountMenuHero` the 64dp avatar
+  `Box` carries `graphicsLayer { scaleX = scale; scaleY = scale; rotationZ = (1f - value) * -45f }`
+  with `scale = 0.6f + 0.4f * value` and `value` animating 0→1 on `slowSpatialSpec`, so the rosette
+  starts at 60% size and 45° anticlockwise and grows upright into place. Apply those same three
+  properties to the badge `Box` already in `HeaderCard`, driven by one `Animatable` on
+  `AppMotion.slowSpatialSpec<Float>()`. Change that badge's shape in the same pass: it is
+  `MaterialShapes.Cookie12Sided.toShape()` today, which came from counting the bumps off the
+  screenshot by hand and landing ambiguously, and the reference's `AccountMenuHero` uses
+  `MaterialShapes.Cookie9Sided`, so switch it to nine bumps; the twist is exactly what makes the
+  bump count legible, which is why this belongs with the motion rather than in a pass of its own.
+  Tokens, in Spacing.kt: `Metrics.dialogEnterScale = 0.95f`, `Metrics.entranceRise = 24.dp`,
+  `Metrics.entranceScale = 0.96f`, `Metrics.entranceStaggerMs = 70`,
+  `Metrics.profileBadgeEntranceScale = 0.6f`, `Metrics.profileBadgeEntranceRotation = -45f`; no raw
+  float, `dp` or millisecond in the composables. Hold every `Animatable` in `remember` so a
+  recomposition cannot restart the entrance, and do not animate anything on close (the next line
+  covers that).
+  DESIGN.md: the card scale and the stagger are already sanctioned there — §10.1's dialog row reads
+  "enter 0.95 → 1 on fastSpatialSpec + fastEffectsSpec", and §6 carries the stagger — but the
+  medallion's twist appears nowhere in it, so the same job adds one line to §6: "**Profile
+  medallion:** on every open the rosette starts at 60% size and 45° anticlockwise and settles
+  upright on `slowSpatialSpec`." DESIGN.md is protected, so expect the escalation for approval, and
+  land the doc line and the code in the same pass.
+  Out of scope, deliberately: the exit. The reference also fades and shrinks the card on dismiss,
+  and matching that means keeping the dialog composed while an outgoing animation runs, so leave
+  dismissal exactly as it works now — scrim tap and back close it with no outgoing motion.
+  Tests: add no assertion, since this is timing and Robolectric's clock would only pin the
+  intermediate frames; the existing TopBarTest assertions must still pass untouched, which also
+  proves the entrance does not leave the card stuck mid-animation for a test that queries it. Verify
+  on the device with `settings put global animator_duration_scale 5.0`: record the card opening and
+  expect, in order, the card fading and scaling up as a whole, the medallion tilted and small before
+  it settles upright, then the header, Statistics, Settings and the footer arriving about 70ms
+  apart; compare with the same recording of design/reference/Metrolist-izzy.apk. Then
+  `settings delete global animator_duration_scale` and force-stop com.liftinghub and
+  com.metrolist.music.
+- [x] Animate the profile card out when it closes, so dismissing is not a snap. The shell holds the → 015-profile-card-exit-motion
+  card open as a plain boolean and renders `if (profileOpen) ProfileCardDialog(onDismiss = {
+  profileOpen = false })`, so clearing that flag removes the dialog from composition and destroys
+  its window in the same frame; there is nothing left to animate, and the card, the rows and the dim
+  all vanish together. The reference inverts the order: `PopupVisibility(dismissal.visible,
+  onHidden = { dismissal.finish(onDismiss) })` keeps the card composed while its `alpha` animates to
+  0f on `fastEffectsSpec` and its `scale` to 0.95f on `fastSpatialSpec`, and runs the real
+  dismissal only in the completion callback. A dismiss request starts an animation; the state
+  change happens when it ends.
+  Build it as three phases rather than a boolean: `open` and `closing` in `rememberSaveable`, where
+  a dismiss request sets `closing` and keeps the dialog composed, and the completion clears both and
+  runs whatever the dismissal owed. Drive the card's two `Animatable`s from one
+  `LaunchedEffect(closing)` that re-targets them to 0f and 0.95f on
+  `AppMotion.fastEffectsSpec<Float>()` and `AppMotion.fastSpatialSpec<Float>()` — the same pair the
+  entrance uses, so the exit is the entrance read backwards — and treat open→close→open mid-exit as
+  a retarget rather than a queue, the way `PopupMotion.kt` drives one `LaunchedEffect(visible)`.
+  This line assumes the entrance line above landed and therefore that the card's `alpha`/`scale`
+  pair and `Metrics.dialogEnterScale` (0.95f) already exist; if it did not, add that pair here and
+  keep the same token name.
+  Leave the dim alone. I had expected to draw our own scrim to fade it, but the reference's dim
+  belongs to its dialog window and stays at full strength until the window closes, so drawing one
+  would be inventing motion the reference does not have. Keep the platform dim and the full-size
+  tap-to-dismiss Box, and make `onDismissRequest` do nothing while `closing`, so a second tap or a
+  back press during the exit cannot double-dismiss.
+  Tokens: reuse `Metrics.dialogEnterScale`; add nothing new.
+  DESIGN.md §10.1 documents only the enter ("enter 0.95 → 1 on fastSpatialSpec + fastEffectsSpec"),
+  so the same job extends that row to the leave as well: "enter 0.95 → 1 and leave 1 → 0.95, alpha
+  1 → 0 on the same pair". That is a protected path, so expect the escalation for approval, and land
+  the doc and the code in one pass.
+  Test, beside TopBarTest.kt in the same Robolectric + `@GraphicsMode(NATIVE)` style: render the
+  card with a recording `onDismiss` and assert the callback has not fired while the exit is in
+  flight, then advance the test clock past the animation with `mainClock.advanceTimeBy` and assert
+  it fired exactly once. That pins the deferred dismissal without depending on driving synthetic
+  touch input at a dialog window's scrim, which Robolectric makes awkward. Verify on the device with
+  `settings put global animator_duration_scale 5.0`: tapping outside shrinks and fades the card
+  before its window disappears, and a second tap during the exit does not dismiss twice; then
+  `settings delete global animator_duration_scale` and force-stop com.liftinghub.
+- [x] Close the gap between the profile card's two footer lines so it matches the reference. `Footer()` → 016-profile-footer-gap
+  in ProfileSheetContent.kt stacks the version `Text` and the licence `Text` in a `Column` with no
+  `verticalArrangement`, so they sit flush: on the device the version's box ends at y 1643 and
+  `GPL-3.0` begins at 1643, a 0px gap. The reference's equivalent block is a `Column` with
+  `verticalArrangement = Arrangement.spacedBy(2.dp)` (the footer block in AccountMenu.kt), and on
+  the same 1080px screen at 2.625 density its two lines measure 5px apart, box to box — exactly 2dp.
+  So give that `Column` `verticalArrangement = Arrangement.spacedBy(Metrics.profileFooterGap)` and add
+  `Metrics.profileFooterGap = 2.dp` to Spacing.kt. Do not reach for `Spacing.xxs` (4dp): it is twice
+  the reference's gap, and 2dp is not on the 4/8/16/24 scale, so it needs its own metric rather than
+  a scale step invented for one call site. Change nothing else — the two styles (`labelLarge` on
+  `primary`, `bodySmall` on `onSurfaceVariant`), the centring and the card's 16dp padding already
+  match, and the two line heights are what supply the rest of the reference's 14px ink-to-ink gap, so
+  do not add spacing above the version line or below the licence to "balance" it.
+  Test beside TopBarTest.kt in the same Robolectric style: with the card open, assert the licence
+  node's `boundsInRoot.top` sits at least 2dp below the version node's `boundsInRoot.bottom` — read
+  the two bounds from their semantics nodes rather than asserting a pixel count, so it survives a
+  density change but still fails if the gap goes back to zero. Verify on the device with the card
+  open: the version box ends 5px above the licence box at 1080px width, which is 14px between the
+  version text's descender and the top of `GPL-3.0`, and both lines stay centred.
 - [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
 - [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
 - [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
