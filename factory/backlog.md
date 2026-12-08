@@ -299,4 +299,240 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
 - [ ] Add a Stats screen with a period selector (1 week, 1 month, 3 months) and an overview of sessions, sets and total tonnage for the selected period. It is reached from the profile sheet's inert "Statistics" row: wire that row to open it.
 - [ ] Add a training-consistency heatmap to Stats: weeks across, weekdays down, each day shaded by the sets logged that day, with a less-to-more legend. Draw it with Compose, no charting library.
 - [ ] Add training-habits charts to Stats: the distribution of sets by hour of day and by weekday, with the peak hour or day called out above the chart. Draw them with Compose, no charting library.
-- [ ] Add a Settings screen reachable from the shell with theme mode (system, light, dark), persisted across launches. It is reached from the profile sheet's inert "Settings" row: wire that row to open it.
+- [ ] Give the shell its first pushed route and build the Settings screen on it: a hub with an
+  in-settings search field and an Interface section whose Appearance row opens an Appearance screen
+  holding the app's one real setting, theme mode (System, Light, Dark), applied at once and remembered
+  across launches. Nothing about routes exists today: `LiftingShell` holds `selectedOrdinal` and
+  `ProfileCardPhase` and nothing else, the page area's `AnimatedContent` keys on `Destination`, and
+  the profile card's Settings row is inert (`ProfileRow` in ProfileSheetContent.kt is documented as
+  "One inert row... nothing to press yet"). So this line is the route stack, the collapsing header
+  the reference puts on every settings screen, the hub, the Appearance screen, and the one preference
+  behind them. **Routes.** Add `internal enum class Route { Settings, Appearance }` under
+  `ui/navigation/` and
+  `val routeStack = rememberSaveable(saver = RouteStackSaver) { mutableStateListOf<Route>() }` beside
+  the session list; model the saver on the existing `SessionSaver` `listSaver` — store the names,
+  restore with `Route.entries.firstOrNull { it.name ==... }`, and drop an unknown name instead of
+  throwing. `BackHandler(enabled = routeStack.isNotEmpty()) { routeStack.removeLast() }`;
+  `androidx.activity:activity-compose` 1.13.0 is already a dependency, so nothing new is added. Make
+  the page area's target a two-case sealed `Page` — `Page.Tab(destination)` / `Page.Route(route)` — so
+  the existing §6.2 `fadeIn + scaleIn(0.96)` ↔ `fadeOut + scaleOut(0.96)` pair on `fastEffectsSpec` /
+  `fastSpatialSpec` covers tab→route and route→route without a second spec. The reference pushes with
+  its own horizontal slide, and DESIGN §6.2 asks for a container transform from a row to its detail;
+  both are motion lines of their own, so do not invent a third transition here and do not let the
+  cross-fade drift from the tabs' pair. **The bar leaves.** While a route is open the shell's static
+  `TopBar` is not composed and `NavBar` is not composed. Turn the Column's fixed
+  `padding(bottom = Metrics.navBarHeight + Spacing.xxs)` into
+  `animateDpAsState(if (routeStack.isEmpty()) Metrics.navBarHeight + Spacing.xxs else 0.dp, AppMotion.defaultSpatialSpec())`
+  and wrap `NavBar` in
+  `AnimatedVisibility(visible = routeStack.isEmpty(), enter = expandVertically(AppMotion.defaultSpatialSpec(), expandFrom = Alignment.Bottom), exit = shrinkVertically(AppMotion.defaultSpatialSpec(), shrinkTowards = Alignment.Bottom))`.
+  Both ride that one scheme spec, so the bar leaves and the page takes its space in the same motion;
+  the reference does exactly this, bottom-anchored (its own spring is 0.9 damped / 700 stiffness,
+  which the scheme's default spatial spec replaces — no new duration, curve or spring). **The header
+  collapses.** Build it once in `ui/components/DetailHeader.kt` as
+  `DetailHeader(title, scrollState, onBack, modifier)`, and use it on every route. It is one
+  `Surface` full-bleed to both screen edges (so no page padding may wrap it) that applies
+  `WindowInsets.statusBars` itself, because on a route there is no shell `TopBar` to hold that inset.
+  Geometry, from `design/reference/metrolist-settings.png` and `-settings-more.png` at 1080px and
+  2.625 density, all measured below the status bar: expanded the header is 108dp — a 64dp row holding
+  a 40dp `IconButton` (`Metrics.touchTarget`) with a 24dp `Icons.AutoMirrored.Outlined.ArrowBack` at
+  the 16dp margin and 12dp of air above and below it, then the title's own 44dp box at the 16dp
+  margin; the reference's boxes land exactly on 64 + 44 = 108. Collapsed it is that same 64dp row,
+  with the title beside the back target: its left edge measures 148px = 56dp, which is 16 + 40 with no
+  gap, and its box is 74px = 28dp, our `titleLarge`. So drive one float from the page's own
+  `ScrollState`: `fraction = (scrollState.value / collapseDistancePx).coerceIn(0f, 1f)` where the
+  distance is the difference between those two heights (44dp), which is 1:1 with the finger and needs
+  no nested-scroll plumbing or second spec, and use it to lerp four things — the header height (108dp
+  → 64dp), the title style (`androidx.compose.ui.text.lerp` from `displaySmall` to `titleLarge`,
+  which also shrinks the box 44dp → 28dp and keeps the leading honest), the title's x (16dp → 56dp)
+  and its y (64dp → the collapsed row's `(64 - 28) / 2` = 18dp), and the container colour (`surface`
+  at rest → `surfaceContainerHigh` when scrolled, which is what the reference's bar tints to). The
+  title is one line, `maxLines = 1`, ellipsized. Use `displaySmall`, not `headlineLarge`: the
+  reference's title box is 116px = 44dp, which is exactly `displaySmall`'s 36sp/44sp box, while
+  `headlineLarge` would be 40dp and its ink would come out about 15% small. This is the reference's
+  `LargeFlexibleTopAppBar` behaviour implemented on our own tokens: `material3`'s component pins its
+  expanded title to `headlineMedium` (28sp) and would need fighting to reach the reference's 44dp box,
+  and doing it by hand keeps the two styles at the ends of one lerp. **Routes are full-bleed.** The
+  shell's page area currently applies
+  `padding(start = Spacing.screenHorizontal, top = Spacing.xs, end = Spacing.screenHorizontal)` to
+  every page; a route must not inherit it, or the header's tint and its status-bar inset stop at 16dp
+  instead of the screen edge. So move that padding inside the `Page.Tab` branch (tabs keep it) and let
+  each route apply its own 16dp to its content, below its header. Only the top padding is dropped for
+  routes: the header supplies its own space. **The hub.** `ui/screens/SettingsScreen.kt` as
+  `SettingsScreen(onOpenAppearance: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier)`:
+  `DetailHeader`, then a scrolling `Column` with the search field, the `SectionLabel("Interface")`
+  and the Appearance row. Measured on `design/reference/metrolist-settings.png`: the search field is
+  147px = 56dp tall, spans the same 16dp page margins as the cards, has a full corner radius and sits
+  on `surfaceContainerHigh` (it measures one step above the row cards, not below), with a 24dp
+  `Icons.Filled.Search` at the 16dp leading padding, 16dp to the hint, and the hint (`bodyLarge` in
+  `onSurfaceVariant`) starting 179px = 68dp from the screen edge; the first section label's box then
+  sits 24dp below the field. Row cards are 189px = 72dp tall and 379dp wide (16dp page margins, the
+  same as the profile card), 20dp radius, on a `surface` page and on `surfaceContainer` themselves;
+  rows inside one group sit 11px = 4.2dp apart; a section label's box sits 64px = 24dp below the
+  previous element and 32px = 12dp above its first card, and its left edge is the card's left edge,
+  with no extra indent. Inside a row: 16dp horizontal padding, a 32dp icon box, a 16dp gap, then the
+  title (`bodyLarge`) with an optional description under it (`bodyMedium` in `onSurfaceVariant`), and
+  a trailing 24dp chevron whose ink ends 16dp from the card's right edge; the reference's title ink
+  starts 169px = 64.4dp from the card's left edge, which is exactly 16 + 32 + 16. A row with no icon —
+  everything inside a sub-page, below — starts its text at the 16dp padding instead. Build the row
+  once in `ui/components/SettingsRow.kt` as
+  `SettingsRow(title, modifier, description: String? = null, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null)`
+  — the leading slot is a composable rather than an `ImageVector` because the Appearance row's glyph
+  is a local drawable while the Info row's will be `Icons.Outlined.Info`; this is the same slot shape
+  `ProfileRow` already takes. The row is a `Surface` on `AppShapes.small` (20dp, matching LiftRow)
+  with `color = surfaceContainer`, containing a `Row` with
+  `heightIn(min = Metrics.settingsRowMinHeight)` and
+  `padding(horizontal = Metrics.settingsRowHorizontal, vertical = Spacing.xs)` so a two-line row
+  settles at exactly 72dp and a wrapped description grows it, `verticalAlignment = CenterVertically`.
+  Only a row with an `onClick` gets a press ripple and `Role.Button` on its semantics; the rest stay
+  static surfaces. **The search field** is its own small composable in the same file,
+  `SettingsSearchField(query, onQueryChange, modifier)`: a `Surface` pill at
+  `Metrics.searchFieldHeight` (56dp) on `surfaceContainerHigh`, holding a `BasicTextField` with the
+  `Icons.Filled.Search` leading glyph and, when the query is empty, a hint at `bodyLarge` in
+  `onSurfaceVariant`; the query is `rememberSaveable`. It filters the hub's own rows —
+  case-insensitive `contains` against each row's title and description — hides any section left with
+  no match, and when nothing matches shows one centred `bodyMedium` line in `onSurfaceVariant`, 24dp
+  of padding, saying so. It searches this screen only, not the sub-pages behind it: deep search needs
+  the pages to register their rows, which is worth building when there are pages beyond these two.
+  Wire the profile card's Settings row through a new `onOpenSettings` on `ProfileCardDialog` so it
+  pushes `Route.Settings` and closes the card — Statistics stays inert. **The Appearance row's
+  glyph.** `material-icons-core` 1.7.8 carries no palette, brush, tune or contrast glyph (it has
+  `Info` and `Settings`, and neither fits this row), so add `res/drawable/ic_appearance_outlined.xml`
+  beside `ic_stats_outlined.xml`, traced in the same convention — a stroked circle plus its right
+  half filled, 24dp viewport, `strokeWidth = 2`, round caps, and `fillColor = "#00000000"` on the
+  outline so `Icon(tint =...)` recolours it. **Appearance.** `ui/screens/AppearanceScreen.kt` as
+  `AppearanceScreen(themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier)`:
+  `DetailHeader`, then `SectionLabel("Theme")` and one row — title "Theme mode", no description, no
+  icon, trailing value in `bodyLarge` on `primary` (the reference's `Auto` is the accent colour) plus
+  a 24dp `Icons.Filled.KeyboardArrowDown` in `onSurfaceVariant`, 8dp apart. Tapping the row opens a
+  `DropdownMenu` shaped per DESIGN §10.1: `shape = AppShapes.large` (28dp),
+  `containerColor = surfaceContainer`, `tonalElevation = 0.dp`,
+  `shadowElevation = Metrics.pillShadow` (a menu is a floating surface, and 8dp is one of the two
+  shadows §7 allows), anchored under the row's trailing edge. Three items in a `Column` padded
+  `Spacing.xs`, each a `Surface` at `heightIn(min = Metrics.controlHeight)` with 16dp horizontal
+  padding and a leading slot, then an 8dp gap and the label at `bodyLarge`. The selected item is a
+  full-radius fill in `secondaryContainer` with its label in `onSecondaryContainer` and
+  `Icons.Filled.Check` (24dp, `primary`) in that slot; an unselected item is transparent and shows a
+  swatch of the theme it would give you — `Metrics.menuSwatchWidth` x `Metrics.menuSwatchHeight` (72dp
+  x 32dp, measured 189px x 84px in `design/reference/metrolist-appearance-menu.png`) filled with that
+  mode's own `surface`: `appColorScheme(dark = false).surface` for Light,
+  `appColorScheme(dark = true).surface` for Dark, and the currently resolved `surface` for System,
+  which is what "follow the system" gives you right now. Give the swatch `AppShapes.extraSmall` (16dp)
+  even though the reference's corners measure about 8dp: the app's corner floor is 16dp and a swatch
+  is not worth breaking it for. Selecting an item reports it upward and closes the menu, and the
+  screen shows the new value at once. **The preference.** `ui/theme/ThemeMode.kt`:
+  `enum class ThemeMode { System, Light, Dark }` plus
+  `fun ThemeMode.isDark(systemInDark: Boolean): Boolean` (`System` → the argument, `Light` → false,
+  `Dark` → true). `data/Preferences.kt`: `class Preferences(context: Context)` over
+  `context.getSharedPreferences("preferences", Context.MODE_PRIVATE)`, with
+  `var themeMode: ThemeMode` backed by `mutableStateOf`, a private set and
+  `fun setThemeMode(mode: ThemeMode)` writing `putString("theme_mode", mode.name).apply()`; an
+  unknown or missing stored name falls back to `System` and never throws. This line is the human
+  authorisation for that one file and that one key: nothing else is written, no session data, no
+  database, no new dependency — the framework's `SharedPreferences` and the standard library only.
+  `MainActivity` then does `val preferences = remember { Preferences(applicationContext) }`,
+  `LiftingHubTheme(darkTheme = preferences.themeMode.isDark(isSystemInDarkTheme()))`, and passes the
+  mode and its setter into `LiftingShell(themeMode, onThemeModeChange)`, which forwards them to the
+  two screens; give `LiftingShell` defaults of `ThemeMode.System` and `{}` so the existing Robolectric
+  tests and previews keep compiling while the app always passes both. Switching cuts rather than
+  lerps, because the whole scheme is swapped, exactly as the platform does when the system theme
+  flips; DESIGN §6.2's "a theme change lerps the roles" is about a role changing inside one scheme, so
+  add no interpolation. Tokens in Spacing.kt: `Metrics.detailHeaderExpandedHeight = 108.dp` (the
+  collapsed height is the existing `Metrics.topBarHeight`, 64dp, and the collapse distance is the
+  difference), `settingsRowMinHeight = 72.dp`, `settingsRowIconBox = 32.dp`,
+  `settingsRowHorizontal = 16.dp`, `settingsHeaderGap = 12.dp` (a label's box to its first card, the
+  24dp above the label being `Spacing.md`), `searchFieldHeight = 56.dp`, `menuSwatchWidth = 72.dp`,
+  `menuSwatchHeight = 32.dp`. No row-gap metric: §11 now records the 4dp (measured 11px = 4.2dp
+  here), and every section holds exactly one row, so there is no call site yet — add
+  `settingsRowGap = 4.dp` with the row that needs it. Strings in `app/src/main/res/values/strings.xml`, all read with `stringResource`:
+  `settings_title` "Settings", `settings_search_hint` "Search settings", `settings_no_results` "No
+  settings match", `settings_interface` "Interface", `settings_appearance` "Appearance",
+  `settings_appearance_detail` "Theme and colour", `appearance_title` "Appearance", `settings_theme`
+  "Theme", `settings_theme_mode` "Theme mode", `theme_mode_system` "System", `theme_mode_light`
+  "Light", `theme_mode_dark` "Dark", `back` "Back" (the back button's content description). Tests,
+  beside TopBarTest.kt in the same Robolectric style (`@RunWith(RobolectricTestRunner::class)`,
+  `@Config(sdk = [36], qualifiers = "w412dp-h915dp-xxhdpi")`, `@GraphicsMode(NATIVE)`,
+  `createAndroidComposeRule<ComponentActivity>()` from `junit4.v2`): (1) tapping the profile card's
+  Settings row shows "Settings" in the header with the Appearance row present and no nav-bar tab in
+  the tree, and `compose.activity.onBackPressedDispatcher.onBackPressed()` brings the four tabs back;
+  (2) typing "appear" into the search field leaves the Appearance row and typing "zzz" hides every row
+  and shows the no-results line; (3) in a short viewport (`qualifiers = "w412dp-h600dp-xxhdpi"`) so
+  the hub scrolls, scrolling it shrinks the title node from its 44dp box to its 28dp one, which pins
+  the collapse without depending on a recorded frame; (4) `ThemeMode.isDark` maps all three constants;
+  (5) constructing `Preferences`, setting `Dark` and constructing a second instance over the same
+  context reads `Dark` back, and an unknown stored value reads `System`; (6) rendering the Appearance
+  row with a recorded callback, opening the menu and clicking "Dark" reports `Dark`, and the row's
+  trailing value then reads "Dark". Previews beside each screen at 412 x 915: Settings at rest,
+  Settings with a query that matches nothing, Settings dark, Appearance with `System` and with `Dark`
+  selected. Verify on the device: profile → Settings → Appearance → Theme mode → Dark re-themes the
+  app under the still-open screen and the menu's two swatches swap with it; type in the search field
+  and watch the list filter; rotate, then relaunch after `adb shell am force-stop com.liftinghub` and
+  it comes back dark; then back out to the tabs and confirm the bar returns and the page takes its
+  full height again; force-stop com.liftinghub when done. The collapse only plays once the hub is
+  taller than the screen, which two rows are not, so trust test (3) for it and re-check it by eye when
+  the hub grows.
+- [ ] Add the Info screen behind a second Settings group, built like the reference's About page: a
+  hero card with the app's mark, name and its version and build as chips, a row of link buttons with
+  just GitHub in it for now, a short About paragraph, and the licence at the bottom. `SettingsScreen`
+  gains `SectionLabel("Application & about")` below the Interface group and an Info row that pushes
+  `Route.Info` (add the case to the enum and the `Page.Route` branch the route-stack line introduced;
+  `routeStack`, `DetailHeader`, `SettingsRow` and the page transition all exist by then).
+  `ui/screens/InfoScreen.kt` as
+  `InfoScreen(version: String?, onBack: () -> Unit, modifier: Modifier = Modifier)`, the route
+  supplying `appVersionName(LocalContext.current)`: `DetailHeader`, then a scrolling `Column` with
+  `Spacing.md` between blocks. **The hero** is a `Surface` on `surfaceContainer` and `AppShapes.large`
+  (28dp), full width inside the 16dp margins, padded `Spacing.md`, content centred: the mark, then
+  `Spacing.sm` and the app name at `headlineLarge`, then `Spacing.sm` and a row of chips. The mark is
+  a placeholder until there is a logo — an 88dp square (`Metrics.infoMark`) at `AppShapes.medium`
+  (24dp) filled `primaryContainer`, holding "LH" at `displaySmall` in `onPrimaryContainer`, centred;
+  one composable to replace when the real mark arrives, and no launcher icon is involved
+  (AndroidManifest.xml declares no `android:icon` and the manifest is protected, so the app icon stays
+  the platform default until a human adds one). The reference's hero measures 88dp for its mark, a
+  99px = 37.7dp box for the name — our `headlineLarge` is 40dp, the nearest step — and three 32dp
+  chips; give ours two, the version and the build type, because a third would have to report the
+  device's ABI rather than the app's, which is a claim this screen cannot back
+  (`design/reference/metrolist-about.png`). A chip is a `Surface` at `Metrics.infoChipHeight` (32dp),
+  full corner radius, filled `surfaceContainerHigh`, its label at `labelLarge` in `onSurfaceVariant`,
+  `Spacing.xs` apart. The build type comes from
+  `(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0`, because `buildConfig`
+  is off in this module: "Debug" or "Release". **The link row** is a `Row` with `Spacing.xs` between
+  children, each child `Modifier.weight(1f)` — with one entry it spans the width, and a second one
+  would split it evenly. A link card is a `Surface` on `AppShapes.small` (20dp),
+  `heightIn(min = Metrics.infoLinkHeight)` (72dp, measured 194px = 74dp in the reference), filled
+  `primaryContainer`, content centred: a 24dp glyph and the label at `labelLarge`, both in
+  `onPrimaryContainer`, `Spacing.xs` between them. That tint is the accent region §11 allows on an
+  about screen, and it must stay the only one here: the hero, the chips, the paragraph and the
+  licence all stay on `surfaceContainer`.
+  Only GitHub is shipped: the glyph is `res/drawable/ic_github.xml`, and it is already in the tree —
+  the official Invertocat from github.com/logos, one filled path on a 24dp square viewport with
+  `fillColor` set to `#FF000000` so `Icon(tint = ...)` recolours it. It is a negative-space mark: the
+  path fills the disc and the cat is the hole, so tinting it with `onPrimaryContainer` gives the dark
+  disc with a `primaryContainer` cat that the reference's card shows. Draw it with
+  `Icon(painter = painterResource(R.drawable.ic_github), contentDescription = null, tint = ...)`. The
+  click fires
+  `Intent(Intent.ACTION_VIEW, Uri.parse(stringResource(R.string.info_github_url)))` from
+  `LocalContext.current`, wrapped in `try/catch (ActivityNotFoundException)` so a device with no
+  browser does nothing instead of crashing; the app still declares no `INTERNET` permission and must
+  not gain one, since this only hands the URL to another app. **The rest** is `SectionLabel("About")`
+  over one card (`Surface`, `AppShapes.small`, `surfaceContainer`, 16dp padding) holding a
+  `bodyMedium` paragraph in `onSurfaceVariant` that says what the app is and that everything stays on
+  the device, because that is true today: no account, no sync, no network permission; then the licence
+  as one centred `bodyMedium` line in `onSurfaceVariant` with 16dp of padding, the way the reference
+  closes its About page. The version comes from the package manager exactly as the profile card's
+  footer does it: extract the existing lookup out of ProfileSheetContent.kt into `ui/AppVersion.kt` as
+  `internal fun appVersionName(context: Context): String?` and call it from both, keeping the footer's
+  behaviour unchanged (a null version still leaves the footer's app name alone) while here a null
+  version drops the version chip rather than printing an empty one. Tokens in Spacing.kt:
+  `Metrics.infoMark = 88.dp`, `infoChipHeight = 32.dp`, `infoLinkHeight = 72.dp`. Strings:
+  `settings_application_about` "Application & about", `settings_info` "Info", `settings_info_detail`
+  "Version, licence and what this app is", `info_title` "Info", `info_mark` "LH", `info_build_debug`
+  "Debug", `info_build_release` "Release", `info_link_github` "GitHub", `info_github_url`
+  "https://github.com/Rob-The-Coder/LiftingHub" (mark it `translatable="false"`), `info_about`
+  "About", `info_about_body` "LiftingHub is a personal Olympic weightlifting log. Everything you
+  record stays on this device: there is no account, no sync and no network access.",
+  `info_licence_text` "Free software under the GNU General Public License v3.0.". Tests: the hero
+  shows exactly the version passed in and drops the chip when it is null — render the screen with an
+  injected version so the assertion does not depend on the test APK's own manifest; and the About
+  paragraph and licence text are present. Previews: Info light and dark, and one with a null version.
+  Verify on the device: Settings → Info shows this build's version (`0.1.0` today) and "Debug", the
+  GitHub card opens the browser at the repository, and back returns to Settings without leaving a
+  route behind; force-stop com.liftinghub when done.

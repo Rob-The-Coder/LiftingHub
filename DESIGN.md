@@ -68,7 +68,7 @@ item and validate (§2.3).
 | Selection: active pill, its icon and label | `secondaryContainer` / `onSecondaryContainer` |
 | Body text | `onSurface` |
 | Secondary text, icons | `onSurfaceVariant` |
-| The one accent region | `primaryContainer` / `onPrimaryContainer` |
+| The one accent region | `primaryContainer` / `onPrimaryContainer` — also the link row on an about screen (§11) |
 | The one accent control | `primary` / `onPrimary` |
 | Badge, identity medallion | `primary` / `onPrimary` |
 | Destructive | `error` / `errorContainer` |
@@ -376,7 +376,17 @@ while the user is mid-action.
 
 **Settings.** Display-scale title, in-settings search field, section headers `titleSmall` in
 `primary`, rows as individual 20dp cards (72dp tall: 32dp icon box, title `bodyLarge`, description
-`bodyMedium` `onSurfaceVariant`, trailing chevron) — 8dp apart.
+`bodyMedium` `onSurfaceVariant`, trailing chevron) — 4dp apart inside a group. The title is
+display-scale at rest and collapses into the bar as the list scrolls: 36sp/44 in a 108dp header,
+22sp/28 in the 64dp row the bar becomes, the header tinting to `surfaceContainerHigh` as it goes.
+
+**About / info.** The second place the accent region may live, and the only one besides the primary
+action surface: a row of external-link cards is one `primaryContainer` region, glyph and label in
+`onPrimaryContainer`, the cards sharing the row evenly. Everything else on the screen — the mark,
+the name, the version and build chips, the paragraph saying what the app is, the licence — stays on
+`surfaceContainer`, so the tinted row is the single thing that reads as the accent. The mark is a
+placeholder until a real one exists; chips are 32dp pills; the licence closes the screen as one
+centred line.
 
 ---
 
