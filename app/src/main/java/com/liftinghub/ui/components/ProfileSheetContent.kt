@@ -2,6 +2,7 @@ package com.liftinghub.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,10 +38,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.liftinghub.R
+import com.liftinghub.ui.haptics.AppHaptic
+import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.LiftingHubTheme
@@ -51,16 +55,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The profile card's content: an account header card, the two rows that will route to their
- * screens, and the app's name, version and licence. Every control is inert this pass — the
- * card opens to be read, and [ProfileCardDialog] owns dismissing it. The card fades and scales
- * in as one piece, the header, both rows and the footer rise in a 70ms stagger, and the
- * medallion twists upright as it grows. Its exit is that entrance read backwards: the card
- * fades out and shrinks back to [Metrics.dialogEnterScale] before the dialog goes.
+ * The profile card's content: an account header card, the two rows, and the app's name,
+ * version and licence. The Settings row opens the settings hub; the sign-in header and the
+ * Statistics row are still inert. [ProfileCardDialog] owns dismissing the card. The card
+ * fades and scales in as one piece, the header, both rows and the footer rise in a 70ms
+ * stagger, and the medallion twists upright as it grows. Its exit is that entrance read
+ * backwards: the card fades out and shrinks back to [Metrics.dialogEnterScale] before the
+ * dialog goes.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ProfileSheetContent(modifier: Modifier = Modifier) {
+fun ProfileSheetContent(
+    modifier: Modifier = Modifier,
+    onOpenSettings: () -> Unit = {},
+) {
     Column(modifier = modifier) {
         HeaderCard(modifier = Modifier.expressiveEntrance(index = 0))
         Spacer(Modifier.height(Spacing.sm))
@@ -79,6 +87,7 @@ fun ProfileSheetContent(modifier: Modifier = Modifier) {
         ProfileRow(
             label = stringResource(R.string.profile_settings),
             modifier = Modifier.expressiveEntrance(index = 2),
+            onClick = onOpenSettings,
         ) {
             Icon(
                 imageVector = Icons.Outlined.Settings,
@@ -176,13 +185,15 @@ private fun HeaderCard(modifier: Modifier = Modifier) {
     }
 }
 
-/** One inert row: the card's fill and shape carry it, and there is nothing to press yet. */
+/** One row card: a non-null [onClick] makes the whole row the target, otherwise it is inert. */
 @Composable
 private fun ProfileRow(
     label: String,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -191,10 +202,22 @@ private fun ProfileRow(
             .heightIn(min = Metrics.profileRowMinHeight),
     ) {
         Row(
-            modifier = Modifier.padding(
-                horizontal = Metrics.profileRowHorizontal,
-                vertical = Spacing.sm,
-            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(role = Role.Button) {
+                            haptics.perform(AppHaptic.Tap)
+                            onClick()
+                        }
+                    },
+                )
+                .padding(
+                    horizontal = Metrics.profileRowHorizontal,
+                    vertical = Spacing.sm,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             icon()
@@ -250,6 +273,7 @@ fun ProfileCardDialog(
     closing: Boolean,
     onDismissRequest: () -> Unit,
     onDismissed: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -264,7 +288,11 @@ fun ProfileCardDialog(
                 .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
             contentAlignment = Alignment.Center,
         ) {
-            ProfileCard(closing = closing, onDismissed = onDismissed)
+            ProfileCard(
+                closing = closing,
+                onDismissed = onDismissed,
+                onOpenSettings = onOpenSettings,
+            )
         }
     }
 }
@@ -281,6 +309,7 @@ fun ProfileCardDialog(
 private fun ProfileCard(
     closing: Boolean,
     onDismissed: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val inspectionMode = LocalInspectionMode.current
@@ -328,7 +357,10 @@ private fun ProfileCard(
             }
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        ProfileSheetContent(modifier = Modifier.padding(Spacing.sm))
+        ProfileSheetContent(
+            modifier = Modifier.padding(Spacing.sm),
+            onOpenSettings = onOpenSettings,
+        )
     }
 }
 
@@ -346,7 +378,7 @@ private fun ProfileCardPreview() {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = Metrics.dialogScrimAlpha)),
         )
-        ProfileCard(closing = false, onDismissed = {})
+        ProfileCard(closing = false, onDismissed = {}, onOpenSettings = {})
     }
 }
 
