@@ -96,6 +96,9 @@ object Metrics {
     /** A row card's horizontal inset, between the card edge and its glyph. */
     val profileRowHorizontal = 20.dp
 
+    /** The gap between the profile card's two footer lines. */
+    val profileFooterGap = 2.dp
+
     // Progress (DESIGN §10.4)
     val progressThickness = 6.dp
     val progressThicknessMin = 2.dp
