@@ -14,6 +14,9 @@ gitignored: never commit third-party screenshots, APKs or assets to this repo.
   `android run --apks=design/reference/<file>.apk` and inspect it with
   `android layout` and `android screen capture`. Without a device it is still
   useful statically (`aapt2 dump resources`, `aapt2 dump badging`).
+- `reference/motion/<interaction>.png` — filmstrips of one interaction's motion,
+  with the slow-motion recording beside each strip. `motion/MOTION.md` indexes
+  them: what was tapped, how long it took, and what to watch.
 
 ## How agents use it
 
