@@ -45,6 +45,7 @@ import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -53,7 +54,8 @@ import kotlinx.coroutines.launch
  * screens, and the app's name, version and licence. Every control is inert this pass — the
  * card opens to be read, and [ProfileCardDialog] owns dismissing it. The card fades and scales
  * in as one piece, the header, both rows and the footer rise in a 70ms stagger, and the
- * medallion twists upright as it grows.
+ * medallion twists upright as it grows. Its exit is that entrance read backwards: the card
+ * fades out and shrinks back to [Metrics.dialogEnterScale] before the dialog goes.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -238,11 +240,17 @@ private fun Footer(modifier: Modifier = Modifier) {
 /**
  * The card's dialog: full screen, so the page and nav bar stay visible and dimmed on all four
  * sides. The dim layer is the only thing that dismisses on a tap; the card swallows its own.
+ * Every dismiss request only flips [closing], and the dialog leaves composition on
+ * [onDismissed] once the card's exit has settled, so the card is never removed mid-motion.
  */
 @Composable
-fun ProfileCardDialog(onDismiss: () -> Unit) {
+fun ProfileCardDialog(
+    closing: Boolean,
+    onDismissRequest: () -> Unit,
+    onDismissed: () -> Unit,
+) {
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             dismissOnClickOutside = true,
@@ -251,10 +259,10 @@ fun ProfileCardDialog(onDismiss: () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(onDismiss) { detectTapGestures { onDismiss() } },
+                .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
             contentAlignment = Alignment.Center,
         ) {
-            ProfileCard()
+            ProfileCard(closing = closing, onDismissed = onDismissed)
         }
     }
 }
@@ -262,12 +270,17 @@ fun ProfileCardDialog(onDismiss: () -> Unit) {
 /**
  * DESIGN §7: the card is a `surface` sheet on the 8dp floating shadow, not a second tier; the
  * page and the card share `surface`, so the shadow and the dim are what separate them. It owns
- * the card's own entrance: the fade and the 0.95 → 1 scale on one graphics layer, so the page
- * and the dim behind it never move.
+ * the card's own entrance and exit on one graphics layer: the fade and the 0.95 → 1 scale in,
+ * and that same pair read backwards on the way out, so the page and the dim behind it never
+ * move. The dismissal is deferred to the end of the exit, never to the request.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ProfileCard(modifier: Modifier = Modifier) {
+private fun ProfileCard(
+    closing: Boolean,
+    onDismissed: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val inspectionMode = LocalInspectionMode.current
     val cardAlpha = remember { Animatable(if (inspectionMode) 1f else 0f) }
     val cardScale = remember {
@@ -275,9 +288,26 @@ private fun ProfileCard(modifier: Modifier = Modifier) {
     }
     // A preview renders one frame, so it shows the card settled rather than transparent.
     if (!inspectionMode) {
-        LaunchedEffect(Unit) {
-            launch { cardAlpha.animateTo(1f, AppMotion.fastEffectsSpec<Float>()) }
-            launch { cardScale.animateTo(1f, AppMotion.fastSpatialSpec<Float>()) }
+        // One effect holds both animatables, so a flip mid-motion re-targets them from where
+        // they are: no second effect, no queue and no second completion.
+        LaunchedEffect(closing) {
+            if (closing) {
+                coroutineScope {
+                    launch { cardAlpha.animateTo(0f, AppMotion.fastEffectsSpec<Float>()) }
+                    launch {
+                        cardScale.animateTo(
+                            Metrics.dialogEnterScale,
+                            AppMotion.fastSpatialSpec<Float>(),
+                        )
+                    }
+                }
+                onDismissed()
+            } else {
+                coroutineScope {
+                    launch { cardAlpha.animateTo(1f, AppMotion.fastEffectsSpec<Float>()) }
+                    launch { cardScale.animateTo(1f, AppMotion.fastSpatialSpec<Float>()) }
+                }
+            }
         }
     }
     Surface(
@@ -314,7 +344,7 @@ private fun ProfileCardPreview() {
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = Metrics.dialogScrimAlpha)),
         )
-        ProfileCard()
+        ProfileCard(closing = false, onDismissed = {})
     }
 }
 
