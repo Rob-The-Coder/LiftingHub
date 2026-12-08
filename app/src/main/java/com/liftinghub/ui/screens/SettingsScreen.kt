@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -28,12 +29,13 @@ import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 
 /**
- * DESIGN §11, the settings hub. The detail header carries the title and the way back, then one
- * section label and its rows scroll under it. No search field until the hub has rows to search.
+ * DESIGN §11, the settings hub. The detail header carries the title and the way back, then the
+ * section labels and their rows scroll under it. No search field until the hub has rows to search.
  */
 @Composable
 fun SettingsScreen(
     onOpenAppearance: () -> Unit,
+    onOpenInfo: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +71,30 @@ fun SettingsScreen(
                 },
                 onClick = onOpenAppearance,
             )
+            Spacer(Modifier.height(Spacing.md))
+            SectionLabel(stringResource(R.string.settings_application))
+            Spacer(Modifier.height(Metrics.settingsHeaderGap))
+            SettingsRow(
+                title = stringResource(R.string.settings_info),
+                description = stringResource(R.string.settings_info_detail),
+                leading = {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(Metrics.iconSize),
+                    )
+                },
+                trailing = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(Metrics.iconSize),
+                    )
+                },
+                onClick = onOpenInfo,
+            )
         }
     }
 }
@@ -90,7 +116,7 @@ private fun PreviewPage(content: @Composable () -> Unit) {
 private fun SettingsScreenLightPreview() {
     LiftingHubTheme(darkTheme = false) {
         PreviewPage {
-            SettingsScreen(onOpenAppearance = {}, onBack = {})
+            SettingsScreen(onOpenAppearance = {}, onOpenInfo = {}, onBack = {})
         }
     }
 }
@@ -100,7 +126,7 @@ private fun SettingsScreenLightPreview() {
 private fun SettingsScreenDarkPreview() {
     LiftingHubTheme(darkTheme = true) {
         PreviewPage {
-            SettingsScreen(onOpenAppearance = {}, onBack = {})
+            SettingsScreen(onOpenAppearance = {}, onOpenInfo = {}, onBack = {})
         }
     }
 }
