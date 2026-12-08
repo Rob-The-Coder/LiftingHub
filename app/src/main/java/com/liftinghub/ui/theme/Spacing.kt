@@ -110,7 +110,7 @@ object Metrics {
     val dialogScrimAlpha = 0.6f
 
     // Entrance motion (DESIGN §6.2, §10.1)
-    /** A floating card's scale at the start of its own entrance. */
+    /** A floating card's scale at the start of its own entrance and at the end of its exit. */
     val dialogEnterScale = 0.95f
 
     /** How far below rest a staggered group starts its rise. */

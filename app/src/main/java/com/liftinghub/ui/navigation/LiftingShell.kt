@@ -130,6 +130,19 @@ private enum class Destination(
 }
 
 /**
+ * The profile card's three phases: closed, open, and the exit it plays before it goes. Open and
+ * closing both keep the dialog composed, so the card has something to leave from.
+ */
+internal enum class ProfileCardPhase { Closed, Open, Closing }
+
+/**
+ * A dismiss request moves an open card into its exit and leaves every other phase alone, so a
+ * second request during that exit cannot dismiss twice.
+ */
+internal fun ProfileCardPhase.dismissRequested(): ProfileCardPhase =
+    if (this == ProfileCardPhase.Open) ProfileCardPhase.Closing else this
+
+/**
  * The phone shell: a static top bar with the page title and an account action on
  * `surfaceContainer`, then the page, and a flat four-tab bar pinned to the bottom with one tab
  * per [Destination]. The page area cross-fades when the selected tab changes.
@@ -139,7 +152,7 @@ private enum class Destination(
 fun LiftingShell() {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
-    var profileOpen by rememberSaveable { mutableStateOf(false) }
+    var profilePhase by rememberSaveable { mutableStateOf(ProfileCardPhase.Closed) }
 
     val session = rememberSaveable(saver = SessionSaver) { mutableStateListOf<SessionLift>() }
 
@@ -159,7 +172,7 @@ fun LiftingShell() {
         ) {
             TopBar(
                 destination = destination,
-                onProfileClick = { profileOpen = true },
+                onProfileClick = { profilePhase = ProfileCardPhase.Open },
             )
 
             Box(
@@ -219,8 +232,13 @@ fun LiftingShell() {
             modifier = Modifier.align(Alignment.BottomCenter),
         )
 
-        if (profileOpen) {
-            ProfileCardDialog(onDismiss = { profileOpen = false })
+        // The card stays composed through its exit and only the dialog's completion closes it.
+        if (profilePhase != ProfileCardPhase.Closed) {
+            ProfileCardDialog(
+                closing = profilePhase == ProfileCardPhase.Closing,
+                onDismissRequest = { profilePhase = profilePhase.dismissRequested() },
+                onDismissed = { profilePhase = ProfileCardPhase.Closed },
+            )
         }
     }
 }
