@@ -20,14 +20,15 @@ against.
 | `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. The Settings row opens the settings hub; the sign-in header and the Statistics row stay inert. The card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
 | `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, adding a lift lives on the Exercises screen. A pushed route covers the tabs and hides the top bar and the bar; back pops one. |
-| `ui/navigation/Route.kt` | The route stack: `Settings` and `Appearance`, saved by name; a name this build no longer knows is dropped on restore. |
+| `ui/navigation/Route.kt` | The route stack: `Settings`, `Appearance` and `Info`, saved by name; a name this build no longer knows is dropped on restore. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
 | `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
-| `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the Interface section and its one Appearance row. |
+| `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the Interface section and its Appearance row, then the Application & about section and its Info row. |
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section and its Theme mode row, whose menu switches the whole scheme. |
+| `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the About paragraph and the licence. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
 | `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and the one `theme_mode` key. |
 
@@ -48,8 +49,11 @@ it: the card plays its entrance backwards, fading out and shrinking to 0.95, and
 only when that motion ends. Its Settings row pushes the Settings hub over the tabs, which hides the
 top bar and the bar; the hub's Appearance row opens Appearance, whose Theme mode row switches the
 scheme at once — Light, Dark or System — and the choice is stored, so the app comes back to it on
-the next launch. Back pops one route at a time and the bar returns. The kitchen sink is still in
-the repo as `SystemScreen.kt`, but it has no route and survives only as previews.
+the next launch. Below Interface the hub's Application & about section holds the Info row, which
+opens the Info screen: the hero with the app's name, its version and build chips and the mark, the
+GitHub link card, the About paragraph and the licence. Back pops one route at a time and the bar
+returns. The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and
+survives only as previews.
 
 ## Build and run
 

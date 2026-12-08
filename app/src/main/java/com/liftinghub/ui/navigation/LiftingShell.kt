@@ -73,6 +73,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -82,11 +83,13 @@ import androidx.compose.ui.unit.dp
 import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
+import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.components.ProfileCardDialog
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.screens.AppearanceScreen
 import com.liftinghub.ui.screens.CompScreen
+import com.liftinghub.ui.screens.InfoScreen
 import com.liftinghub.ui.screens.LiftsScreen
 import com.liftinghub.ui.screens.PlanScreen
 import com.liftinghub.ui.screens.SessionLift
@@ -282,6 +285,7 @@ fun LiftingShell(
                         is Page.Route -> when (page.route) {
                             Route.Settings -> SettingsScreen(
                                 onOpenAppearance = { routeStack.add(Route.Appearance) },
+                                onOpenInfo = { routeStack.add(Route.Info) },
                                 onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -292,6 +296,16 @@ fun LiftingShell(
                                 onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                 modifier = Modifier.fillMaxSize(),
                             )
+
+                            Route.Info -> {
+                                val context = LocalContext.current
+                                val versionName = remember(context) { appVersionName(context) }
+                                InfoScreen(
+                                    versionName = versionName,
+                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.liftinghub.R
+import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.theme.AppMotion
@@ -232,17 +233,14 @@ private fun ProfileRow(
 }
 
 /**
- * The version comes from the package manager: `buildConfig` is off, and a hardcoded number would
- * go stale. A missing version leaves the app name alone.
+ * The version comes from [appVersionName]: `buildConfig` is off, and a hardcoded number would go
+ * stale. A missing version leaves the app name alone.
  */
 @Composable
 private fun Footer(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val appName = stringResource(R.string.app_name)
-    val versionName = remember(context) {
-        @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }
+    val versionName = remember(context) { appVersionName(context) }
 
     Column(
         modifier = modifier.fillMaxWidth(),

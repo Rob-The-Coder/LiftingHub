@@ -120,6 +120,16 @@ object Metrics {
     /** The menu separates by tier and shape, so it carries no tonal elevation. */
     val menuTonalElevation = 0.dp
 
+    // Info screen
+    /** The hero's placeholder mark, one square the real mark can replace. */
+    val infoMarkSize = 88.dp
+
+    /** An Info hero chip's height, so a pill rests on the same line as its neighbour. */
+    val infoChipHeight = 32.dp
+
+    /** An Info link card's minimum height, so a short label still reads as a target. */
+    val infoLinkMinHeight = 72.dp
+
     // Progress (DESIGN §10.4)
     val progressThickness = 6.dp
     val progressThicknessMin = 2.dp
