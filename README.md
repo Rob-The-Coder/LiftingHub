@@ -14,7 +14,7 @@ against.
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
-| `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. Every control is inert. |
+| `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. Every control is inert; the card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
 | `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, adding a lift lives on the Exercises screen. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
@@ -34,8 +34,9 @@ The bar has four destinations. Home starts empty and says what to do; adding a l
 Exercises, the library, where a tile opens a sheet that adds it to today; logging a set moves the
 wavy progress, and the accent region always shows the lift that still has sets left. Plan and Comp
 are empty screens: one line saying the feature is not built yet. The top bar's account action opens
-the profile card, which floats centred over the dimmed page: an account header, two inert rows, and
-the app's version and licence, dismissed by back, the scrim or a tap outside. The theme follows the
+the profile card, which floats centred over the dimmed page, its entrance a fade and a 0.95 → 1
+scale, a medallion twisting upright and a 70ms stagger: an account header, two inert rows, and the
+app's version and licence, dismissed by back, the scrim or a tap outside. The theme follows the
 system. The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and survives
 only as previews.
 
