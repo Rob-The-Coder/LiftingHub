@@ -17,7 +17,19 @@
     <string name="settings_interface">Interface</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_detail">Theme and colour</string>
+    <string name="settings_application">Application &amp; about</string>
+    <string name="settings_info">Info</string>
+    <string name="settings_info_detail">Version, licence and what this app is</string>
     <string name="appearance_title">Appearance</string>
+    <string name="info_title">Info</string>
+    <string name="info_mark">LH</string>
+    <string name="info_build_debug">Debug</string>
+    <string name="info_build_release">Release</string>
+    <string name="info_github">GitHub</string>
+    <string name="info_github_url" translatable="false">https://github.com/Rob-The-Coder/LiftingHub</string>
+    <string name="info_about">About</string>
+    <string name="info_about_body">LiftingHub is a personal Olympic weightlifting log. Everything you record stays on this device: there is no account, no sync and no network access.</string>
+    <string name="info_licence">Free software under the GNU General Public License v3.0.</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_mode">Theme mode</string>
     <string name="theme_mode_system">System</string>
