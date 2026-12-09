@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -29,8 +30,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pins the hub's in-settings search field: the pill's geometry under the header, and the one
- * query that filters both sections, from a label match through the empty line and back.
+ * Pins the hub's in-settings search field: the pill's geometry under the header, the accessible
+ * name the hint gives it in every state, and the one query that filters both sections, from a label
+ * match through the empty line and back.
  *
  * The shell is rendered by Robolectric rather than an emulator, so it runs in
  * `:app:testDebugUnitTest` with the rest of the JVM tests.
@@ -78,8 +80,8 @@ class SettingsSearchTest {
         compose.waitForIdle()
     }
 
-    /** The pill: the node the hint merges into, so the empty field is one boundable target. */
-    private fun field() = compose.onNodeWithText(label(R.string.settings_search_hint))
+    /** The pill: the field's own node, named by the hint, so it is one boundable target. */
+    private fun field() = compose.onNodeWithContentDescription(label(R.string.settings_search_hint))
 
     /** Typing through the field's own semantics action, the way the shell hands the query down. */
     private fun type(text: String) {
@@ -126,10 +128,15 @@ class SettingsSearchTest {
         show()
         openSettings()
 
+        // The field is named once, and the name is on the node that types: the hint is the
+        // field's description, never a second text node.
         field().assertIsDisplayed()
+        field().assert(hasSetTextAction())
+        compose.onAllNodesWithText(label(R.string.settings_search_hint)).assertCountEquals(0)
 
         type("info")
-        compose.onAllNodesWithText(label(R.string.settings_search_hint)).assertCountEquals(0)
+        // The name survives the first character, so the field still says what it searches.
+        field().assertIsDisplayed()
         compose.onNodeWithText(label(R.string.settings_info)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.settings_appearance)).assertDoesNotExist()
         compose.onNodeWithText(label(R.string.settings_interface)).assertDoesNotExist()
@@ -150,5 +157,6 @@ class SettingsSearchTest {
         compose.onNodeWithText(label(R.string.settings_appearance)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.settings_info)).assertIsDisplayed()
         field().assertIsDisplayed()
+        compose.onAllNodesWithText(label(R.string.settings_search_hint)).assertCountEquals(0)
     }
 }

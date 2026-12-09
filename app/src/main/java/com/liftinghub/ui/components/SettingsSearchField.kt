@@ -22,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.liftinghub.R
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
@@ -31,7 +34,9 @@ import com.liftinghub.ui.theme.Spacing
  * content under the detail header, with the 24dp search glyph, a 16dp gap and the hint in
  * `bodyLarge`. The query is hoisted the way the Appearance screen hoists its mode: the field draws
  * [query] and reports every edit through [onQueryChange], so a preview can show a typed query with
- * no live field.
+ * no live field. The hint doubles as the field's accessible name, so the field still says what it
+ * searches once a query is typed; the placeholder itself is decorative and stays out of the
+ * semantics tree, so the name is announced once.
  */
 @Composable
 fun SettingsSearchField(
@@ -39,6 +44,7 @@ fun SettingsSearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hint = stringResource(R.string.settings_search_hint)
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -56,7 +62,9 @@ fun SettingsSearchField(
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             singleLine = true,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = hint },
             decorationBox = { innerTextField ->
                 Row(
                     modifier = Modifier
@@ -74,9 +82,10 @@ fun SettingsSearchField(
                     Box(modifier = Modifier.weight(1f)) {
                         if (query.isEmpty()) {
                             Text(
-                                text = stringResource(R.string.settings_search_hint),
+                                text = hint,
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clearAndSetSemantics {},
                             )
                         }
                         innerTextField()
