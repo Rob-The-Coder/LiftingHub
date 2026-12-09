@@ -283,12 +283,19 @@ fun LiftingShell(
                         }
 
                         is Page.Route -> when (page.route) {
-                            Route.Settings -> SettingsScreen(
-                                onOpenAppearance = { routeStack.add(Route.Appearance) },
-                                onOpenInfo = { routeStack.add(Route.Info) },
-                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            Route.Settings -> {
+                                // The query is the hub's own transient state: it lives as long
+                                // as the page does and is never written anywhere.
+                                var query by remember { mutableStateOf("") }
+                                SettingsScreen(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    onOpenAppearance = { routeStack.add(Route.Appearance) },
+                                    onOpenInfo = { routeStack.add(Route.Info) },
+                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
 
                             Route.Appearance -> AppearanceScreen(
                                 themeMode = themeMode,
