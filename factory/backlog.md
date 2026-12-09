@@ -667,6 +667,44 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   the card's 520px top edge, the mark's 294px square, the chips 42px apart and the creator row's
   220px with its 158px avatar; tap the row and confirm the browser lands on github.com/Rob-The-Coder,
   back out to Settings, and force-stop com.liftinghub when done.
+- [ ] Close the seam under the Info screen's hero card to the reference's 16dp. The column beneath
+  the page title spaces every block `Spacing.md` (24dp), so the GitHub card starts 63px under the
+  hero where the reference starts it 42px. Measured after job 020 in a 1080px capture at 2.625: this
+  screen's hero card ends at y 1226 and its link card begins at 1290, 63px of page between them;
+  `design/reference/metrolist-about.png` leaves 1220..1261 blank under the same card, 42px = 16dp,
+  before its link row at 1262. The reference does not tune that one seam. `AboutScreen.kt` gives its
+  content column `Arrangement.spacedBy(16.dp)`, and the extra pad above each label comes from the
+  label itself: `CollaboratorsList` sets `padding(top = 8.dp, bottom = 12.dp)` on it. That is why the
+  reference's lower seams still read 24dp box-to-box although its blocks sit 16dp apart — this app
+  reaches the same 24dp with the column spacing alone, so a job that only drops the column to 16dp
+  would pull the Creator and About labels 8dp too tight under the cards above them.
+  **The change.** In `InfoScreen`'s scrolling `Column` swap `Arrangement.spacedBy(Spacing.md)` for
+  `Arrangement.spacedBy(Spacing.sm)`, and in `CreatorSection` and `AboutSection` put `Spacing.xs`
+  above the `SectionLabel` — a `Spacer`, the way the 12dp below it already is — leaving
+  `Metrics.settingsHeaderGap` between the label and its card untouched. No new token: 16dp and 8dp
+  are `Spacing.sm` and `Spacing.xs`.
+  **What moves, px at 2.625.** Hero card to link card 63 -> 42; link card to the Creator label's box
+  63 -> 63, the 16dp column plus the 8dp label landing on the 24dp the column already gave it;
+  Creator row to the About label 63 -> 63; About card to the licence 105 -> 84, since the column's
+  16dp plus the licence's own `Spacing.sm` is 32dp and the reference's column plus its `padding(16.dp)`
+  gives the same 32dp. The reference's capture stops above the licence, so judge that one against its
+  source rather than the picture. If the label's ink moves by more than a few px anywhere, the spacer
+  went on the wrong side of the label: it belongs above it, never between it and its card.
+  **Not this brief.** The link card's own height: 232px = 88dp here, measured 222px there against a
+  pinned `height(86.dp)`. That is a second seam; leave it alone and do not change `infoLinkMinHeight`
+  on the way past.
+  **Tests**, beside the 37dp test in `InfoScreenTest`: the hero card's bottom edge — the
+  `topmostColourBounds(scheme.surfaceContainer)` rect already carries it — to the GitHub card's top,
+  `onNode(hasText(label(R.string.info_github)) and hasClickAction()).fetchSemanticsNode()`, is 16dp
+  within 0.75dp; and the "Creator" label's box top minus the link card's bottom stays 24dp, so the
+  8dp above a label cannot be shaved back off later without a failure. **Previews**: the screen's
+  existing light and dark pair shows the new rhythm and no state is added, so no new preview. **On the
+  device**, with an emulator attached: open Info through Profile, Settings, Info and check the hero
+  card's bottom edge at 1226 with the link card's top at 1268 in a 1080px capture, 42px, and the
+  Creator label's ink still about 71px under the link row; force-stop com.liftinghub when done.
+  **DESIGN §11** gains the 16dp block spacing and the label's own 8dp — the paragraph fixes only the
+  12dp between a label and its card today. No new dependency, string, duration or curve, and nothing
+  outside this screen's column, so nothing here should need escalation.
 - [ ] Make the detail header collapse as its page scrolls, the second thing job 017's intake rescoped
   out. `DetailHeader` is today a fixed block — `Metrics.topBarHeight` (64dp) holding the back target
   plus `displaySmall`'s own 44dp title box, 108dp in all — so DESIGN §11's "The title is
