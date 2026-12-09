@@ -68,13 +68,14 @@ item and validate (§2.3).
 | Selection: active pill, its icon and label | `secondaryContainer` / `onSecondaryContainer` |
 | Body text | `onSurface` |
 | Secondary text, icons | `onSurfaceVariant` |
-| The one accent region | `primaryContainer` / `onPrimaryContainer` |
+| The one accent region | `primaryContainer` / `onPrimaryContainer` — also the about screen's mark and its link row (§11) |
 | The one accent control | `primary` / `onPrimary` |
 | Badge, identity medallion | `primary` / `onPrimary` |
 | Destructive | `error` / `errorContainer` |
 
 **One accent region per screen, maximum.** A region is an area — a card plus its header, a band —
-not a chip. A screen with three tinted chips has no accent; it has noise.
+not a chip. A screen with three tinted chips has no accent; it has noise. An about screen carries
+exactly two, its mark and its link row, and nothing else tinted.
 
 ### 2.3 Legibility guard (port it, it is 30 lines)
 
@@ -376,7 +377,19 @@ while the user is mid-action.
 
 **Settings.** Display-scale title, in-settings search field, section headers `titleSmall` in
 `primary`, rows as individual 20dp cards (72dp tall: 32dp icon box, title `bodyLarge`, description
-`bodyMedium` `onSurfaceVariant`, trailing chevron) — 8dp apart.
+`bodyMedium` `onSurfaceVariant`, trailing chevron) — 4dp apart inside a group. The title is
+display-scale at rest and collapses into the bar as the list scrolls: 36sp/44 in a 108dp header,
+22sp/28 in the 64dp row the bar becomes, the header tinting to `surfaceContainer` as it goes — the
+container a row card already paints, measured on the reference at full collapse.
+
+**About / info.** The second place the accent region may live, and the only one besides the primary
+action surface: a hero card holds the app's mark, filled `primaryContainer` with the glyph in
+`onPrimaryContainer`; below it a row of external-link cards is the screen's second `primaryContainer`
+region, glyph and label in `onPrimaryContainer`, the cards sharing the row evenly. Those two are the
+whole accent — everything else, the name, the version and build chips, the paragraph saying what the
+app is and the licence, stays on `surfaceContainer` (chips on `surfaceContainerHigh`), so no third
+tinted area appears. The mark is a placeholder until a real one exists; chips are 32dp pills; the
+licence closes the screen as one centred line.
 
 ---
 

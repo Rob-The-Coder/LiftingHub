@@ -6,7 +6,7 @@
   "provider": "opencode-go",
   "routing": {
     "low": {
-      "code": "opencode-go/deepseek-v4.1-flash"
+      "code": "opencode-go/glm-5.3"
     },
     "medium": {
       "code": "opencode-go/glm-5.3"
@@ -18,10 +18,10 @@
   "surface_reviewers": {
     "ui": {
       "ux": "opencode-go/deepseek-v4.1-flash",
-      "ui": "opencode-go/glm-5.3"
+      "ui": "opencode-go/deepseek-v4.1-flash"
     },
     "security": {
-      "security": "opencode-go/deepseek-v4.1-flash"
+      "security": "opencode-go/glm-5.3"
     }
   },
   "protected_paths": [
