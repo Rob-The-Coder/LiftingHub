@@ -114,6 +114,16 @@ object Metrics {
     /** The gap between a section label and its first row. */
     val settingsHeaderGap = 12.dp
 
+    // Person row (DESIGN §11)
+    /** A person row's minimum height, so a short name still reads as a target. */
+    val personRowMinHeight = 84.dp
+
+    /** The circular avatar slot a person row carries, where a settings row keeps a 32dp icon box. */
+    val personAvatarSize = 60.dp
+
+    /** A person row's vertical inset, so its 60dp avatar sits inside the 84dp card. */
+    val personRowVertical = 12.dp
+
     /** The menu swatch's width: a small tile of the surface that mode paints. */
     val menuSwatchWidth = 72.dp
 
