@@ -102,6 +102,9 @@ object Metrics {
     /** A settings row's minimum height, so a short label still reads as a target. */
     val settingsRowMinHeight = 72.dp
 
+    /** The in-settings search field's height, so the pill reads as one target. */
+    val searchFieldHeight = 56.dp
+
     /** The box a settings row keeps for its leading glyph. */
     val settingsRowIconBox = 32.dp
 
