@@ -392,8 +392,9 @@ tinted area appears. The hero pads 28dp on all four sides, the mark is a 112dp s
 corner, the app's name is `headlineLarge` 16dp under it, and the chips are 32dp pills 16dp apart.
 The mark is a placeholder until a real one exists, so its glyph is a monogram at `displayLarge`, not
 a logo. Under the link row the screen carries labelled sections, each label 12dp above its card: the
-creator first, one 84dp row with a 60dp placeholder avatar, the name, what they made and a chevron,
-then the paragraph saying what the app is. The licence closes the screen as one centred line. The
+creator first, one 84dp row carrying the creator's own GitHub picture as a 60dp avatar — bundled as
+an asset, because the app never fetches anything — the name, what they made and a chevron; then the
+paragraph saying what the app is. The licence closes the screen as one centred line. The
 reference follows its creator with a contributors list; there is one author here, so there is no
 second list.
 

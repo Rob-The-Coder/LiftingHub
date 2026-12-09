@@ -625,18 +625,21 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   `onSurfaceVariant`, both single-line and ellipsised — then the trailing chevron; only a row with an
   `onClick` is a target, with `Role.Button` and the tap haptic, exactly as `SettingsRow` does it.
   **The section.** In `InfoScreen`, after the link row, `SectionLabel(R.string.info_creator)` +
-  `Spacer(Modifier.height(Metrics.settingsHeaderGap))` + the row, whose avatar is a
-  `Metrics.personAvatarSize` `CircleShape` on `surfaceContainerHigh` carrying the creator's initial
-  at `titleLarge` in `onSurfaceVariant`. It is a placeholder until there is a real image — the
-  reference shows a photograph — and it stays off `primaryContainer` on purpose: DESIGN §11 admits
-  exactly two accent regions on this screen, and a third tinted circle would break that rule for a
-  decoration. The row opens the creator's profile through the existing `openInBrowser` and
-  `AppHaptic.Tap`, at `info_creator_url` `https://github.com/Rob-The-Coder` (mark it
-  `translatable="false"`). The About card and the centred licence line stay below it, unchanged, and
-  no section follows the creator, because the reference's next one is a contributor list and there
-  is one author.
-  **Strings.** `info_creator` "Creator", `info_creator_name` "Roberto Schifano" (the name the repo's
-  own commits carry), `info_creator_role` "Creator of LiftingHub", `info_creator_url`. No new dependency, duration or curve: nothing here animates, and
+  `Spacer(Modifier.height(Metrics.settingsHeaderGap))` + the row, whose avatar is the creator's own
+  GitHub picture:
+  `Image(painterResource(R.drawable.creator_avatar), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(Metrics.personAvatarSize).clip(CircleShape))`.
+  The app has no `INTERNET` permission and must not gain one, so the picture is a bundled asset and
+  never a fetch: it is GitHub's own avatar for account 69402496 (`Rob-The-Coder`), a 420 x 420 PNG
+  committed at `app/src/main/res/drawable-nodpi/creator_avatar.png` so it is not density-scaled and
+  the 60dp circle crops it with `ContentScale.Crop`. Being an image beside the name it is
+  decoration, so it carries no content description, and it stays out of `primaryContainer`: DESIGN
+  §11 admits exactly two accent regions on this screen and a tinted circle would be a third. The row
+  opens the creator's profile through the existing `openInBrowser` and `AppHaptic.Tap`, at
+  `info_creator_url` `https://github.com/Rob-The-Coder` (mark it `translatable="false"`). The About
+  card and the centred licence line stay below it, unchanged, and no section follows the creator,
+  because the reference's next one is a contributor list and there is one author.
+  **Strings.** `info_creator` "Creator", `info_creator_name` "Rob-The-Coder", `info_creator_role`
+  "Creator of LiftingHub", `info_creator_url`. No new dependency, duration or curve: nothing here animates, and
   the row reuses the tap haptic that exists.
   **Tests**, beside `InfoScreenTest` in the same Robolectric style: the hero's mark node measures
   112dp with the card's top edge 28dp above it; the creator section draws its label, the name and the
