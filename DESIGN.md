@@ -386,10 +386,17 @@ container a row card already paints, measured on the reference at full collapse.
 action surface: a hero card holds the app's mark, filled `primaryContainer` with the glyph in
 `onPrimaryContainer`; below it a row of external-link cards is the screen's second `primaryContainer`
 region, glyph and label in `onPrimaryContainer`, the cards sharing the row evenly. Those two are the
-whole accent — everything else, the name, the version and build chips, the paragraph saying what the
-app is and the licence, stays on `surfaceContainer` (chips on `surfaceContainerHigh`), so no third
-tinted area appears. The mark is a placeholder until a real one exists; chips are 32dp pills; the
-licence closes the screen as one centred line.
+whole accent — everything else, the name, the version and build chips, the creator and the paragraph
+saying what the app is, stays on `surfaceContainer` (chips on `surfaceContainerHigh`), so no third
+tinted area appears. The hero pads 28dp on all four sides, the mark is a 112dp square on the large
+corner, the app's name is `headlineLarge` 16dp under it, and the chips are 32dp pills 16dp apart.
+The mark is a placeholder until a real one exists, so its glyph is a monogram at `displayLarge`, not
+a logo. Under the link row the screen carries labelled sections, each label 12dp above its card: the
+creator first, one 84dp row carrying the creator's own GitHub picture as a 60dp avatar — bundled as
+an asset, because the app never fetches anything — the name, what they made and a chevron; then the
+paragraph saying what the app is. The licence closes the screen as one centred line. The
+reference follows its creator with a contributors list; there is one author here, so there is no
+second list.
 
 ---
 
