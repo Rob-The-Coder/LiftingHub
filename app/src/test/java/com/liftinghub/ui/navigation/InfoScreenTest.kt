@@ -1,30 +1,52 @@
 package com.liftinghub.ui.navigation
 
+import android.content.Intent
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.liftinghub.R
+import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.AppHapticsProvider
+import com.liftinghub.ui.haptics.HapticPlayer
 import com.liftinghub.ui.screens.InfoScreen
 import com.liftinghub.ui.theme.LiftingHubTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pins the Info screen against a version handed in, never the test APK's own manifest, and the
- * shell's way in and out: the hub's Info row opens the screen and back returns to the hub.
+ * Pins the Info screen: against a version handed in, never the test APK's own manifest, against a
+ * creator picture handed in, so both avatar states are pinned without a network, and against the
+ * shell's way in and out — the hub's Info row opens the screen and back returns to the hub.
  *
  * The screen is rendered by Robolectric rather than an emulator, so it runs in
  * `:app:testDebugUnitTest` with the rest of the JVM tests.
@@ -37,15 +59,62 @@ class InfoScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private var density = 1f
+    private lateinit var scheme: ColorScheme
+
+    /** Records every haptic the row asks for, so a tick can be counted and typed. */
+    private class RecordingHaptics : HapticPlayer {
+        val performed = mutableListOf<AppHaptic>()
+
+        override fun invoke(event: AppHaptic) {
+            performed += event
+        }
+    }
+
     private fun label(@StringRes id: Int): String = compose.activity.getString(id)
 
-    private fun showInfo(versionName: String?) {
+    private fun px(dp: Float): Float = dp * density
+
+    private fun showInfo(
+        versionName: String?,
+        creatorAvatar: ImageBitmap? = null,
+    ) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
-                InfoScreen(versionName = versionName, onBack = {})
+                density = LocalDensity.current.density
+                scheme = MaterialTheme.colorScheme
+                InfoScreen(
+                    versionName = versionName,
+                    creatorAvatar = creatorAvatar,
+                    onBack = {},
+                )
             }
         }
         compose.waitForIdle()
+    }
+
+    /** A solid picture built in code: the suite never reaches the network. */
+    private fun picture(colour: Color = Color.Red): ImageBitmap =
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+            .apply { eraseColor(colour.toArgb()) }
+            .asImageBitmap()
+
+    private fun pixels(): PixelMap = compose.onRoot().captureToImage().toPixelMap()
+
+    /** The first run of rows painted [colour]: the hero mark, above the link card below it. */
+    private fun PixelMap.topmostColourBounds(colour: Color): Rect? {
+        val argb = colour.toArgb()
+        val rows = (0 until height).filter { y ->
+            (0 until width).any { x -> this[x, y].toArgb() == argb }
+        }
+        if (rows.isEmpty()) return null
+        val top = rows.first()
+        var bottom = top
+        while (bottom + 1 in rows) bottom++
+        val columns = (0 until width).filter { x ->
+            (top..bottom).any { y -> this[x, y].toArgb() == argb }
+        }
+        return Rect(columns.first().toFloat(), top.toFloat(), columns.last() + 1f, bottom + 1f)
     }
 
     @Test
@@ -60,7 +129,7 @@ class InfoScreenTest {
         val version = mutableStateOf<String?>("2026.12")
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
-                InfoScreen(versionName = version.value, onBack = {})
+                InfoScreen(versionName = version.value, creatorAvatar = null, onBack = {})
             }
         }
         compose.waitForIdle()
@@ -70,6 +139,99 @@ class InfoScreenTest {
         compose.waitForIdle()
 
         compose.onAllNodesWithText("2026.12").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the hero keeps the mark at 112dp on a 28dp padded card`() {
+        showInfo(versionName = "2026.12")
+        val shot = pixels()
+
+        val mark = shot.topmostColourBounds(scheme.primaryContainer)
+        assertNotNull("the hero painted no mark", mark)
+        mark!!
+        assertEquals("the mark is 112dp wide", px(112f), mark.width, px(0.75f))
+        assertEquals("the mark is 112dp tall", px(112f), mark.height, px(0.75f))
+
+        // Above the mark the card's fill runs for the padding, so the last row of that fill is
+        // the card's top edge; the band between it and the mark is the hero's 28dp.
+        val markTop = mark.top.toInt()
+        var row = markTop - 1
+        val cardFill = scheme.surfaceContainer.toArgb()
+        while (row >= 0 && shot[mark.center.x.toInt(), row].toArgb() == cardFill) row--
+        assertEquals(
+            "the card pads 28dp above its mark",
+            px(28f),
+            (markTop - (row + 1)).toFloat(),
+            px(0.75f),
+        )
+    }
+
+    @Test
+    fun `the creator section sits between the link row and the About card`() {
+        showInfo(versionName = "2026.12")
+
+        compose.onNodeWithText(label(R.string.info_creator)).assertIsDisplayed()
+        val row = compose.onNode(hasText(label(R.string.info_creator_name)) and hasClickAction())
+        row.assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.info_creator_role), useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        val link = compose.onNodeWithText(label(R.string.info_github)).fetchSemanticsNode()
+        val creator = row.fetchSemanticsNode().boundsInRoot
+        val about = compose.onNodeWithText(label(R.string.info_about_body)).fetchSemanticsNode()
+        assertTrue("the creator follows the link row", creator.top >= link.boundsInRoot.bottom)
+        assertTrue("the About card follows the creator", about.boundsInRoot.top >= creator.bottom)
+    }
+
+    @Test
+    fun `a missing picture draws the creator monogram`() {
+        showInfo(versionName = "2026.12", creatorAvatar = null)
+
+        // The fallback is the creator's own initial, not the app mark's "LH".
+        compose.onAllNodesWithText(label(R.string.info_creator_name).take(1), useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `a supplied picture fills the slot and drops the monogram`() {
+        showInfo(versionName = "2026.12", creatorAvatar = picture())
+
+        compose.onAllNodesWithText(label(R.string.info_creator_name).take(1), useUnmergedTree = true)
+            .assertCountEquals(0)
+
+        val row = compose.onNode(hasText(label(R.string.info_creator_name)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        // The slot starts at the row's 16dp inset and is a 60dp circle, so this probe is the
+        // picture and not the card behind it.
+        val slotX = (row.left + px(16f) + px(30f)).toInt()
+        assertEquals(
+            "the picture fills the avatar slot",
+            Color.Red.toArgb(),
+            pixels()[slotX, row.center.y.toInt()].toArgb(),
+        )
+    }
+
+    @Test
+    fun `the creator row opens the profile and ticks once`() {
+        val haptics = RecordingHaptics()
+        compose.setContent {
+            LiftingHubTheme(darkTheme = false) {
+                AppHapticsProvider(player = haptics) {
+                    InfoScreen(versionName = "2026.12", creatorAvatar = null, onBack = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNode(hasText(label(R.string.info_creator_name)) and hasClickAction())
+            .performClick()
+        compose.waitForIdle()
+
+        assertEquals("the row ticks exactly once", listOf(AppHaptic.Tap), haptics.performed)
+        val started = shadowOf(compose.activity).nextStartedActivity
+        assertNotNull("the row started no activity", started)
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals(label(R.string.info_creator_url), started.data.toString())
     }
 
     @Test

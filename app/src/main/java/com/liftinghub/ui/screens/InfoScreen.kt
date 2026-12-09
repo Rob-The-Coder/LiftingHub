@@ -4,7 +4,11 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,14 +33,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.graphics.createBitmap
 import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
+import com.liftinghub.ui.components.PersonRow
 import com.liftinghub.ui.components.SectionLabel
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
@@ -46,13 +57,15 @@ import com.liftinghub.ui.theme.Spacing
 
 /**
  * DESIGN §11, the Info screen: the detail header, then the hero card with the mark, the app name
- * and its version and build chips, the link row, the About paragraph and the licence. The version
- * is hoisted like [AppearanceScreen]'s mode, so the screen never reads the package manager and a
- * preview or test can pin the chip either way.
+ * and its version and build chips, the link row, the creator section, the About paragraph and the
+ * licence. The version and the creator's picture are hoisted like [AppearanceScreen]'s mode: the
+ * screen never reads the package manager and never fetches, so a preview or test can pin the chip
+ * either way and the avatar in either state.
  */
 @Composable
 fun InfoScreen(
     versionName: String?,
+    creatorAvatar: ImageBitmap?,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -78,6 +91,7 @@ fun InfoScreen(
             ) {
                 GitHubLinkCard(modifier = Modifier.weight(1f))
             }
+            CreatorSection(creatorAvatar = creatorAvatar)
             AboutSection()
             Text(
                 text = stringResource(R.string.info_licence),
@@ -93,8 +107,9 @@ fun InfoScreen(
 }
 
 /**
- * The hero: one full-width card on the large corner, centred on its axis, with the mark, the name
- * and the chips. The version chip only exists when the shell resolved a version.
+ * The hero: one full-width card on the large corner, padded [Metrics.heroCardPadding] and centred
+ * on its axis, with the mark, the name and the chips. The version chip only exists when the shell
+ * resolved a version.
  */
 @Composable
 private fun HeroCard(
@@ -108,7 +123,7 @@ private fun HeroCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.md),
+            modifier = Modifier.padding(Metrics.heroCardPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             InfoMark()
@@ -119,7 +134,7 @@ private fun HeroCard(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(Spacing.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (versionName != null) {
                     InfoChip(text = versionName)
                 }
@@ -134,20 +149,20 @@ private fun HeroCard(
 }
 
 /**
- * The placeholder mark: one self-contained square, so the real mark replaces it in one place. No
- * launcher icon is read; the manifest declares none.
+ * The placeholder mark: one self-contained 112dp square on the large corner, so the real mark
+ * replaces it in one place. No launcher icon is read; the manifest declares none.
  */
 @Composable
 private fun InfoMark(modifier: Modifier = Modifier) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.primaryContainer,
         modifier = modifier.size(Metrics.infoMarkSize),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = stringResource(R.string.info_mark),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
@@ -218,6 +233,64 @@ private fun GitHubLinkCard(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * DESIGN §11, the creator section: its label 12dp above one [PersonRow], carrying the hoisted
+ * picture — or the creator's monogram while it is in flight and whenever the fetch failed — and
+ * opening their profile through [openInBrowser].
+ */
+@Composable
+private fun CreatorSection(
+    creatorAvatar: ImageBitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val url = stringResource(R.string.info_creator_url)
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionLabel(stringResource(R.string.info_creator))
+        Spacer(Modifier.height(Metrics.settingsHeaderGap))
+        PersonRow(
+            name = stringResource(R.string.info_creator_name),
+            role = stringResource(R.string.info_creator_role),
+            avatar = { CreatorAvatarSlot(creatorAvatar) },
+            onClick = { openInBrowser(context, url) },
+        )
+    }
+}
+
+/**
+ * The row's avatar slot, both states: the fetched picture cropped into the circle, or the
+ * creator's initial on `surfaceContainerHigh` while the fetch is in flight and after it fails.
+ * The picture is decoration beside the name, so neither state is described. The circle stays out
+ * of `primaryContainer`: DESIGN §2.2 admits exactly two accent regions on this page.
+ */
+@Composable
+private fun CreatorAvatarSlot(avatar: ImageBitmap?) {
+    if (avatar != null) {
+        Image(
+            bitmap = avatar,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(Metrics.personAvatarSize)
+                .clip(CircleShape),
+        )
+    } else {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.size(Metrics.personAvatarSize),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.info_creator_name).take(1),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** The About section: its label, then the one card holding the paragraph on a `surfaceContainer` tier. */
 @Composable
 private fun AboutSection(modifier: Modifier = Modifier) {
@@ -259,12 +332,37 @@ private fun PreviewPage(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * A portrait stand-in for the fetched picture, built on the spot: the preview judges the filled
+ * slot and never reaches the network.
+ */
+@Composable
+private fun previewAvatar(): ImageBitmap {
+    val background = MaterialTheme.colorScheme.surfaceContainerHighest
+    val portrait = MaterialTheme.colorScheme.onSurfaceVariant
+    return remember(background, portrait) {
+        val bitmap = createBitmap(120, 120)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = background.toArgb()
+        canvas.drawPaint(paint)
+        paint.color = portrait.toArgb()
+        canvas.drawCircle(60f, 46f, 22f, paint)
+        canvas.drawOval(RectF(22f, 78f, 98f, 142f), paint)
+        bitmap.asImageBitmap()
+    }
+}
+
 @Preview(name = "Info light", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun InfoScreenLightPreview() {
     LiftingHubTheme(darkTheme = false) {
         PreviewPage {
-            InfoScreen(versionName = "0.1.0", onBack = {})
+            InfoScreen(
+                versionName = "0.1.0",
+                creatorAvatar = previewAvatar(),
+                onBack = {},
+            )
         }
     }
 }
@@ -274,7 +372,11 @@ private fun InfoScreenLightPreview() {
 private fun InfoScreenDarkPreview() {
     LiftingHubTheme(darkTheme = true) {
         PreviewPage {
-            InfoScreen(versionName = "0.1.0", onBack = {})
+            InfoScreen(
+                versionName = "0.1.0",
+                creatorAvatar = null,
+                onBack = {},
+            )
         }
     }
 }
@@ -284,7 +386,11 @@ private fun InfoScreenDarkPreview() {
 private fun InfoScreenNoVersionPreview() {
     LiftingHubTheme(darkTheme = false) {
         PreviewPage {
-            InfoScreen(versionName = null, onBack = {})
+            InfoScreen(
+                versionName = null,
+                creatorAvatar = null,
+                onBack = {},
+            )
         }
     }
 }

@@ -134,8 +134,11 @@ object Metrics {
     val menuTonalElevation = 0.dp
 
     // Info screen
-    /** The hero's placeholder mark, one square the real mark can replace. */
-    val infoMarkSize = 88.dp
+    /** The hero's placeholder mark, one 112dp square the real mark can replace. */
+    val infoMarkSize = 112.dp
+
+    /** The hero card's padding on all four sides, measured on the reference. */
+    val heroCardPadding = 28.dp
 
     /** An Info hero chip's height, so a pill rests on the same line as its neighbour. */
     val infoChipHeight = 32.dp
