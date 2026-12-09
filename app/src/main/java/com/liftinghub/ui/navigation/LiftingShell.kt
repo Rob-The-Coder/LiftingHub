@@ -87,6 +87,7 @@ import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.components.ProfileCardDialog
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.rememberCreatorAvatar
 import com.liftinghub.ui.screens.AppearanceScreen
 import com.liftinghub.ui.screens.CompScreen
 import com.liftinghub.ui.screens.InfoScreen
@@ -307,8 +308,10 @@ fun LiftingShell(
                             Route.Info -> {
                                 val context = LocalContext.current
                                 val versionName = remember(context) { appVersionName(context) }
+                                val creatorAvatar = rememberCreatorAvatar()
                                 InfoScreen(
                                     versionName = versionName,
+                                    creatorAvatar = creatorAvatar,
                                     onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                     modifier = Modifier.fillMaxSize(),
                                 )

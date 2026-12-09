@@ -17,6 +17,7 @@ against.
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
 | `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it. |
 | `ui/components/SettingsRow.kt` | The settings row: a 72dp card on `surfaceContainer` with an optional leading glyph, description and trailing slot; a tap ticks `AppHaptic.Tap`. |
+| `ui/components/PersonRow.kt` | The person row: an 84dp card on `surfaceContainer` with a 60dp avatar slot, a name over a role and a trailing chevron; only a row with a link is a target, and its tap ticks `AppHaptic.Tap`. |
 | `ui/components/SettingsSearchField.kt` | The in-settings search field: a 56dp full-radius pill on `surfaceContainerHigh` with the 24dp search glyph, the hint and a single-line input; the hub owns the query. |
 | `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. The Settings row opens the settings hub; the sign-in header and the Statistics row stay inert. The card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
@@ -29,7 +30,7 @@ against.
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section and its Theme mode row, whose menu switches the whole scheme. |
-| `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the About paragraph and the licence. |
+| `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
 | `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and the one `theme_mode` key. |
 
@@ -54,7 +55,8 @@ the next launch. The hub's search field filters both sections by title and descr
 type; when nothing matches, the page says "No settings match" in place of the labels and rows.
 Below Interface the hub's Application & about section holds the Info row, which opens the Info
 screen: the hero with the app's name, its version and build chips and the mark, the GitHub link
-card, the About paragraph and the licence. Back pops one route at a time and the bar returns.
+card, the Creator row with the creator's GitHub picture or its monogram, the About paragraph and
+the licence. Back pops one route at a time and the bar returns.
 The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and
 survives only as previews.
 
