@@ -379,7 +379,8 @@ while the user is mid-action.
 `primary`, rows as individual 20dp cards (72dp tall: 32dp icon box, title `bodyLarge`, description
 `bodyMedium` `onSurfaceVariant`, trailing chevron) — 4dp apart inside a group. The title is
 display-scale at rest and collapses into the bar as the list scrolls: 36sp/44 in a 108dp header,
-22sp/28 in the 64dp row the bar becomes, the header tinting to `surfaceContainerHigh` as it goes.
+22sp/28 in the 64dp row the bar becomes, the header tinting to `surfaceContainer` as it goes — the
+container a row card already paints, measured on the reference at full collapse.
 
 **About / info.** The second place the accent region may live, and the only one besides the primary
 action surface: a hero card holds the app's mark, filled `primaryContainer` with the glyph in

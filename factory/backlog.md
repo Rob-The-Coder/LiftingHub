@@ -293,7 +293,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   density change but still fails if the gap goes back to zero. Verify on the device with the card
   open: the version box ends 5px above the licence box at 1080px width, which is 14px between the
   version text's descender and the top of `GPL-3.0`, and both lines stay centred.
-- [ ] Give the shell its first pushed route and build the Settings screen on it: a hub with an
+- [x] Give the shell its first pushed route and build the Settings screen on it: a hub with an → 017-settings-route-theme-mode
   in-settings search field and an Interface section whose Appearance row opens an Appearance screen
   holding the app's one real setting, theme mode (System, Light, Dark), applied at once and remembered
   across launches. Nothing about routes exists today: `LiftingShell` holds `selectedOrdinal` and
@@ -464,7 +464,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   full height again; force-stop com.liftinghub when done. The collapse only plays once the hub is
   taller than the screen, which two rows are not, so trust test (3) for it and re-check it by eye when
   the hub grows.
-- [ ] Add the Info screen behind a second Settings group, built like the reference's About page: a
+- [x] Add the Info screen behind a second Settings group, built like the reference's About page: a → 018-settings-info-screen
   hero card with the app's mark, name and its version and build as chips, a row of link buttons with
   just GitHub in it for now, a short About paragraph, and the licence at the bottom. `SettingsScreen`
   gains `SectionLabel("Application & about")` below the Interface group and an Info row that pushes
@@ -530,6 +530,101 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   Verify on the device: Settings → Info shows this build's version (`0.1.0` today) and "Debug", the
   GitHub card opens the browser at the repository, and back returns to Settings without leaving a
   route behind; force-stop com.liftinghub when done.
+- [ ] Put the in-settings search field into the Settings hub that job 017 shipped without it. DESIGN §11
+  asks for it by name ("Display-scale title, in-settings search field, section headers `titleSmall` in
+  `primary`") and the reference has it, but the job's intake rescoped it out, so on the device
+  `SettingsScreen` runs from the 36sp title straight to "Interface" and the section label lands in the
+  slot the field should hold. That is the whole of what looks wrong: the label itself already matches
+  the reference, glyph for glyph. Measured on
+  `factory/jobs/017-settings-route-theme-mode/shot-device-settings.png` against
+  `design/reference/metrolist-settings.png`, both 1080px at 2.625 density: the label's ink box is
+  143 x 28px at x 45px in both and all nine of its glyph heights agree (cap `I` 26, ascender `f` 28,
+  x-height 20), the row title agrees (233px wide, cap-to-descender 39), the description agrees
+  (`bodyMedium`: cap `T` 27, x-height 20), and so do the 189px = 72dp card and the 42px = 16dp gap
+  from the label's ink to the card's top edge. So retune nothing about the type. What the reference
+  has there, measured on `metrolist-settings.png`: the field spans the row cards' 16dp page margins
+  (x 42..1037px, 996px = 379dp), is 147px = 56dp tall (y 489..635px), carries a full corner radius
+  and sits on `surfaceContainerHigh` — its fill (223,229,215) is one step darker than a row card's
+  `surfaceContainer` (235,239,228) on a `surface` page (249,250,242), never the reverse. Inside it a
+  24dp `Icons.Filled.Search` takes a 16dp leading inset, then a 16dp gap, then the hint in
+  `bodyLarge` on `onSurfaceVariant`, whose ink starts at 183px = 70dp from the screen edge. The first
+  section label's box then sits 24dp under the field (field bottom 635px, label box 698px, its ink
+  707px, the first card 774px), the same `Spacing.md` the hub already puts between two groups.
+  **Build it.** `ui/components/SettingsSearchField.kt`, as
+  `SettingsSearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier)`
+  — stateless, with the hub owning the query, so a preview can show a typed query with no live field,
+  the same hoisting `AppearanceScreen` already does for its mode. A `Surface` on `CircleShape`
+  coloured `surfaceContainerHigh`, `height = Metrics.searchFieldHeight` (56dp, a new token beside
+  `settingsRowMinHeight`), `padding(horizontal = Metrics.settingsRowHorizontal)` inside it, the glyph
+  and the hint in a `Row(verticalAlignment = CenterVertically)` with `Spacer(Modifier.width(Spacing.sm))`
+  between them, and the input a single-line `BasicTextField` with `textStyle = bodyLarge`,
+  `cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)` and a `decorationBox` that draws the
+  hint only while the query is empty. It is the first child of the hub's scrolling `Column`, above
+  `SectionLabel("Interface")` and below the existing `padding(top = Spacing.md)`, because the
+  reference's field scrolls away with the list — `metrolist-settings-more.png` has it gone — and it
+  needs `Spacer(Modifier.height(Spacing.md))` after it to make the 24dp to the first label.
+  **Filtering.** The hub's two groups become a local list of a label plus its rows, so one query
+  filters both: a group matches when its own label matches (then all its rows draw), otherwise a row
+  matches when the query is blank or its title or its description contains it case-insensitively; a
+  group draws only while it has something to show, and when nothing does the page draws
+  `settings_search_empty` at the 16dp margin in `bodyLarge` / `onSurfaceVariant` in place of the
+  labels and rows. Add `settings_search_hint` "Search settings" and `settings_search_empty`
+  "No settings match" to `strings.xml`. No new dependency, duration or curve: the field is static,
+  the cursor is the platform's, nothing animates.
+  **Tests**, beside `SettingsRouteTest` in the same Robolectric style: the field is one node 56dp
+  tall starting at the 16dp margin; typing "info" leaves the Info row and drops the Appearance row
+  with its "Interface" label; typing "zzz" shows "No settings match" with neither row; clearing
+  brings both groups back. **Previews**: the hub already has its light and dark pair — add two, one
+  with a query that filters to a single row and one that matches nothing, so the empty state is
+  judged on the real page. **On the device**, with an emulator attached: open Settings and check the
+  field's top edge 65px under the header's title box and the label's ink back at 707px in a 1080px
+  capture, tap the field, type "info" then "zzz", and read the empty state against
+  `settings_search_empty` word for word; force-stop com.liftinghub when done.
+- [ ] Make the detail header collapse as its page scrolls, the second thing job 017's intake rescoped
+  out. `DetailHeader` is today a fixed block — `Metrics.topBarHeight` (64dp) holding the back target
+  plus `displaySmall`'s own 44dp title box, 108dp in all — so DESIGN §11's "The title is
+  display-scale at rest and collapses into the bar as the list scrolls: 36sp/44 in a 108dp header,
+  22sp/28 in the 64dp row the bar becomes" is unimplemented, and the one header carries the
+  Appearance and Info routes too, so all three are affected. Nobody has seen it yet because a two-row
+  hub does not scroll; it stays invisible until the hub grows, so the test below is what holds it.
+  **Geometry**, from `design/reference/metrolist-settings-more.png` (fully collapsed, scrolled to the
+  bottom) against `metrolist-settings.png` (at rest), 1080px, 2.625 density: at rest the header is
+  108dp; collapsed it is `Metrics.topBarHeight` = 64dp with the back target still at the 16dp margin
+  and the title beside it, its ink's left edge at 150px = 56dp — 16 + 40 with no gap — its box 74px =
+  28dp and its ink 54px tall, which is `titleLarge`'s 22sp and not a smaller invention. Vertically it
+  centres in the 64dp row, so its 28dp box starts at (64 - 28) / 2 = 18dp. The bar's fill at full
+  collapse measures (235,239,228), exactly the row cards' `surfaceContainer` and not one step lighter;
+  DESIGN §11 said `surfaceContainerHigh` until this line was written and now says `surfaceContainer`,
+  so implement that and expect no DESIGN edit of your own. At rest the fill is `surface`.
+  **The mechanism, and the trap.** Drive one float from the page's own `ScrollState`:
+  `fraction = (scrollState.value / collapseDistancePx).coerceIn(0f, 1f)` with
+  `collapseDistancePx = with(LocalDensity.current) { (Metrics.detailHeaderExpandedHeight - Metrics.topBarHeight).toPx() }`,
+  44dp, and lerp the height (108dp -> 64dp), the title style
+  (`androidx.compose.ui.text.lerp` from `displaySmall` to `titleLarge`), its start inset
+  (16dp -> 56dp), its top (64dp -> 18dp) and the `Surface` colour (`surface` -> `surfaceContainer`)
+  from that one float — no animation spec, no second curve, no accumulating state, so the header
+  tracks the finger exactly. The trap is the layout: do not keep the header and the scrolling column
+  as siblings in a `Column` and shrink the header, because the viewport's top then rises by the same
+  amount the content is scrolled and the rows move at twice the finger's speed. Overlay instead — a
+  `Box`, the scrolling column filling it with `Metrics.detailHeaderExpandedHeight` as its own content
+  top padding, the header drawn over that edge — so for the first 44dp each row stays glued to the
+  bar's bottom edge and past it slides under the bar, which is the reference's behaviour and needs no
+  nested-scroll plumbing. Keep the status-bar inset on the header
+  (`windowInsetsPadding(WindowInsets.statusBars)`) and leave the search field scrolling with the list.
+  Tokens: `Metrics.detailHeaderExpandedHeight` = 108dp, `detailTitleCollapsedStart` = 56dp,
+  `detailTitleCollapsedTop` = 18dp; the 16dp and the 64dp already exist as
+  `Spacing.screenHorizontal` and `Metrics.topBarHeight`, and the style endpoints are two entries of
+  the scale, so no new duration, curve or dependency.
+  **Tests**, in the same Robolectric style at `w412dp-h600dp`, where the hub's content outgrows the
+  viewport: at rest the header measures 108dp and the title's `boundsInRoot.left` is 16dp; after a
+  scroll past 44dp the header measures 64dp with the title's left at 56dp and its top at 18dp. Read
+  the bounds from the header's own node and from `onNodeWithText("Settings")` rather than from pixels,
+  so the assertions survive a density change. **Previews**: `DetailHeader` takes its `ScrollState` as
+  a parameter, so both ends render from `ScrollState(0)` and `ScrollState(120)` — add that light and
+  dark pair beside the component, because no screen can show the collapsed state until it scrolls.
+  **On the device**: a two-row hub still will not scroll, so the previews and the short-viewport test
+  are the evidence; once the hub grows, scroll it and check the bar settles at 64dp with the title at
+  56dp, against `metrolist-settings-more.png`.
 - [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
 - [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
 - [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
