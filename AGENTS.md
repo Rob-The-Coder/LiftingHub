@@ -39,9 +39,6 @@ rules below only apply when `graphify-out/graph.json` exists.
   for and which one a screen archetype starts from.
 - **No new runtime dependency.** If a feature needs one, the spec must say so
   and the approver escalates it to a human.
-- **No network.** The app has no `INTERNET` permission and must not request one.
-  A feature that seems to need a server is a product decision, not an
-  implementation detail.
 - **No persistence unless the spec asks.** Nothing is written to disk today.
   Introducing storage, a database, a backup rule or a sync path is a human
   decision.

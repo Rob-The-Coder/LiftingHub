@@ -239,7 +239,7 @@ private fun AboutSection(modifier: Modifier = Modifier) {
     }
 }
 
-/** The app has no `INTERNET` permission; the URL only ever goes to another app. */
+/** The URL is handed to whatever app owns it; nothing here fetches it. */
 private fun openInBrowser(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
