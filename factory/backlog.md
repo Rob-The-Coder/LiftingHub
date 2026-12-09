@@ -530,7 +530,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   Verify on the device: Settings → Info shows this build's version (`0.1.0` today) and "Debug", the
   GitHub card opens the browser at the repository, and back returns to Settings without leaving a
   route behind; force-stop com.liftinghub when done.
-- [ ] Put the in-settings search field into the Settings hub that job 017 shipped without it. DESIGN §11
+- [x] Put the in-settings search field into the Settings hub that job 017 shipped without it. DESIGN §11 → 019-settings-search-field
   asks for it by name ("Display-scale title, in-settings search field, section headers `titleSmall` in
   `primary`") and the reference has it, but the job's intake rescoped it out, so on the device
   `SettingsScreen` runs from the 36sp title straight to "Interface" and the section label lands in the
@@ -580,6 +580,75 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   field's top edge 65px under the header's title box and the label's ink back at 707px in a 1080px
   capture, tap the field, type "info" then "zzz", and read the empty state against
   `settings_search_empty` word for word; force-stop com.liftinghub when done.
+- [ ] Give the Info screen the reference's hero scale and the creator section it is missing. Job 018
+  built the screen to this backlog's earlier brief, which was itself short of the reference on three
+  counts: `InfoMark` is an 88dp square where the reference's mark is 112dp, the hero card pads
+  `Spacing.md` (24dp) where the reference pads 28dp, and the chip row spaces its pills `Spacing.xs`
+  (8dp) where the reference uses 16dp. Worse, the screen has no creator section at all: `InfoScreen`
+  runs hero, GitHub row, About card, licence, while the reference puts a Creator section between its
+  link row and its lower sections. Measured on `design/reference/metrolist-about.png` at 1080px and
+  2.625 density, below the status bar: the hero card spans x 42..1037 (the 16dp page margins) and
+  y 520..1219, 700px = 267dp tall, on a 73.5px = 28dp corner; the mark is a 294 x 294px = 112dp
+  square at x 393..686, centred on the card and 74px = 28dp below its top edge, filled
+  `primaryContainer` (165,227,250) with the glyph in `onPrimaryContainer` (3,85,104) and rounded
+  70px = 27dp (its top row measures 154px against the square's 294px, so 2r = 140px), which is
+  `AppShapes.large`; the glyph fills 141px = 54dp of that 294px, 48% of the square, which a text
+  monogram can only approach at `displayLarge`. The name is `headlineLarge` (ink 64px, 0.75em of
+  32sp); the chips are 85px = 32dp tall against a 42px = 16dp gap, and the three of them centre on
+  the page's own centre. The "Creator" label is `titleSmall` in `primary` (ink 26px tall, the section
+  label this app already has), 12dp above a row that spans y 1626..1845 = 220px = 84dp, holds a
+  158 x 158px = 60dp circular avatar inset ~13dp from the card's left edge (12dp of row padding plus
+  the circle's antialiasing), then 43px = 16dp of air, then the name (ink 1699..1737, `bodyLarge`)
+  above what the person made of it (ink 1745..1772, `bodyMedium`, 8px between the two inks), with
+  the chevron's box ending at the row's 16dp right padding. The reference follows its creator with a
+  contributors list; there is one author, so add the creator and no second list.
+  **Tokens.** `Metrics.infoMarkSize` 88dp -> 112dp; add `Metrics.heroCardPadding` = 28dp,
+  `personRowMinHeight` = 84dp, `personAvatarSize` = 60dp and `personRowVertical` = 12dp, each beside
+  the existing info and profile metrics and commented like them. 28dp and 12dp are not `Spacing`
+  steps and must not become ones: the reference's own `MdSpacing` is 4/8/16/24/32/48, exactly like
+  this app's, so these are measured component metrics the way `profileRowHorizontal` already is.
+  **Hero.** In `HeroCard` swap `padding(Spacing.md)` for `padding(Metrics.heroCardPadding)`, keep
+  `AppShapes.large` and the `primaryContainer` fill, and give `InfoMark`'s monogram `displayLarge` —
+  at 36% of the square it is the closest the scale comes to the reference's 48%, where `displaySmall`
+  leaves the mark looking like a caption in a big square. In the chip row,
+  `Arrangement.spacedBy(Spacing.sm)`. Everything else in the hero stays: the centred axis, the
+  `headlineLarge` name, the 16dp gaps and the 32dp pills.
+  **The creator row.** Build `ui/components/PersonRow.kt` as
+  `PersonRow(name, role, modifier: Modifier = Modifier, avatar: @Composable () -> Unit, onClick: (() -> Unit)? = null)`
+  — a sibling of `SettingsRow`, not a generalisation of it: that row's leading slot is pinned to a
+  32dp icon box and this one needs 60dp, and widening the shared component to cover both would give
+  every settings icon an avatar-sized hole. Same rules otherwise: `Surface` on `AppShapes.small` and
+  `surfaceContainer`, a `Row` with `heightIn(min = Metrics.personRowMinHeight)`,
+  `padding(horizontal = Metrics.settingsRowHorizontal, vertical = Metrics.personRowVertical)`, the
+  avatar in `Modifier.size(Metrics.personAvatarSize)`, `Spacer(Modifier.width(Spacing.sm))`, the two
+  lines in a `Column(weight(1f))` — name `bodyLarge` `onSurface`, role `bodyMedium`
+  `onSurfaceVariant`, both single-line and ellipsised — then the trailing chevron; only a row with an
+  `onClick` is a target, with `Role.Button` and the tap haptic, exactly as `SettingsRow` does it.
+  **The section.** In `InfoScreen`, after the link row, `SectionLabel(R.string.info_creator)` +
+  `Spacer(Modifier.height(Metrics.settingsHeaderGap))` + the row, whose avatar is a
+  `Metrics.personAvatarSize` `CircleShape` on `surfaceContainerHigh` carrying the creator's initial
+  at `titleLarge` in `onSurfaceVariant`. It is a placeholder until there is a real image — the
+  reference shows a photograph — and it stays off `primaryContainer` on purpose: DESIGN §11 admits
+  exactly two accent regions on this screen, and a third tinted circle would break that rule for a
+  decoration. The row opens the creator's profile through the existing `openInBrowser` and
+  `AppHaptic.Tap`, at `info_creator_url` `https://github.com/Rob-The-Coder` (mark it
+  `translatable="false"`). The About card and the centred licence line stay below it, unchanged, and
+  no section follows the creator, because the reference's next one is a contributor list and there
+  is one author.
+  **Strings.** `info_creator` "Creator", `info_creator_name`, `info_creator_role` "Creator of
+  LiftingHub", `info_creator_url`. No new dependency, duration or curve: nothing here animates, and
+  the row reuses the tap haptic that exists.
+  **Tests**, beside `InfoScreenTest` in the same Robolectric style: the hero's mark node measures
+  112dp with the card's top edge 28dp above it; the creator section draws its label, the name and the
+  role; and the row starts an `ACTION_VIEW` at the creator URL, read back with Robolectric's
+  next-started-activity shadow instead of launching a browser.
+  **Previews**: the Info screen's light, dark and null-version pair already exist and will show the
+  new hero; add a light and dark preview of `PersonRow` itself, since it is a new component and no
+  screen shows it any other way.
+  **On the device**, with an emulator attached: open Settings -> Info and check in a 1080px capture
+  the card's 520px top edge, the mark's 294px square, the chips 42px apart and the creator row's
+  220px with its 158px avatar; tap the row and confirm the browser lands on github.com/Rob-The-Coder,
+  back out to Settings, and force-stop com.liftinghub when done.
 - [ ] Make the detail header collapse as its page scrolls, the second thing job 017's intake rescoped
   out. `DetailHeader` is today a fixed block — `Metrics.topBarHeight` (64dp) holding the back target
   plus `displaySmall`'s own 44dp title box, 108dp in all — so DESIGN §11's "The title is
