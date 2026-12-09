@@ -1,14 +1,19 @@
 package com.liftinghub.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -68,27 +73,34 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
+import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.components.ProfileCardDialog
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.screens.AppearanceScreen
 import com.liftinghub.ui.screens.CompScreen
+import com.liftinghub.ui.screens.InfoScreen
 import com.liftinghub.ui.screens.LiftsScreen
 import com.liftinghub.ui.screens.PlanScreen
 import com.liftinghub.ui.screens.SessionLift
+import com.liftinghub.ui.screens.SettingsScreen
 import com.liftinghub.ui.screens.TodayScreen
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppSprings
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
+import com.liftinghub.ui.theme.ThemeMode
 
 /** A tab glyph: a Material vector, or a local drawable where the icon set has none. */
 private sealed interface TabIcon {
@@ -130,6 +142,17 @@ private enum class Destination(
 }
 
 /**
+ * DESIGN §9: what the page area shows. The selected tab, or the route the stack has pushed over
+ * it; the same §6.2 cross-fade covers both.
+ */
+private sealed interface Page {
+    data class Tab(val destination: Destination) : Page
+
+    /** Qualified because this case's own name shadows the enum inside its scope. */
+    data class Route(val route: com.liftinghub.ui.navigation.Route) : Page
+}
+
+/**
  * The profile card's three phases: closed, open, and the exit it plays before it goes. Open and
  * closing both keep the dialog composed, so the card has something to leave from.
  */
@@ -145,16 +168,35 @@ internal fun ProfileCardPhase.dismissRequested(): ProfileCardPhase =
 /**
  * The phone shell: a static top bar with the page title and an account action on
  * `surfaceContainer`, then the page, and a flat four-tab bar pinned to the bottom with one tab
- * per [Destination]. The page area cross-fades when the selected tab changes.
+ * per [Destination]. The page area cross-fades when the selected tab changes; a route pushed on
+ * [RouteStackSaver]'s stack covers the tabs, hides both chrome pieces, and back pops one.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LiftingShell() {
+fun LiftingShell(
+    themeMode: ThemeMode = ThemeMode.System,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
+) {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
     var profilePhase by rememberSaveable { mutableStateOf(ProfileCardPhase.Closed) }
 
     val session = rememberSaveable(saver = SessionSaver) { mutableStateListOf<SessionLift>() }
+    val routeStack = rememberSaveable(saver = RouteStackSaver) { mutableStateListOf<Route>() }
+
+    // Back pops one route; with an empty stack the shell leaves it to the platform, so the
+    // profile dialog keeps its own dismissal.
+    BackHandler(enabled = routeStack.isNotEmpty()) {
+        routeStack.removeAt(routeStack.lastIndex)
+    }
+
+    // DESIGN §9: the bar leaves while a route is open and the page takes its height in the same
+    // motion.
+    val bottomInset by animateDpAsState(
+        targetValue = if (routeStack.isEmpty()) Metrics.navBarHeight + Spacing.xxs else 0.dp,
+        animationSpec = AppMotion.defaultSpatialSpec(),
+        label = "pageBottomInset",
+    )
 
     Box(
         modifier = Modifier
@@ -168,25 +210,25 @@ fun LiftingShell() {
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                 )
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = Metrics.navBarHeight + Spacing.xxs),
+                // The spatial spring overshoots its target, so the zero end is clamped rather
+                // than handed to padding as a negative value.
+                .padding(bottom = maxOf(bottomInset, 0.dp)),
         ) {
-            TopBar(
-                destination = destination,
-                onProfileClick = { profilePhase = ProfileCardPhase.Open },
-            )
+            if (routeStack.isEmpty()) {
+                TopBar(
+                    destination = destination,
+                    onProfileClick = { profilePhase = ProfileCardPhase.Open },
+                )
+            }
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(
-                        start = Spacing.screenHorizontal,
-                        top = Spacing.xs,
-                        end = Spacing.screenHorizontal,
-                    ),
-            ) {
+            Box(modifier = Modifier.weight(1f)) {
                 // DESIGN §6.2: the page area cross-fades, scale and fade mirrored in and out.
                 AnimatedContent(
-                    targetState = destination,
+                    targetState = if (routeStack.isEmpty()) {
+                        Page.Tab(destination)
+                    } else {
+                        Page.Route(routeStack.last())
+                    },
                     transitionSpec = {
                         fadeIn(animationSpec = AppMotion.fastEffectsSpec<Float>()) +
                             scaleIn(
@@ -203,40 +245,100 @@ fun LiftingShell() {
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     when (page) {
-                        Destination.Home -> TodayScreen(
-                            session = session,
-                            onRequestAddLift = { selectedOrdinal = Destination.Exercises.ordinal },
-                            onLogSet = { lift -> session.logSet(lift) },
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        is Page.Tab -> Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = Spacing.screenHorizontal,
+                                    top = Spacing.xs,
+                                    end = Spacing.screenHorizontal,
+                                ),
+                        ) {
+                            when (page.destination) {
+                                Destination.Home -> TodayScreen(
+                                    session = session,
+                                    onRequestAddLift = {
+                                        selectedOrdinal = Destination.Exercises.ordinal
+                                    },
+                                    onLogSet = { lift -> session.logSet(lift) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-                        Destination.Plan -> PlanScreen(modifier = Modifier.fillMaxSize())
+                                Destination.Plan -> PlanScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-                        Destination.Comp -> CompScreen(modifier = Modifier.fillMaxSize())
+                                Destination.Comp -> CompScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                )
 
-                        Destination.Exercises -> LiftsScreen(
-                            onAddToSession = { lift ->
-                                session.add(lift)
-                                selectedOrdinal = Destination.Home.ordinal
-                            },
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                                Destination.Exercises -> LiftsScreen(
+                                    onAddToSession = { lift ->
+                                        session.add(lift)
+                                        selectedOrdinal = Destination.Home.ordinal
+                                    },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+
+                        is Page.Route -> when (page.route) {
+                            Route.Settings -> SettingsScreen(
+                                onOpenAppearance = { routeStack.add(Route.Appearance) },
+                                onOpenInfo = { routeStack.add(Route.Info) },
+                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+
+                            Route.Appearance -> AppearanceScreen(
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+
+                            Route.Info -> {
+                                val context = LocalContext.current
+                                val versionName = remember(context) { appVersionName(context) }
+                                InfoScreen(
+                                    versionName = versionName,
+                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        NavBar(
-            destination = destination,
-            onSelect = { selectedOrdinal = it.ordinal },
+        AnimatedVisibility(
+            visible = routeStack.isEmpty(),
+            enter = expandVertically(
+                animationSpec = AppMotion.defaultSpatialSpec(),
+                expandFrom = Alignment.Bottom,
+            ),
+            exit = shrinkVertically(
+                animationSpec = AppMotion.defaultSpatialSpec(),
+                shrinkTowards = Alignment.Bottom,
+            ),
             modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        ) {
+            NavBar(
+                destination = destination,
+                onSelect = { selectedOrdinal = it.ordinal },
+            )
+        }
 
         // The card stays composed through its exit and only the dialog's completion closes it.
         if (profilePhase != ProfileCardPhase.Closed) {
             ProfileCardDialog(
                 closing = profilePhase == ProfileCardPhase.Closing,
                 onDismissRequest = { profilePhase = profilePhase.dismissRequested() },
+                onOpenSettings = {
+                    routeStack.add(Route.Settings)
+                    profilePhase = ProfileCardPhase.Closing
+                },
                 onDismissed = { profilePhase = ProfileCardPhase.Closed },
             )
         }
