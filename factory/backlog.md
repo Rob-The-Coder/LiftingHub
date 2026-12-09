@@ -580,7 +580,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   field's top edge 65px under the header's title box and the label's ink back at 707px in a 1080px
   capture, tap the field, type "info" then "zzz", and read the empty state against
   `settings_search_empty` word for word; force-stop com.liftinghub when done.
-- [ ] Give the Info screen the reference's hero scale and the creator section it is missing. Job 018
+- [x] Give the Info screen the reference's hero scale and the creator section it is missing. Job 018 → 020-info-hero-creator-section
   built the screen to this backlog's earlier brief, which was itself short of the reference on three
   counts: `InfoMark` is an 88dp square where the reference's mark is 112dp, the hero card pads
   `Spacing.md` (24dp) where the reference pads 28dp, and the chip row spaces its pills `Spacing.xs`

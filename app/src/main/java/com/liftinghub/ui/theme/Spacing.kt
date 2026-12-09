@@ -140,6 +140,14 @@ object Metrics {
     /** The hero card's padding on all four sides, measured on the reference. */
     val heroCardPadding = 28.dp
 
+    /**
+     * The gap between the page title's box and the hero card. The reference paints that title in a
+     * large app bar that keeps about 20dp under it before its content pads 16dp more; measured off
+     * the capture, its card's top edge sits 120px below the title's last ink at 2.625, which is
+     * 97px of box-to-box space. Our header ends flush at the title, so the screen carries all 37dp.
+     */
+    val heroCardTop = 37.dp
+
     /** An Info hero chip's height, so a pill rests on the same line as its neighbour. */
     val infoChipHeight = 32.dp
 

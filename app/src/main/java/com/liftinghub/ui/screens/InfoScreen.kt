@@ -81,7 +81,7 @@ fun InfoScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Spacing.md),
+                .padding(top = Metrics.heroCardTop),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             HeroCard(versionName = versionName, debugBuild = debugBuild)
