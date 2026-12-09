@@ -390,11 +390,15 @@ whole accent — everything else, the name, the version and build chips, the cre
 saying what the app is, stays on `surfaceContainer` (chips on `surfaceContainerHigh`), so no third
 tinted area appears. The hero pads 28dp on all four sides, the mark is a 112dp square on the large
 corner, the app's name is `headlineLarge` 16dp under it, and the chips are 32dp pills 16dp apart.
-The mark is a placeholder until a real one exists, so its glyph is a monogram at `displayLarge`, not
-a logo. Under the link row the screen carries labelled sections, each label 12dp above its card: the
-creator first, one 84dp row carrying the creator's own GitHub picture as a 60dp avatar — bundled as
-an asset, because the app never fetches anything — the name, what they made and a chevron; then the
-paragraph saying what the app is. The licence closes the screen as one centred line. The
+The card starts 37dp under the page title's box: the reference paints that title in a large app bar
+that keeps about 20dp beneath it before its content pads 16dp more, and measured off the capture its
+card's top edge falls 120px — 45dp — below the title's last ink, where a header ending flush at the
+title leaves 32dp. The mark is a placeholder until a real one exists, so its glyph is a monogram at
+`displayLarge`, not a logo. Under the link row the screen carries labelled sections, each label 12dp
+above its card: the creator first, one 84dp row carrying the creator's own GitHub picture as a 60dp
+avatar — fetched from GitHub and kept in memory for the life of the process, the creator's initial
+standing in while it loads or when there is no network — the name, what they made and a chevron; then
+the paragraph saying what the app is. The licence closes the screen as one centred line. The
 reference follows its creator with a contributors list; there is one author here, so there is no
 second list.
 

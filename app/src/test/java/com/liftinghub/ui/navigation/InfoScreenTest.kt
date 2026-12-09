@@ -167,6 +167,24 @@ class InfoScreenTest {
     }
 
     @Test
+    fun `the hero card starts 37dp under the page title`() {
+        showInfo(versionName = "2026.12")
+        val shot = pixels()
+
+        // The header ends at the title's box, so the space the eye reads between the page title and
+        // the hero's panel is the screen's top padding alone: the reference lands 120px of ink here.
+        val title = compose.onNodeWithText(label(R.string.info_title)).fetchSemanticsNode()
+        val card = shot.topmostColourBounds(scheme.surfaceContainer)
+        assertNotNull("the hero painted no card", card)
+        assertEquals(
+            "the hero card starts 37dp under the title",
+            px(37f),
+            card!!.top - title.boundsInRoot.bottom,
+            px(0.75f),
+        )
+    }
+
+    @Test
     fun `the creator section sits between the link row and the About card`() {
         showInfo(versionName = "2026.12")
 
