@@ -505,11 +505,11 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   click fires
   `Intent(Intent.ACTION_VIEW, Uri.parse(stringResource(R.string.info_github_url)))` from
   `LocalContext.current`, wrapped in `try/catch (ActivityNotFoundException)` so a device with no
-  browser does nothing instead of crashing; the app still declares no `INTERNET` permission and must
-  not gain one, since this only hands the URL to another app. **The rest** is `SectionLabel("About")`
+  browser does nothing instead of crashing; the app hands the URL to another app rather than fetching
+  it itself, which is why the permission it later gained for the creator's avatar is not used here. **The rest** is `SectionLabel("About")`
   over one card (`Surface`, `AppShapes.small`, `surfaceContainer`, 16dp padding) holding a
   `bodyMedium` paragraph in `onSurfaceVariant` that says what the app is and that everything stays on
-  the device, because that is true today: no account, no sync, no network permission; then the licence
+  the device, because that is true today: no account, no sync; then the licence
   as one centred `bodyMedium` line in `onSurfaceVariant` with 16dp of padding, the way the reference
   closes its About page. The version comes from the package manager exactly as the profile card's
   footer does it: extract the existing lookup out of ProfileSheetContent.kt into `ui/AppVersion.kt` as
@@ -522,7 +522,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   "Debug", `info_build_release` "Release", `info_link_github` "GitHub", `info_github_url`
   "https://github.com/Rob-The-Coder/LiftingHub" (mark it `translatable="false"`), `info_about`
   "About", `info_about_body` "LiftingHub is a personal Olympic weightlifting log. Everything you
-  record stays on this device: there is no account, no sync and no network access.",
+  record stays on this device: there is no account and no sync.",
   `info_licence_text` "Free software under the GNU General Public License v3.0.". Tests: the hero
   shows exactly the version passed in and drops the chip when it is null — render the screen with an
   injected version so the assertion does not depend on the test APK's own manifest; and the About
@@ -626,28 +626,43 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   `onClick` is a target, with `Role.Button` and the tap haptic, exactly as `SettingsRow` does it.
   **The section.** In `InfoScreen`, after the link row, `SectionLabel(R.string.info_creator)` +
   `Spacer(Modifier.height(Metrics.settingsHeaderGap))` + the row, whose avatar is the creator's own
-  GitHub picture:
-  `Image(painterResource(R.drawable.creator_avatar), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(Metrics.personAvatarSize).clip(CircleShape))`.
-  The app has no `INTERNET` permission and must not gain one, so the picture is a bundled asset and
-  never a fetch: it is GitHub's own avatar for account 69402496 (`Rob-The-Coder`), a 420 x 420 PNG
-  committed at `app/src/main/res/drawable-nodpi/creator_avatar.png` so it is not density-scaled and
-  the 60dp circle crops it with `ContentScale.Crop`. Being an image beside the name it is
-  decoration, so it carries no content description, and it stays out of `primaryContainer`: DESIGN
-  §11 admits exactly two accent regions on this screen and a tinted circle would be a third. The row
-  opens the creator's profile through the existing `openInBrowser` and `AppHaptic.Tap`, at
+  GitHub picture, fetched rather than bundled. The permission is already in `AndroidManifest.xml`
+  (this line's first change: `INTERNET` is declared there, so do not touch the manifest), and the
+  picture comes from `https://avatars.githubusercontent.com/u/69402496?s=120` — the id-based form of
+  the account's avatar, so no username redirect is in play, asked for at 120px because the circle is
+  60dp and 120 covers two densities. Load it with the framework alone, no new dependency:
+  `BitmapFactory.decodeStream` over `HttpURLConnection(url).inputStream` inside
+  `withContext(Dispatchers.IO)`, exposed as `@Composable fun rememberCreatorAvatar(): ImageBitmap?`
+  in a new `ui/CreatorAvatar.kt` and held in one in-memory cache for the process, never on disk, so a
+  failure returns null instead of throwing and a second visit does not refetch. Hoist the result
+  through the screen the way `versionName` is already hoisted —
+  `InfoScreen(versionName: String?, creatorAvatar: ImageBitmap?, onBack: () -> Unit)` — so tests and
+  previews pin the state and nothing in the test suite ever reaches the network; the route passes
+  `rememberCreatorAvatar()` in. Draw it as
+  `Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(Metrics.personAvatarSize).clip(CircleShape))`.
+  **Both states, because a fetch can fail.** While the picture is in flight, and whenever it fails —
+  offline, no avatar on the account, a 404 — the slot draws the monogram instead: a
+  `Metrics.personAvatarSize` `CircleShape` on `surfaceContainerHigh` holding the creator's initial at
+  `titleLarge` in `onSurfaceVariant`. The row therefore never shows a hole and the screen is complete
+  with no network at all. The picture is decoration beside the name, so neither state carries a
+  content description, and the circle stays out of `primaryContainer`: DESIGN §11 admits exactly two
+  accent regions on this screen and a tinted circle would be a third. The row opens the creator's
+  profile through the existing `openInBrowser` and `AppHaptic.Tap`, at
   `info_creator_url` `https://github.com/Rob-The-Coder` (mark it `translatable="false"`). The About
   card and the centred licence line stay below it, unchanged, and no section follows the creator,
   because the reference's next one is a contributor list and there is one author.
   **Strings.** `info_creator` "Creator", `info_creator_name` "Rob-The-Coder", `info_creator_role`
-  "Creator of LiftingHub", `info_creator_url`. No new dependency, duration or curve: nothing here animates, and
+  "Creator of LiftingHub", `info_creator_url`, and `info_about_body` already lost its "no network
+  access" claim when the permission arrived. No new duration or curve: nothing here animates, and
   the row reuses the tap haptic that exists.
   **Tests**, beside `InfoScreenTest` in the same Robolectric style: the hero's mark node measures
   112dp with the card's top edge 28dp above it; the creator section draws its label, the name and the
-  role; and the row starts an `ACTION_VIEW` at the creator URL, read back with Robolectric's
-  next-started-activity shadow instead of launching a browser.
-  **Previews**: the Info screen's light, dark and null-version pair already exist and will show the
-  new hero; add a light and dark preview of `PersonRow` itself, since it is a new component and no
-  screen shows it any other way.
+  role; the avatar renders both ways — a null state draws the monogram, a supplied `ImageBitmap`
+  draws the image — so the suite never touches the network; and the row starts an `ACTION_VIEW` at
+  the creator URL, read back with Robolectric's next-started-activity shadow instead of launching a
+  browser. **Previews**: the Info screen's light, dark and null-version pair already exist and will
+  show the new hero — give one of them an avatar and one a null avatar so both states are judged on
+  the real page, and add a light and dark preview of `PersonRow` itself, since it is a new component.
   **On the device**, with an emulator attached: open Settings -> Info and check in a 1080px capture
   the card's 520px top edge, the mark's 294px square, the chips 42px apart and the creator row's
   220px with its 158px avatar; tap the row and confirm the browser lands on github.com/Rob-The-Coder,
