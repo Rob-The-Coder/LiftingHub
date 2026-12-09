@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -24,16 +25,21 @@ import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
 import com.liftinghub.ui.components.SectionLabel
 import com.liftinghub.ui.components.SettingsRow
+import com.liftinghub.ui.components.SettingsSearchField
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 
 /**
  * DESIGN §11, the settings hub. The detail header carries the title and the way back, then the
- * section labels and their rows scroll under it. No search field until the hub has rows to search.
+ * search field and the section labels and their rows scroll under it. The query is hoisted: the
+ * screen renders [query] and reports through [onQueryChange], and one case-insensitive substring
+ * match filters both sections, their labels included.
  */
 @Composable
 fun SettingsScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenInfo: () -> Unit,
     onBack: () -> Unit,
@@ -48,55 +54,114 @@ fun SettingsScreen(
                 .padding(horizontal = Spacing.screenHorizontal)
                 .padding(top = Spacing.md),
         ) {
-            SectionLabel(stringResource(R.string.settings_interface))
-            Spacer(Modifier.height(Metrics.settingsHeaderGap))
-            SettingsRow(
-                title = stringResource(R.string.settings_appearance),
-                description = stringResource(R.string.settings_appearance_detail),
-                leading = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_appearance_outlined),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(Metrics.iconSize),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(Metrics.iconSize),
-                    )
-                },
-                onClick = onOpenAppearance,
-            )
+            SettingsSearchField(query = query, onQueryChange = onQueryChange)
             Spacer(Modifier.height(Spacing.md))
-            SectionLabel(stringResource(R.string.settings_application))
-            Spacer(Modifier.height(Metrics.settingsHeaderGap))
-            SettingsRow(
-                title = stringResource(R.string.settings_info),
-                description = stringResource(R.string.settings_info_detail),
-                leading = {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(Metrics.iconSize),
-                    )
-                },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(Metrics.iconSize),
-                    )
-                },
-                onClick = onOpenInfo,
+            val groups = listOf(
+                SettingsGroup(
+                    label = stringResource(R.string.settings_interface),
+                    rows = listOf(
+                        SettingsItem(
+                            title = stringResource(R.string.settings_appearance),
+                            description = stringResource(R.string.settings_appearance_detail),
+                            leading = {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_appearance_outlined),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Metrics.iconSize),
+                                )
+                            },
+                            trailing = { SettingsChevron() },
+                            onClick = onOpenAppearance,
+                        ),
+                    ),
+                ),
+                SettingsGroup(
+                    label = stringResource(R.string.settings_application),
+                    rows = listOf(
+                        SettingsItem(
+                            title = stringResource(R.string.settings_info),
+                            description = stringResource(R.string.settings_info_detail),
+                            leading = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Metrics.iconSize),
+                                )
+                            },
+                            trailing = { SettingsChevron() },
+                            onClick = onOpenInfo,
+                        ),
+                    ),
+                ),
             )
+            val visible = groups.mapNotNull { it.filtered(query) }
+            if (visible.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                visible.forEachIndexed { index, group ->
+                    if (index > 0) {
+                        Spacer(Modifier.height(Spacing.md))
+                    }
+                    SectionLabel(group.label)
+                    Spacer(Modifier.height(Metrics.settingsHeaderGap))
+                    group.rows.forEach { item ->
+                        SettingsRow(
+                            title = item.title,
+                            description = item.description,
+                            leading = item.leading,
+                            trailing = item.trailing,
+                            onClick = item.onClick,
+                        )
+                    }
+                }
+            }
         }
     }
+}
+
+/** One row of a group: its text and its slots, so a filtered page paints the row unchanged. */
+private class SettingsItem(
+    val title: String,
+    val description: String,
+    val leading: @Composable () -> Unit,
+    val trailing: @Composable () -> Unit,
+    val onClick: () -> Unit,
+)
+
+/** One section of the hub: its label and the rows one query filters. */
+private class SettingsGroup(
+    val label: String,
+    val rows: List<SettingsItem>,
+)
+
+/**
+ * The group as [query] leaves it, or null when it does not draw: a group whose own label contains
+ * the query keeps every row, otherwise only the rows whose title or description contains it.
+ */
+private fun SettingsGroup.filtered(query: String): SettingsGroup? {
+    if (query.isBlank() || label.contains(query, ignoreCase = true)) return this
+    val matches = rows.filter { it.matches(query) }
+    return if (matches.isEmpty()) null else SettingsGroup(label, matches)
+}
+
+private fun SettingsItem.matches(query: String): Boolean =
+    title.contains(query, ignoreCase = true) || description.contains(query, ignoreCase = true)
+
+/** The row cards' shared trailing chevron. */
+@Composable
+private fun SettingsChevron() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(Metrics.iconSize),
+    )
 }
 
 /** The screen on the scheme surface, so the preview is judged on the real page. */
@@ -116,7 +181,13 @@ private fun PreviewPage(content: @Composable () -> Unit) {
 private fun SettingsScreenLightPreview() {
     LiftingHubTheme(darkTheme = false) {
         PreviewPage {
-            SettingsScreen(onOpenAppearance = {}, onOpenInfo = {}, onBack = {})
+            SettingsScreen(
+                query = "",
+                onQueryChange = {},
+                onOpenAppearance = {},
+                onOpenInfo = {},
+                onBack = {},
+            )
         }
     }
 }
@@ -126,7 +197,45 @@ private fun SettingsScreenLightPreview() {
 private fun SettingsScreenDarkPreview() {
     LiftingHubTheme(darkTheme = true) {
         PreviewPage {
-            SettingsScreen(onOpenAppearance = {}, onOpenInfo = {}, onBack = {})
+            SettingsScreen(
+                query = "",
+                onQueryChange = {},
+                onOpenAppearance = {},
+                onOpenInfo = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Settings filtered", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun SettingsScreenFilteredPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            SettingsScreen(
+                query = "info",
+                onQueryChange = {},
+                onOpenAppearance = {},
+                onOpenInfo = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Settings no matches", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun SettingsScreenNoMatchesPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            SettingsScreen(
+                query = "zzz",
+                onQueryChange = {},
+                onOpenAppearance = {},
+                onOpenInfo = {},
+                onBack = {},
+            )
         }
     }
 }
