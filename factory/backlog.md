@@ -635,8 +635,8 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   `translatable="false"`). The About card and the centred licence line stay below it, unchanged, and
   no section follows the creator, because the reference's next one is a contributor list and there
   is one author.
-  **Strings.** `info_creator` "Creator", `info_creator_name`, `info_creator_role` "Creator of
-  LiftingHub", `info_creator_url`. No new dependency, duration or curve: nothing here animates, and
+  **Strings.** `info_creator` "Creator", `info_creator_name` "Roberto Schifano" (the name the repo's
+  own commits carry), `info_creator_role` "Creator of LiftingHub", `info_creator_url`. No new dependency, duration or curve: nothing here animates, and
   the row reuses the tap haptic that exists.
   **Tests**, beside `InfoScreenTest` in the same Robolectric style: the hero's mark node measures
   112dp with the card's top edge 28dp above it; the creator section draws its label, the name and the
