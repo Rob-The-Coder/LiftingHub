@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -133,8 +132,8 @@ private fun HeroCard(
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(Modifier.height(Spacing.sm))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Spacer(Modifier.height(Metrics.heroNameGap))
+            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.heroChipGap)) {
                 if (versionName != null) {
                     InfoChip(text = versionName)
                 }
@@ -205,18 +204,18 @@ private fun GitHubLinkCard(modifier: Modifier = Modifier) {
     Surface(
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = modifier.heightIn(min = Metrics.infoLinkMinHeight),
+        modifier = modifier.height(Metrics.infoLinkHeight),
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .clickable(role = Role.Button) {
                     haptics.perform(AppHaptic.Tap)
                     openInBrowser(context, url)
                 }
                 .padding(Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterVertically),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_github),
