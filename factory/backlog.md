@@ -5,11 +5,11 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
 
 - [x] The navbar must have this 4 elements: Home (with an icon of a house), Plan (with an icon of a calendar), Competitions or Comp for short (with an icon of a trophy) and Exercises (with an icon representing a list) → 003-navbar-four-tabs
 - [x] Remove the boxy tab-press shadow in the navbar: while a tab is held, the pressed indication from selectable() in NavTab (ui/navigation/LiftingShell.kt) covers the whole tab cell with a hard-cornered grey rectangle, especially visible in the light theme. Bound the press feedback to the icon capsule so no full-cell rectangle shows; theme tokens and DESIGN.md motion only, no new dependency. You can find some example of the issue at .shot-navbar/ → 004-navbar-press-shadow
-- [x] Make clicking a navbar tab animate like the reference app, in two motions. The icon glyph: today it hard-cuts from outlined to filled in one frame (the if-selected icon passed to TabGlyph in NavTab, ui/navigation/LiftingShell.kt), while Metrolist cross-fades and scales the old glyph out and the new one in over roughly 100-150ms; animate the swap from the existing motion tokens (MotionScheme effects specs or AppSprings; no new duration, curve or dependency). The capsule: it settles in ~210ms (spring(0.9f, 700f) in AppSprings.navBar, DESIGN.md §6.1) where the reference's indicator pops in roughly 120ms (measured on the emulator); retune AppSprings.navBar to land that timing and update the DESIGN.md §6.1 row to match, expecting that edit to escalate for approval since DESIGN.md is a protected path. Icons and labels keep their place and nothing travels between tabs. Match design/reference/Metrolist-izzy.apk on the emulator (compare Home against Library taps; its Search tab pushes a route and hides the bar), recording with animator_duration_scale 5 when the motion is too fast to judge by eye. → 005-navbar-tab-motion
-- [x] Make the navbar capsule appear and disappear exactly like the reference app's pill, which comes from Material 3's own ShortNavigationBarItem (Metrolist uses it unchanged): the pill is always laid out at full size and only its alpha animates, driven by the Expressive default spatial spec, spring(0.8f, 380f), roughly 100ms of fade with a soft tail settling near 300ms, the same spec in both directions. Today NavTab fades and scales the capsule from zero with the bespoke spring(0.9f, 1800f) (ui/navigation/LiftingShell.kt). Change the capsule layer to alpha only, drive it with AppMotion.defaultSpatialSpec (the scheme token Material 3 itself uses; no new duration, curve or dependency), delete the now-unused AppSprings.navBar token and its tests, and update DESIGN.md §6.1's row and §9's "fades and scales" sentence to the fade mechanism; DESIGN.md is a protected path, so expect those edits to escalate for approval. The geometry stays 58 × 35 at Metrics.navCapsuleWidth/Height and nothing travels between tabs. Verify against design/reference/Metrolist-izzy.apk on the emulator, with animator_duration_scale 5 if the fade is too soft to judge by eye. → 006-navbar-capsule-fade
-- [x] Give the navbar selection the reference app's real two-part motion, which the last two passes missed. The capsule: the Material 3 item the reference's phone bar renders does not fade it in place, it narrows it. The item measures the indicator at `totalIndicatorWidth * indicatorAnimationProgress` with the height fixed (material3 NavigationItem.kt, TopIconOrIconOnlyMeasurePolicy) and the Indicator composable multiplies its alpha by that same progress, so one float on MotionSchemeKeyTokens.DefaultSpatial collapses the pill horizontally from both edges toward its centre while it softens and the height never changes. Measured on design/reference/Metrolist-izzy.apk at 29.97fps, the outgoing pill goes 124, 120, 109, 103, 88 px wide with its height pinned at 92 px and its colour still full until the last frames, then it is gone; the incoming pill grows back the same way in about 300ms. Today NavTab only fades the capsule at its full 58 x 35 size (capsuleProgress to graphicsLayer alpha on a matchParentSize box, ui/navigation/LiftingShell.kt), so it vanishes in place instead of collapsing, which is why it still reads wrong. Lay the capsule out `Metrics.navCapsuleWidth * capsuleProgress` wide and `Metrics.navCapsuleHeight` tall, centred in the existing 58 x 35 box so the icon and the label never move, with alpha = capsuleProgress on the same layer, all from the one float already on AppMotion.defaultSpatialSpec; no scaleX or scaleY (a scaled capsule squashes its corner radius instead of re-measuring the shape) and no new duration, curve, spring or dependency. The icon: the reference wraps the glyph in AnimatedContent keyed on `selected`, entering with fadeIn() + scaleIn(initialScale = 0.8f) and leaving with fadeOut() + scaleOut(targetScale = 0.8f) (Metrolist AdaptiveNavigationScaffold.kt), so the outgoing glyph shrinks to 0.8 as it fades and the incoming one grows from 0.8 to 1.0, settling in about 400ms. Today NavTab stacks the outlined glyph (alpha 1 - p, scale 1 to 0.85) over the filled one (alpha p, scale 0.85 to 1) on AppMotion.fastEffectsSpec, a ~100ms dissolve at a smaller scale than the reference uses. Drive both glyphs from one float on AppMotion.defaultSpatialSpec and set Metrics.navGlyphSwapScale to 0.8f, keeping the two glyphs complementary in alpha so the box never changes size. Update DESIGN.md §6.1's capsule row and §9's "fades out in place at its full 58 x 35 size ... (alpha only)" sentence to the narrowing mechanism and the glyph scale; DESIGN.md is a protected path, so expect those edits to escalate for approval. Verify against design/reference/Metrolist-izzy.apk on the emulator by tapping Home against Library (its Search tab pushes a route and hides the bar), with animator_duration_scale 5 when 300ms is too quick to judge by eye. → 007-nav-capsule-glyph-motion
+- [x] Make clicking a navbar tab animate like the reference app, in two motions. The icon glyph: today it hard-cuts from outlined to filled in one frame (the if-selected icon passed to TabGlyph in NavTab, ui/navigation/LiftingShell.kt), while the reference cross-fades and scales the old glyph out and the new one in over roughly 100-150ms; animate the swap from the existing motion tokens (MotionScheme effects specs or AppSprings; no new duration, curve or dependency). The capsule: it settles in ~210ms (spring(0.9f, 700f) in AppSprings.navBar, DESIGN.md §6.1) where the reference's indicator pops in roughly 120ms (measured on the emulator); retune AppSprings.navBar to land that timing and update the DESIGN.md §6.1 row to match, expecting that edit to escalate for approval since DESIGN.md is a protected path. Icons and labels keep their place and nothing travels between tabs. Match design/reference/reference.apk on the emulator (compare Home against Library taps; its Search tab pushes a route and hides the bar), recording with animator_duration_scale 5 when the motion is too fast to judge by eye. → 005-navbar-tab-motion
+- [x] Make the navbar capsule appear and disappear exactly like the reference app's pill, which comes from Material 3's own ShortNavigationBarItem (the reference uses it unchanged): the pill is always laid out at full size and only its alpha animates, driven by the Expressive default spatial spec, spring(0.8f, 380f), roughly 100ms of fade with a soft tail settling near 300ms, the same spec in both directions. Today NavTab fades and scales the capsule from zero with the bespoke spring(0.9f, 1800f) (ui/navigation/LiftingShell.kt). Change the capsule layer to alpha only, drive it with AppMotion.defaultSpatialSpec (the scheme token Material 3 itself uses; no new duration, curve or dependency), delete the now-unused AppSprings.navBar token and its tests, and update DESIGN.md §6.1's row and §9's "fades and scales" sentence to the fade mechanism; DESIGN.md is a protected path, so expect those edits to escalate for approval. The geometry stays 58 × 35 at Metrics.navCapsuleWidth/Height and nothing travels between tabs. Verify against design/reference/reference.apk on the emulator, with animator_duration_scale 5 if the fade is too soft to judge by eye. → 006-navbar-capsule-fade
+- [x] Give the navbar selection the reference app's real two-part motion, which the last two passes missed. The capsule: the Material 3 item the reference's phone bar renders does not fade it in place, it narrows it. The item measures the indicator at `totalIndicatorWidth * indicatorAnimationProgress` with the height fixed (material3 NavigationItem.kt, TopIconOrIconOnlyMeasurePolicy) and the Indicator composable multiplies its alpha by that same progress, so one float on MotionSchemeKeyTokens.DefaultSpatial collapses the pill horizontally from both edges toward its centre while it softens and the height never changes. Measured on design/reference/reference.apk at 29.97fps, the outgoing pill goes 124, 120, 109, 103, 88 px wide with its height pinned at 92 px and its colour still full until the last frames, then it is gone; the incoming pill grows back the same way in about 300ms. Today NavTab only fades the capsule at its full 58 x 35 size (capsuleProgress to graphicsLayer alpha on a matchParentSize box, ui/navigation/LiftingShell.kt), so it vanishes in place instead of collapsing, which is why it still reads wrong. Lay the capsule out `Metrics.navCapsuleWidth * capsuleProgress` wide and `Metrics.navCapsuleHeight` tall, centred in the existing 58 x 35 box so the icon and the label never move, with alpha = capsuleProgress on the same layer, all from the one float already on AppMotion.defaultSpatialSpec; no scaleX or scaleY (a scaled capsule squashes its corner radius instead of re-measuring the shape) and no new duration, curve, spring or dependency. The icon: the reference wraps the glyph in AnimatedContent keyed on `selected`, entering with fadeIn() + scaleIn(initialScale = 0.8f) and leaving with fadeOut() + scaleOut(targetScale = 0.8f) (the reference's AdaptiveNavigationScaffold.kt), so the outgoing glyph shrinks to 0.8 as it fades and the incoming one grows from 0.8 to 1.0, settling in about 400ms. Today NavTab stacks the outlined glyph (alpha 1 - p, scale 1 to 0.85) over the filled one (alpha p, scale 0.85 to 1) on AppMotion.fastEffectsSpec, a ~100ms dissolve at a smaller scale than the reference uses. Drive both glyphs from one float on AppMotion.defaultSpatialSpec and set Metrics.navGlyphSwapScale to 0.8f, keeping the two glyphs complementary in alpha so the box never changes size. Update DESIGN.md §6.1's capsule row and §9's "fades out in place at its full 58 x 35 size ... (alpha only)" sentence to the narrowing mechanism and the glyph scale; DESIGN.md is a protected path, so expect those edits to escalate for approval. Verify against design/reference/reference.apk on the emulator by tapping Home against Library (its Search tab pushes a route and hides the bar), with animator_duration_scale 5 when 300ms is too quick to judge by eye. → 007-nav-capsule-glyph-motion
 - [x] The focused item in the navbar should have the label colored the same as the pill, instead of being flat white/black depending on the theme. For instance, when clicking the exercises element, at the same time of the pill to appear, its label should also change color. (GitHub issue #8) → 008-navbar-label-pill-color
-- [x] Fade and micro-scale the page when the selected navbar tab changes: today the shell swaps screens in one frame (the `when (destination)` block inside the weighted Box in LiftingShell.kt), so a tab tap cuts. DESIGN.md §6.2 already fixes the page transition as `scaleIn(0.96) + fadeIn` mirrored in and out on the expressive spatial and effects specs, and the reference does exactly that on a tab switch: its content AnimatedContent runs the Default pattern, entering with `scaleIn(fastSpatialSpec, 0.96f, Center) + fadeIn(fastEffectsSpec)` and leaving with `scaleOut(fastSpatialSpec, 0.96f, Center) + fadeOut(fastEffectsSpec)`; measured off its recording, the page area ramps over roughly 400ms instead of cutting. Replace the `when` with an `AnimatedContent` over `destination`, taking `targetState = destination`, that transitionSpec, a `label`, and `modifier = Modifier.fillMaxSize()`, and leave each of the four screens with its own `fillMaxSize()`; drive the scale from `AppMotion.fastSpatialSpec` and the fades from `AppMotion.fastEffectsSpec`, both tokens already in ui/theme/Motion.kt, so there is no new duration, curve, spring or dependency and nothing changes in app/build.gradle.kts, because `androidx.compose.animation` is already on the compile classpath (LiftingShell.kt imports `animateColorAsState` from it), which puts `AnimatedContent`, `fadeIn`, `scaleIn` and `togetherWith` in reach. Keep the training session hoisted exactly where it is (`rememberSaveable` above the block) so no page swap can lose it, and rely on Compose's own `MotionDurationScale` handling to snap the transition when the system animator scale is 0 rather than adding a bespoke reduced-motion flag or an enabled switch; DESIGN.md needs no edit for this one, since §6.2 already specifies the 0.96 scale and the fade. Out of scope in this pass: shared elements, `SeekableTransitionState` and predictive back, and per-tab scroll retention through `rememberSaveableStateHolder` — the four screens stay as they are, tabs are not a back stack, and no tab keeps internal state it does not keep today. Pin the behaviour in a Robolectric test beside NavBarTest.kt in the same `createAndroidComposeRule` + `@GraphicsMode(NATIVE)` style: click a tab and assert the arrived screen's heading is displayed, and that switching back renders the first screen again; do not assert the old page is gone, because both pages stay composed for the length of the cross-fade. Verify on the emulator against design/reference/Metrolist-izzy.apk (Home against Library; its Search tab pushes a route and hides the bar), recording with animator_duration_scale 5 to compare the two envelopes, and confirm a fast double tap across two tabs settles on the last one with no blank page. → 009-navbar-tab-page-transition
+- [x] Fade and micro-scale the page when the selected navbar tab changes: today the shell swaps screens in one frame (the `when (destination)` block inside the weighted Box in LiftingShell.kt), so a tab tap cuts. DESIGN.md §6.2 already fixes the page transition as `scaleIn(0.96) + fadeIn` mirrored in and out on the expressive spatial and effects specs, and the reference does exactly that on a tab switch: its content AnimatedContent runs the Default pattern, entering with `scaleIn(fastSpatialSpec, 0.96f, Center) + fadeIn(fastEffectsSpec)` and leaving with `scaleOut(fastSpatialSpec, 0.96f, Center) + fadeOut(fastEffectsSpec)`; measured off its recording, the page area ramps over roughly 400ms instead of cutting. Replace the `when` with an `AnimatedContent` over `destination`, taking `targetState = destination`, that transitionSpec, a `label`, and `modifier = Modifier.fillMaxSize()`, and leave each of the four screens with its own `fillMaxSize()`; drive the scale from `AppMotion.fastSpatialSpec` and the fades from `AppMotion.fastEffectsSpec`, both tokens already in ui/theme/Motion.kt, so there is no new duration, curve, spring or dependency and nothing changes in app/build.gradle.kts, because `androidx.compose.animation` is already on the compile classpath (LiftingShell.kt imports `animateColorAsState` from it), which puts `AnimatedContent`, `fadeIn`, `scaleIn` and `togetherWith` in reach. Keep the training session hoisted exactly where it is (`rememberSaveable` above the block) so no page swap can lose it, and rely on Compose's own `MotionDurationScale` handling to snap the transition when the system animator scale is 0 rather than adding a bespoke reduced-motion flag or an enabled switch; DESIGN.md needs no edit for this one, since §6.2 already specifies the 0.96 scale and the fade. Out of scope in this pass: shared elements, `SeekableTransitionState` and predictive back, and per-tab scroll retention through `rememberSaveableStateHolder` — the four screens stay as they are, tabs are not a back stack, and no tab keeps internal state it does not keep today. Pin the behaviour in a Robolectric test beside NavBarTest.kt in the same `createAndroidComposeRule` + `@GraphicsMode(NATIVE)` style: click a tab and assert the arrived screen's heading is displayed, and that switching back renders the first screen again; do not assert the old page is gone, because both pages stay composed for the length of the cross-fade. Verify on the emulator against design/reference/reference.apk (Home against Library; its Search tab pushes a route and hides the bar), recording with animator_duration_scale 5 to compare the two envelopes, and confirm a fast double tap across two tabs settles on the last one with no blank page. → 009-navbar-tab-page-transition
 - [x] Set up the haptic vocabulary: create ui/haptics/AppHaptics.kt defining an AppHaptic enum → 011-haptic-vocabulary
   (Tap, Confirm, Complete, Reject) and one AppHapticsProvider composable installed at the shell root
   that exposes LocalAppHaptics and maps each event onto LocalView via HapticFeedbackConstants with
@@ -107,16 +107,16 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   screen; and render `ProfileSheetContent` alone asserting the three labels exist and that each
   `assertHasNoClickAction()`, which is the requirement that they are dead. Assert the licence
   line, not the version, because `versionName` is null under Robolectric. Verify on the emulator
-  against design/reference/Metrolist-izzy.apk and metrolist-profile-sheet.png: its bar is a static
+  against design/reference/reference.apk and profile-sheet.png: its bar is a static
   row with the title at the left and 24dp actions in 40dp targets, its profile sheet a header
   card, one card per row and a centred version/licence footer, its badge the rosette holding a
   person glyph — compare spacing, silhouette and the medallion's saturated fill, never copy.
   Force-stop com.liftinghub and
-  com.metrolist.music when done.
+  the reference app when done.
 - [x] Make the profile card float like the reference instead of rising from the bottom edge. The → 013-profile-card-float
   reference is not a bottom sheet: its phone path, `AccountPopupDialog` in the reference's
   `shared/ui/components/`, is a `Dialog` holding a centred card, and on
-  design/reference/metrolist-profile-sheet.png at 1080px wide and 2.625 density that card measures
+  design/reference/profile-sheet.png at 1080px wide and 2.625 density that card measures
   379dp wide (16dp side margins, x 43..1037), floats with its top at 239dp and its bottom at
   714dp, so the page and the nav bar stay visible and dimmed on all four sides of it, and has 28dp
   corners and no drag handle. That is the one
@@ -178,7 +178,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   corners and its 8dp shadow, light and dark, phone-sized. The card and the page share `surface`,
   so the shadow in the preview and the scrim on the device are what separate them; do not read that
   as a bug and do not tint the card to compensate. Verify on the device against
-  design/reference/metrolist-profile-sheet.png using the same measurements this brief was written
+  design/reference/profile-sheet.png using the same measurements this brief was written
   from: the card's left and right edges land 42px from the screen edges at 1080px width, all four
   corners are round, there is no drag handle, the nav bar is still visible behind the scrim, the
   row cards are 189px tall, and `adb shell input keyevent KEYCODE_BACK` closes it. Force-stop
@@ -234,9 +234,9 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   on the device with `settings put global animator_duration_scale 5.0`: record the card opening and
   expect, in order, the card fading and scaling up as a whole, the medallion tilted and small before
   it settles upright, then the header, Statistics, Settings and the footer arriving about 70ms
-  apart; compare with the same recording of design/reference/Metrolist-izzy.apk. Then
+  apart; compare with the same recording of design/reference/reference.apk. Then
   `settings delete global animator_duration_scale` and force-stop com.liftinghub and
-  com.metrolist.music.
+  the reference app.
 - [x] Animate the profile card out when it closes, so dismissing is not a snap. The shell holds the → 015-profile-card-exit-motion
   card open as a plain boolean and renders `if (profileOpen) ProfileCardDialog(onDismiss = {
   profileOpen = false })`, so clearing that flag removes the dialog from composition and destroys
@@ -326,7 +326,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   `DetailHeader(title, scrollState, onBack, modifier)`, and use it on every route. It is one
   `Surface` full-bleed to both screen edges (so no page padding may wrap it) that applies
   `WindowInsets.statusBars` itself, because on a route there is no shell `TopBar` to hold that inset.
-  Geometry, from `design/reference/metrolist-settings.png` and `-settings-more.png` at 1080px and
+  Geometry, from `design/reference/settings.png` and `design/reference/settings-more.png` at 1080px and
   2.625 density, all measured below the status bar: expanded the header is 108dp — a 64dp row holding
   a 40dp `IconButton` (`Metrics.touchTarget`) with a 24dp `Icons.AutoMirrored.Outlined.ArrowBack` at
   the 16dp margin and 12dp of air above and below it, then the title's own 44dp box at the 16dp
@@ -354,7 +354,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   routes: the header supplies its own space. **The hub.** `ui/screens/SettingsScreen.kt` as
   `SettingsScreen(onOpenAppearance: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier)`:
   `DetailHeader`, then a scrolling `Column` with the search field, the `SectionLabel("Interface")`
-  and the Appearance row. Measured on `design/reference/metrolist-settings.png`: the search field is
+  and the Appearance row. Measured on `design/reference/settings.png`: the search field is
   147px = 56dp tall, spans the same 16dp page margins as the cards, has a full corner radius and sits
   on `surfaceContainerHigh` (it measures one step above the row cards, not below), with a 24dp
   `Icons.Filled.Search` at the 16dp leading padding, 16dp to the hint, and the hint (`bodyLarge` in
@@ -407,7 +407,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   full-radius fill in `secondaryContainer` with its label in `onSecondaryContainer` and
   `Icons.Filled.Check` (24dp, `primary`) in that slot; an unselected item is transparent and shows a
   swatch of the theme it would give you — `Metrics.menuSwatchWidth` x `Metrics.menuSwatchHeight` (72dp
-  x 32dp, measured 189px x 84px in `design/reference/metrolist-appearance-menu.png`) filled with that
+  x 32dp, measured 189px x 84px in `design/reference/appearance-menu.png`) filled with that
   mode's own `surface`: `appColorScheme(dark = false).surface` for Light,
   `appColorScheme(dark = true).surface` for Dark, and the currently resolved `surface` for System,
   which is what "follow the system" gives you right now. Give the swatch `AppShapes.extraSmall` (16dp)
@@ -484,7 +484,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   99px = 37.7dp box for the name — our `headlineLarge` is 40dp, the nearest step — and three 32dp
   chips; give ours two, the version and the build type, because a third would have to report the
   device's ABI rather than the app's, which is a claim this screen cannot back
-  (`design/reference/metrolist-about.png`). A chip is a `Surface` at `Metrics.infoChipHeight` (32dp),
+  (`design/reference/about.png`). A chip is a `Surface` at `Metrics.infoChipHeight` (32dp),
   full corner radius, filled `surfaceContainerHigh`, its label at `labelLarge` in `onSurfaceVariant`,
   `Spacing.xs` apart. The build type comes from
   `(context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0`, because `buildConfig`
@@ -537,12 +537,12 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   slot the field should hold. That is the whole of what looks wrong: the label itself already matches
   the reference, glyph for glyph. Measured on
   `factory/jobs/017-settings-route-theme-mode/shot-device-settings.png` against
-  `design/reference/metrolist-settings.png`, both 1080px at 2.625 density: the label's ink box is
+  `design/reference/settings.png`, both 1080px at 2.625 density: the label's ink box is
   143 x 28px at x 45px in both and all nine of its glyph heights agree (cap `I` 26, ascender `f` 28,
   x-height 20), the row title agrees (233px wide, cap-to-descender 39), the description agrees
   (`bodyMedium`: cap `T` 27, x-height 20), and so do the 189px = 72dp card and the 42px = 16dp gap
   from the label's ink to the card's top edge. So retune nothing about the type. What the reference
-  has there, measured on `metrolist-settings.png`: the field spans the row cards' 16dp page margins
+  has there, measured on `settings.png`: the field spans the row cards' 16dp page margins
   (x 42..1037px, 996px = 379dp), is 147px = 56dp tall (y 489..635px), carries a full corner radius
   and sits on `surfaceContainerHigh` — its fill (223,229,215) is one step darker than a row card's
   `surfaceContainer` (235,239,228) on a `surface` page (249,250,242), never the reverse. Inside it a
@@ -561,7 +561,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   `cursorBrush = SolidColor(MaterialTheme.colorScheme.primary)` and a `decorationBox` that draws the
   hint only while the query is empty. It is the first child of the hub's scrolling `Column`, above
   `SectionLabel("Interface")` and below the existing `padding(top = Spacing.md)`, because the
-  reference's field scrolls away with the list — `metrolist-settings-more.png` has it gone — and it
+  reference's field scrolls away with the list — `settings-more.png` has it gone — and it
   needs `Spacer(Modifier.height(Spacing.md))` after it to make the 24dp to the first label.
   **Filtering.** The hub's two groups become a local list of a label plus its rows, so one query
   filters both: a group matches when its own label matches (then all its rows draw), otherwise a row
@@ -586,7 +586,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   `Spacing.md` (24dp) where the reference pads 28dp, and the chip row spaces its pills `Spacing.xs`
   (8dp) where the reference uses 16dp. Worse, the screen has no creator section at all: `InfoScreen`
   runs hero, GitHub row, About card, licence, while the reference puts a Creator section between its
-  link row and its lower sections. Measured on `design/reference/metrolist-about.png` at 1080px and
+  link row and its lower sections. Measured on `design/reference/about.png` at 1080px and
   2.625 density, below the status bar: the hero card spans x 42..1037 (the 16dp page margins) and
   y 520..1219, 700px = 267dp tall, on a 73.5px = 28dp corner; the mark is a 294 x 294px = 112dp
   square at x 393..686, centred on the card and 74px = 28dp below its top edge, filled
@@ -671,7 +671,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   the page title spaces every block `Spacing.md` (24dp), so the GitHub card starts 63px under the
   hero where the reference starts it 42px. Measured after job 020 in a 1080px capture at 2.625: this
   screen's hero card ends at y 1226 and its link card begins at 1290, 63px of page between them;
-  `design/reference/metrolist-about.png` leaves 1220..1261 blank under the same card, 42px = 16dp,
+  `design/reference/about.png` leaves 1220..1261 blank under the same card, 42px = 16dp,
   before its link row at 1262. The reference does not tune that one seam. `AboutScreen.kt` gives its
   content column `Arrangement.spacedBy(16.dp)`, and the extra pad above each label comes from the
   label itself: `CollaboratorsList` sets `padding(top = 8.dp, bottom = 12.dp)` on it. That is why the
@@ -723,7 +723,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   between the chips, where the reference has 12dp and 4dp: 42px against 31.5px, and 42px against
   10.5px. The other seven bands already match — 74px = 28dp of padding above the mark, the 294px =
   112dp mark, 42px between mark and name, the 99px name box, 74px below the chips — and the card
-  measures 709px against the reference's 700px (`metrolist-about.png`, 520..1219), which the 10.5px
+  measures 709px against the reference's 700px (`about.png`, 520..1219), which the 10.5px
   under the name accounts for on its own. Add `Metrics.heroChipGap` = 4dp beside the other Info
   metrics; 4dp sits below `Spacing.xs` (8dp) and must not become a step. Leave the chips' 32dp height
   and their `surfaceContainerHigh` fill alone: the reference tints its build badge
@@ -774,7 +774,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   700px, the chips 85px tall and about 10px apart, and the link card at 225px in a 1080px capture.
   Through Profile, Settings, Appearance read the "Theme" label's ink 96px under the title's ink, then
   tap the Theme mode row and compare the swatches and the labels against
-  `design/reference/metrolist-appearance-menu.png`. Force-stop com.liftinghub when you finish.
+  `design/reference/appearance-menu.png`. Force-stop com.liftinghub when you finish.
   **DESIGN.** §11 gains the 12dp under the name, the 4dp between chips and the 86dp link card,
   replacing the "16dp under it" and "16dp apart" it states today, and gains the Appearance screen's
   number beside the Info screen's 37dp; §3 gains the named swatch exception. No new dependency,
@@ -791,8 +791,8 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   22sp/28 in the 64dp row the bar becomes" is unimplemented, and the one header carries the
   Appearance and Info routes too, so all three are affected. Nobody has seen it yet because a two-row
   hub does not scroll; it stays invisible until the hub grows, so the test below is what holds it.
-  **Geometry**, from `design/reference/metrolist-settings-more.png` (fully collapsed, scrolled to the
-  bottom) against `metrolist-settings.png` (at rest), 1080px, 2.625 density: at rest the header is
+  **Geometry**, from `design/reference/settings-more.png` (fully collapsed, scrolled to the
+  bottom) against `settings.png` (at rest), 1080px, 2.625 density: at rest the header is
   108dp; collapsed it is `Metrics.topBarHeight` = 64dp with the back target still at the 16dp margin
   and the title beside it, its ink's left edge at 150px = 56dp — 16 + 40 with no gap — its box 74px =
   28dp and its ink 54px tall, which is `titleLarge`'s 22sp and not a smaller invention. Vertically it
@@ -828,7 +828,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   dark pair beside the component, because no screen can show the collapsed state until it scrolls.
   **On the device**: a two-row hub still will not scroll, so the previews and the short-viewport test
   are the evidence; once the hub grows, scroll it and check the bar settles at 64dp with the title at
-  56dp, against `metrolist-settings-more.png`.
+  56dp, against `settings-more.png`.
 - [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
 - [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
 - [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
