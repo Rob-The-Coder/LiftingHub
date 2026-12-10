@@ -667,7 +667,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   the card's 520px top edge, the mark's 294px square, the chips 42px apart and the creator row's
   220px with its 158px avatar; tap the row and confirm the browser lands on github.com/Rob-The-Coder,
   back out to Settings, and force-stop com.liftinghub when done.
-- [ ] Close the seam under the Info screen's hero card to the reference's 16dp. The column beneath
+- [x] Close the seam under the Info screen's hero card to the reference's 16dp. The column beneath → 021-info-hero-seam
   the page title spaces every block `Spacing.md` (24dp), so the GitHub card starts 63px under the
   hero where the reference starts it 42px. Measured after job 020 in a 1080px capture at 2.625: this
   screen's hero card ends at y 1226 and its link card begins at 1290, 63px of page between them;
@@ -705,6 +705,88 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   **DESIGN §11** gains the 16dp block spacing and the label's own 8dp — the paragraph fixes only the
   12dp between a label and its card today. No new dependency, string, duration or curve, and nothing
   outside this screen's column, so nothing here should need escalation.
+- [ ] Close the last differences in the Info hero and the link card under it. Job 021 fixed the
+  column's seams; what is left sits inside the hero's chip band and in the link card's height, and
+  the first of them is the whole of the card's 9px error. Measured in a 1080px capture at 2.625
+  against `design/reference/metrolist-about.png`, whose hero card spans 520..1219 = 700px, and
+  against our own preview, where it spans 376..1085 = 709px.
+  **The gap under the app's name.** The reference's `AppHeaderCard`, in `AboutScreen.kt`, spaces the
+  name from its chips with `Spacer(Modifier.height(12.dp))`; `HeroCard` uses `Spacing.sm` (16dp),
+  which is 42px against the reference's 31.5px. Every other band already matches — 74px = 28dp above
+  the mark, the 294px = 112dp mark, 42px = 16dp between mark and name, the 99px name box, 74px below
+  the chips — so 709 - 10.5 answers for the reference's 700.
+  **The chips sit 4dp apart, not 16dp.** The same header puts its badges in a `FlowRow` with
+  `Arrangement.spacedBy(4.dp)`, 10.5px, where `HeroCard` uses `Spacing.sm` and paints its two pills
+  42px apart. Add `Metrics.heroChipGap` = 4dp beside the other Info metrics — 4dp sits below
+  `Spacing.xs` (8dp) and must not become a step — and leave the pills' 32dp height and their
+  `surfaceContainerHigh` fill alone: the reference tints its build badge `secondaryContainer`, and
+  DESIGN §11 admits no third accent region on that page.
+  **The link card is 86dp, once.** The reference pins `height(86.dp)` = 225.75px; ours is
+  `heightIn(min = Metrics.infoLinkMinHeight)`, which an icon, a label and the padding grow to 232px =
+  88dp. Replace the minimum with `Metrics.infoLinkHeight` = 86dp, centre the glyph and the label in
+  it, and keep the 2dp seam between link cards. 86dp is not a `Spacing` step either.
+  **Tests**, in `InfoScreenTest` beside the 37dp and 16dp ones: the hero card's height is 267dp; the
+  name's box bottom to the chip row's top is 12dp; the gap between the two pills is 4dp, found by
+  scanning the chip row's centre line for runs of `surfaceContainerHigh`; the GitHub card's semantics
+  bounds are 86dp tall. **Previews**: the screen's light and dark pair already shows the hero and the
+  link card and no state is added. **On the device**, with an emulator attached: open Info through
+  Profile, Settings, Info and read the hero card at 700px, the chips 85px tall and about 10px apart,
+  and the link card at 225px in a 1080px capture; force-stop com.liftinghub when done. **DESIGN §11**
+  gains the 12dp under the name and the 4dp between the chips, replacing the "16dp under it" and
+  "16dp apart" it states today. No new dependency, string, duration or curve.
+- [ ] Start the Appearance screen's sections where the reference does, 96px under the page title's
+  ink where `AppearanceScreen` leaves 72px. The screen's scrolling `Column` takes
+  `.padding(top = Spacing.md)` (24dp) under `DetailHeader`, and a header that ends flush at the
+  title's box leaves 24px of descender slack below the ink, so 63px of padding reads as 72px. The
+  reference paints the same title in a large app bar that keeps room under it and then pads its
+  content 16dp more, exactly as it does on About, and lands 96px. Measured in 1080px captures at
+  2.625: there the title's ink runs 332..419 and the "Theme" label's 516..544, with 420..515 blank,
+  96px; here 188..275 and 348..376, with 276..347 blank, 72px. The rest of that screen already
+  matches and must not move: the Theme mode row is 189px = 72dp in both, its title ink starts at
+  x 85 in both, its value and chevron end at x 912 and 981 against 910 and 979, and the label sits
+  40px above the row in both.
+  **The number.** Info solved the same offset with `Metrics.heroCardTop` = 37dp; Appearance needs
+  about 33dp (86px) rather than 37dp, because what follows the gap here is a section label whose ink
+  starts some 9px inside its box, where the Info hero card's top edge is its own box. Land the ink at
+  96px rather than a round padding, and say in the token's comment which measurement it reproduces.
+  **Tests**, in the Appearance screen's Robolectric suite: the "Theme" label's box top minus the
+  header title's box bottom is 33dp within 0.75dp, and the row's own 72dp height stays pinned so the
+  gap cannot be paid for out of the row. **Previews**: the screen's light and dark pair already shows
+  it and no state is added. **On the device**: open Appearance through Profile, Settings, Appearance
+  and read the "Theme" label's ink 96px under the title's ink in a 1080px capture; force-stop
+  com.liftinghub when done. **DESIGN §11** gains the number beside the Info screen's 37dp. No new
+  dependency, string, duration or curve.
+- [ ] Bring the theme menu in line with the reference's: 8dp swatch corners, 14sp labels and a 44dp
+  selected row. `AppearanceScreen`'s `ThemeModeMenuItem` paints the swatch
+  `.size(Metrics.menuSwatchWidth, Metrics.menuSwatchHeight).background(colour, AppShapes.extraSmall)`
+  — 72 x 32dp on a 16dp corner, which on a 32dp-tall box is a pill — and sets its label `bodyLarge`
+  (16sp) inside a `CircleShape` row. The reference's `ThemeModePreview`, in
+  `SettingsFeatureControls.kt`, is a `Row` of `width(72.dp).height(32.dp)` clipped to
+  `RoundedCornerShape(8.dp)`:
+  the same 72 x 32dp on an 8dp corner, so it reads as a soft rectangle of colour. Measured in 1080px
+  captures: the swatch is 187 x 84px here and 189 x 84px there, but its first painted row spans 105px
+  here against 147px there. The label's ink is 41px tall and 95px wide here — "Light" — against 36px
+  and 79px there, a `bodyLarge` against the reference's 14sp, and it is what widens the menu to 484px
+  against 469px. The selected row's capsule is 126px = 48dp tall, inset 8dp, against 117px = 44.6dp
+  inset 4.2dp there. The item pitch already matches, 148px against 149px.
+  **The one exception to DESIGN §3.** Its floor is 16dp and says no 8dp corner exists in this app.
+  The swatch earns the exception because its box is only 32dp tall, where the floor turns a rectangle
+  into a pill: add `AppCorners.swatch` = 8dp with that reason in the comment and use it only here, so
+  the floor still holds for every surface.
+  **The change.** The swatch's corner at 8dp; the label a 14sp style — `labelLarge` — instead of
+  `bodyLarge`; the selected row 44dp tall with its capsule inset 4dp. The menu narrows towards the
+  reference's width once the label shrinks; do not force a width on it.
+  **Not this pass.** The reference offers a fourth mode, `ThemeMode.PURE_BLACK` with a `Color.Black`
+  swatch, and calls its follow-the-system mode "Auto"; this app has three modes by DESIGN and its own
+  word for the third. Adding a mode or renaming a string is a product decision and neither belongs
+  here.
+  **Tests**, in the suite that already covers the menu: the swatch's first painted row spans 145px of
+  its 187 (an 8dp corner, one row in), the label's box is 14sp, and the selected capsule is 44dp
+  tall. **Previews**: `ThemeModeMenuLightPreview` and `ThemeModeMenuDarkPreview` already pin the menu
+  and show the change. **On the device**: open Appearance, tap the Theme mode row, and compare the
+  swatches and the labels against `design/reference/metrolist-appearance-menu.png`; force-stop
+  com.liftinghub when done. No new dependency, string, duration or curve; the swatch shape is the
+  only thing that touches DESIGN §3.
 - [ ] Make the detail header collapse as its page scrolls, the second thing job 017's intake rescoped
   out. `DetailHeader` is today a fixed block — `Metrics.topBarHeight` (64dp) holding the back target
   plus `displaySmall`'s own 44dp title box, 108dp in all — so DESIGN §11's "The title is
