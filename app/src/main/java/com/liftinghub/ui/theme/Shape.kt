@@ -14,6 +14,12 @@ object AppCorners {
     val medium = 24.dp
     val large = 28.dp
     val extraLarge = 32.dp
+
+    /**
+     * The menu swatch's corner: the one named exception to the 16dp floor, because a 16dp corner
+     * on a 32dp-tall box is a pill; the reference clips its swatches at 8dp.
+     */
+    val swatch = 8.dp
 }
 
 /**

@@ -130,6 +130,12 @@ object Metrics {
     /** The menu swatch's height. */
     val menuSwatchHeight = 32.dp
 
+    /**
+     * The menu item's height. The reference's open menu paints its selected capsule 117px tall in
+     * the 1080px capture at 2.625, so every item is pinned here and the pitch stays even.
+     */
+    val menuItemHeight = 44.dp
+
     /** The menu separates by tier and shape, so it carries no tonal elevation. */
     val menuTonalElevation = 0.dp
 
@@ -148,11 +154,26 @@ object Metrics {
      */
     val heroCardTop = 37.dp
 
+    /** The gap between the app name and the chips: the reference paints it 31.5px at 2.625. */
+    val heroNameGap = 12.dp
+
+    /** The gap between the hero's chips: the reference paints them 10.5px apart at 2.625. */
+    val heroChipGap = 4.dp
+
     /** An Info hero chip's height, so a pill rests on the same line as its neighbour. */
     val infoChipHeight = 32.dp
 
-    /** An Info link card's minimum height, so a short label still reads as a target. */
-    val infoLinkMinHeight = 72.dp
+    /** The link card's pinned height, the reference's 86dp (225.75px at 2.625). */
+    val infoLinkHeight = 86.dp
+
+    // Appearance screen
+    /**
+     * The gap between the page title's box and the Theme section label. Measured off the capture
+     * at 2.625, the reference paints the label's ink 96px under the title's ink; our header ends
+     * flush at the title and the label's box opens a few px above its ink, so the screen carries
+     * 33dp to land the label where the reference has it.
+     */
+    val appearanceTitleGap = 33.dp
 
     // Progress (DESIGN §10.4)
     val progressThickness = 6.dp
