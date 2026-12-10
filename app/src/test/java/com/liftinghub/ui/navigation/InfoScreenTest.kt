@@ -185,6 +185,67 @@ class InfoScreenTest {
     }
 
     @Test
+    fun `the hero card measures 267dp`() {
+        showInfo(versionName = "2026.12")
+        val card = pixels().topmostColourBounds(scheme.surfaceContainer)
+        assertNotNull("the hero painted no card", card)
+        // The whole card passes through the name's line box, which this graphics stack draws
+        // 1.7dp under the capture's ink measurement; the tolerance is that gap, where each
+        // spacer is 4dp, so a moved one still fails.
+        assertEquals("the hero card measures 267dp", px(267f), card!!.height, px(2f))
+    }
+
+    @Test
+    fun `the name sits 12dp above the chips`() {
+        showInfo(versionName = "2026.12")
+        val shot = pixels()
+
+        val name = compose.onNodeWithText(label(R.string.app_name))
+            .fetchSemanticsNode().boundsInRoot
+        val chips = shot.topmostColourBounds(scheme.surfaceContainerHigh)
+        assertNotNull("the hero painted no chips", chips)
+        assertEquals(
+            "the name sits 12dp above the chips",
+            px(12f),
+            chips!!.top - name.bottom,
+            px(0.75f),
+        )
+    }
+
+    @Test
+    fun `the chips are 4dp apart`() {
+        showInfo(versionName = "2026.12")
+        val shot = pixels()
+
+        val band = shot.topmostColourBounds(scheme.surfaceContainerHigh)
+        assertNotNull("the hero painted no chips", band)
+        val argb = scheme.surfaceContainerHigh.toArgb()
+        // Columns rather than one row: the labels interrupt any single line, but each pill is
+        // painted at its own full width, so two column runs stand for the two pills.
+        val painted = (band!!.left.toInt() until band.right.toInt()).filter { x ->
+            (band.top.toInt() until band.bottom.toInt()).any { y -> shot[x, y].toArgb() == argb }
+        }
+        val gaps = painted.zipWithNext().filter { (a, b) -> b - a > 1 }
+        assertEquals("the chips' row paints two pills", 1, gaps.size)
+        assertEquals(
+            "the chips are 4dp apart",
+            px(4f),
+            (gaps.single().second - gaps.single().first - 1).toFloat(),
+            px(0.75f),
+        )
+    }
+
+    @Test
+    fun `the link card is 86dp tall`() {
+        showInfo(versionName = "2026.12")
+
+        // The merged node is the whole card the click covers, not just its label.
+        val link = compose.onNode(hasText(label(R.string.info_github)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals("the link card is 86dp tall", px(86f), link.height, px(0.75f))
+    }
+
+    @Test
     fun `the link card starts 16dp under the hero card`() {
         showInfo(versionName = "2026.12")
         val shot = pixels()
