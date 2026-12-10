@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -73,14 +76,17 @@ fun InfoScreen(
     val debugBuild = remember(context) {
         context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     }
-    Column(modifier = modifier.fillMaxSize()) {
-        DetailHeader(title = stringResource(R.string.info_title), onBack = onBack)
+    val scrollState = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                // The header's 108dp and the strip it owns are this column's own first space,
+                // inside the scroll: the page leaves them and slides under the bar as it collapses.
+                .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Metrics.heroCardTop),
+                .padding(top = Metrics.detailHeaderExpandedHeight + Metrics.heroCardTop),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             HeroCard(versionName = versionName, debugBuild = debugBuild)
@@ -102,6 +108,11 @@ fun InfoScreen(
                     .padding(Spacing.sm),
             )
         }
+        DetailHeader(
+            title = stringResource(R.string.info_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
     }
 }
 

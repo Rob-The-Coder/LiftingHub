@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -68,14 +71,17 @@ fun AppearanceScreen(
     var expanded by remember { mutableStateOf(false) }
     val haptics = LocalAppHaptics.current
 
-    Column(modifier = modifier.fillMaxSize()) {
-        DetailHeader(title = stringResource(R.string.appearance_title), onBack = onBack)
+    val scrollState = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                // The header's 108dp and the strip it owns are this column's own first space,
+                // inside the scroll: the page leaves them and slides under the bar as it collapses.
+                .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Metrics.appearanceTitleGap),
+                .padding(top = Metrics.detailHeaderExpandedHeight + Metrics.appearanceTitleGap),
         ) {
             SectionLabel(stringResource(R.string.settings_theme))
             Spacer(Modifier.height(Metrics.settingsHeaderGap))
@@ -113,6 +119,11 @@ fun AppearanceScreen(
                 },
             )
         }
+        DetailHeader(
+            title = stringResource(R.string.appearance_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
     }
 }
 

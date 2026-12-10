@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,14 +48,17 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
-        DetailHeader(title = stringResource(R.string.settings_title), onBack = onBack)
+    val scrollState = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                // The header's 108dp and the strip it owns are this column's own first space,
+                // inside the scroll: the page leaves them and slides under the bar as it collapses.
+                .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Spacing.md),
+                .padding(top = Metrics.detailHeaderExpandedHeight + Spacing.md),
         ) {
             SettingsSearchField(query = query, onQueryChange = onQueryChange)
             Spacer(Modifier.height(Spacing.md))
@@ -122,6 +128,11 @@ fun SettingsScreen(
                 }
             }
         }
+        DetailHeader(
+            title = stringResource(R.string.settings_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
     }
 }
 

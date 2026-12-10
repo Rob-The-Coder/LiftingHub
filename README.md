@@ -15,7 +15,7 @@ against.
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/theme/ThemeMode.kt` | The one setting's three values, `System`, `Light` and `Dark`, and the scheme each resolves to. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
-| `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it. |
+| `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it, which collapses into the 64dp bar and tints to `surfaceContainer` as the page scrolls. |
 | `ui/components/SettingsRow.kt` | The settings row: a 72dp card on `surfaceContainer` with an optional leading glyph, description and trailing slot; a tap ticks `AppHaptic.Tap`. |
 | `ui/components/PersonRow.kt` | The person row: an 84dp card on `surfaceContainer` with a 60dp avatar slot, a name over a role and a trailing chevron; only a row with a link is a target, and its tap ticks `AppHaptic.Tap`. |
 | `ui/components/SettingsSearchField.kt` | The in-settings search field: a 56dp full-radius pill on `surfaceContainerHigh` with the 24dp search glyph, the hint and a single-line input; the hub owns the query. |
