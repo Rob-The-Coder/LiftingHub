@@ -82,7 +82,7 @@ fun InfoScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screenHorizontal)
                 .padding(top = Metrics.heroCardTop),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             HeroCard(versionName = versionName, debugBuild = debugBuild)
             Row(
@@ -246,6 +246,8 @@ private fun CreatorSection(
     val context = LocalContext.current
     val url = stringResource(R.string.info_creator_url)
     Column(modifier = modifier.fillMaxWidth()) {
+        // The column leaves 16dp; this 8dp keeps the label's box 24dp under the card above it.
+        Spacer(Modifier.height(Spacing.xs))
         SectionLabel(stringResource(R.string.info_creator))
         Spacer(Modifier.height(Metrics.settingsHeaderGap))
         PersonRow(
@@ -295,6 +297,8 @@ private fun CreatorAvatarSlot(avatar: ImageBitmap?) {
 @Composable
 private fun AboutSection(modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
+        // The column leaves 16dp; this 8dp keeps the label's box 24dp under the card above it.
+        Spacer(Modifier.height(Spacing.xs))
         SectionLabel(stringResource(R.string.info_about))
         Spacer(Modifier.height(Metrics.settingsHeaderGap))
         Surface(

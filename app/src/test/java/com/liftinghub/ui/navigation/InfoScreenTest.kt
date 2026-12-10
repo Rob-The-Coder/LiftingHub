@@ -185,6 +185,43 @@ class InfoScreenTest {
     }
 
     @Test
+    fun `the link card starts 16dp under the hero card`() {
+        showInfo(versionName = "2026.12")
+        val shot = pixels()
+
+        // The hero's fill ends one row past its last painted row, so the rect's bottom is the card's
+        // bottom edge; the link card's merged node opens at the surface's own top.
+        val hero = shot.topmostColourBounds(scheme.surfaceContainer)
+        assertNotNull("the hero painted no card", hero)
+        val link = compose.onNode(hasText(label(R.string.info_github)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the link card starts 16dp under the hero card",
+            px(16f),
+            link.top - hero!!.bottom,
+            px(0.75f),
+        )
+    }
+
+    @Test
+    fun `the creator label keeps 24dp under the link card`() {
+        showInfo(versionName = "2026.12")
+
+        // 16dp of column plus the section's own 8dp: the label's box stays 24dp down, so the 8dp
+        // can never be shaved off or moved between the label and its row.
+        val link = compose.onNode(hasText(label(R.string.info_github)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        val creator = compose.onNodeWithText(label(R.string.info_creator))
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the creator label keeps 24dp under the link card",
+            px(24f),
+            creator.top - link.bottom,
+            px(0.75f),
+        )
+    }
+
+    @Test
     fun `the creator section sits between the link row and the About card`() {
         showInfo(versionName = "2026.12")
 
