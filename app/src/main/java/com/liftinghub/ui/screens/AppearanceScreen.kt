@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -44,6 +44,7 @@ import com.liftinghub.ui.components.SectionLabel
 import com.liftinghub.ui.components.SettingsRow
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.theme.AppCorners
 import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
@@ -74,7 +75,7 @@ fun AppearanceScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Spacing.md),
+                .padding(top = Metrics.appearanceTitleGap),
         ) {
             SectionLabel(stringResource(R.string.settings_theme))
             Spacer(Modifier.height(Metrics.settingsHeaderGap))
@@ -136,15 +137,18 @@ private fun ThemeModeMenu(
     }
 }
 
-/** The menu body, so a preview can show the open state without the popup window. */
+/**
+ * The menu body, so a preview can show the open state without the popup window and the tests can
+ * measure the items it composes.
+ */
 @Composable
-private fun ThemeModeMenuContent(
+internal fun ThemeModeMenuContent(
     selected: ThemeMode,
     onSelect: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(Spacing.xs),
+        modifier = modifier.padding(Spacing.xxs),
         verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
     ) {
         ThemeMode.entries.forEach { mode ->
@@ -178,7 +182,7 @@ private fun ThemeModeMenuItem(
         },
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = Metrics.controlHeight)
+            .height(Metrics.menuItemHeight)
             .selectable(
                 selected = selected,
                 onClick = onClick,
@@ -204,14 +208,17 @@ private fun ThemeModeMenuItem(
                     Box(
                         modifier = Modifier
                             .size(Metrics.menuSwatchWidth, Metrics.menuSwatchHeight)
-                            .background(mode.swatchColour(), AppShapes.extraSmall),
+                            .background(
+                                mode.swatchColour(),
+                                RoundedCornerShape(AppCorners.swatch),
+                            ),
                     )
                 }
             }
             Spacer(Modifier.width(Spacing.xs))
             Text(
                 text = stringResource(mode.label),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.labelLarge,
                 color = if (selected) {
                     MaterialTheme.colorScheme.onSecondaryContainer
                 } else {
