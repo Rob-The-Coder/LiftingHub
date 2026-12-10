@@ -3,10 +3,11 @@
 Read before writing a screen. This file is the system, not a wish-list: every value here is
 either a token you will copy into `ui/theme/`, or a rule you can check on a screenshot.
 
-Derived from a source audit of Metrolist (Kotlin Multiplatform, Compose, M3 Expressive), whose
-token values are verified in `DESIGN.md` beside this folder. What is copied is the *system*:
-colour model, shape scale, type scale, springs, component recipes. What is not copied is its
-media-first screen structure — build your own screens on these primitives.
+Derived from an audit of a reference app's Compose implementation — Kotlin Multiplatform, Material 3
+Expressive — whose source and captures stay outside this repository. What is copied is the *system*:
+colour model, shape scale, type scale, springs, component recipes, each verified against a capture
+before it was written down. What is not copied is that app's media-first screen structure — build
+your own screens on these primitives.
 
 ---
 
@@ -458,15 +459,15 @@ gradient** as the accent region.
 
 ## 15. Where the values come from
 
-| Concern | File you will write | Reference in the Metrolist audit |
+| Concern | File you will write | Where the value was measured |
 | --- | --- | --- |
-| Seed, palette styles, pure black, contrast guard | `ui/theme/Colour.kt` | §2 of `DESIGN.md` |
-| Shape scale, component radii, concentric rule | `ui/theme/Shape.kt` | §4 |
-| Type scale | `ui/theme/Type.kt` | §3 |
-| Spacing, fixed metrics, density | `ui/theme/Spacing.kt` | §5 |
-| Motion scheme, springs, transitions | `ui/theme/Motion.kt` | §7, §10.6 |
-| Flat nav bar, rail | `ui/navigation/` | §10 |
-| Player/sheet morph, mini player | `ui/components/` | §13 |
+| Seed, palette styles, pure black, contrast guard | `ui/theme/Colour.kt` | audit §2 |
+| Shape scale, component radii, concentric rule | `ui/theme/Shape.kt` | audit §4 |
+| Type scale | `ui/theme/Type.kt` | audit §3 |
+| Spacing, fixed metrics, density | `ui/theme/Spacing.kt` | audit §5 |
+| Motion scheme, springs, transitions | `ui/theme/Motion.kt` | audit §7, §10.6 |
+| Flat nav bar, rail | `ui/navigation/` | audit §10 |
+| Player/sheet morph, mini player | `ui/components/` | audit §13 |
 
 Two things to keep from that audit verbatim: the **shape floor of 16dp** and the **spring set in
 §6.1**. They are what the feel is made of.
