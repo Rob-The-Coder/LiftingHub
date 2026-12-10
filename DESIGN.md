@@ -111,8 +111,13 @@ val AppShapes = Shapes(
 )
 ```
 
-**The floor is 16dp.** Nothing in this app has a 4, 6, 8 or 12dp corner. That single rule does more
-for the Expressive read than any animation.
+**The floor is 16dp.** Nothing in this app has a 4 or 6dp corner, and the radii below the floor are
+named in the table below, never invented at a call site. That single rule does more for the
+Expressive read than any animation.
+
+The theme menu's colour swatch is the one surface that needed a new name: `AppCorners.swatch`, 8dp,
+because its box is 72×32dp and a 16dp corner there turns a rectangle into a pill; the reference clips
+its swatches at 8dp too. It is used in that one place, and the floor still governs every surface.
 
 | Element | Radius |
 | --- | --- |
@@ -122,6 +127,7 @@ for the Expressive read than any animation.
 | Bottom sheet (top corners) | 32 |
 | Dialog | 28 |
 | Menu surface / group / item | 28 / 20 / 8 (item only) |
+| The theme menu's colour swatch | 8 (`AppCorners.swatch`, named above) |
 | Thumbnail in a list row | 12 (the one exception: it must not read as a button) |
 | Nav bar selection capsule, its icon | full |
 
@@ -383,14 +389,19 @@ display-scale at rest and collapses into the bar as the list scrolls: 36sp/44 in
 22sp/28 in the 64dp row the bar becomes, the header tinting to `surfaceContainer` as it goes — the
 container a row card already paints, measured on the reference at full collapse.
 
+A sub-page's gap under that header is measured per screen, not shared: the Appearance screen carries
+33dp — 86px at 2.625 — of box space, so its first section label's ink lands 96px under the title's
+ink, beside the Info screen's 37dp to its hero card.
+
 **About / info.** The second place the accent region may live, and the only one besides the primary
 action surface: a hero card holds the app's mark, filled `primaryContainer` with the glyph in
 `onPrimaryContainer`; below it a row of external-link cards is the screen's second `primaryContainer`
-region, glyph and label in `onPrimaryContainer`, the cards sharing the row evenly. Those two are the
-whole accent — everything else, the name, the version and build chips, the creator and the paragraph
-saying what the app is, stays on `surfaceContainer` (chips on `surfaceContainerHigh`), so no third
-tinted area appears. The hero pads 28dp on all four sides, the mark is a 112dp square on the large
-corner, the app's name is `headlineLarge` 16dp under it, and the chips are 32dp pills 16dp apart.
+region, glyph and label in `onPrimaryContainer`, the cards sharing the row evenly, each pinned to
+86dp tall with its contents centred. Those two are the whole accent — everything else, the name, the
+version and build chips, the creator and the paragraph saying what the app is, stays on
+`surfaceContainer` (chips on `surfaceContainerHigh`), so no third tinted area appears. The hero pads
+28dp on all four sides, the mark is a 112dp square on the large corner, the app's name is
+`headlineLarge` 12dp under it, and the chips are 32dp pills 4dp apart.
 The card starts 37dp under the page title's box: the reference paints that title in a large app bar
 that keeps about 20dp beneath it before its content pads 16dp more, and measured off the capture its
 card's top edge falls 120px — 45dp — below the title's last ink, where a header ending flush at the

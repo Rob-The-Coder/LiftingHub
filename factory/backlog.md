@@ -705,7 +705,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   **DESIGN §11** gains the 16dp block spacing and the label's own 8dp — the paragraph fixes only the
   12dp between a label and its card today. No new dependency, string, duration or curve, and nothing
   outside this screen's column, so nothing here should need escalation.
-- [ ] Close the last reference differences on the Info hero and the Appearance screen, in one pass.
+- [x] Close the last reference differences on the Info hero and the Appearance screen, in one pass. → 022-info-hero-appearance-parity
   Every constant below is read from the reference's own composables, not inferred from a capture; the
   pixel measurements only confirm what those constants render to at 2.625, and name which of our
   numbers is wrong today. The five items share three files, so they are one change: finish all of
