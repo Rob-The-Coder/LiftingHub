@@ -77,6 +77,16 @@ object Metrics {
     /** The glyph's scale at the far end of the outlined↔filled swap: the outgoing glyph shrinks to it, the incoming one grows from it. */
     val navGlyphSwapScale = 0.8f
 
+    // Detail header (DESIGN §11)
+    /** The header's content height below the status-bar strip at rest: the 64dp row and the title's 44dp box. */
+    val detailHeaderExpandedHeight = 108.dp
+
+    /** The collapsed title's start inset: the 16dp margin plus the 40dp back target beside it. */
+    val detailTitleCollapsedStart = 56.dp
+
+    /** The collapsed title's top below the header's content top: its 28dp box centred in the 64dp bar. */
+    val detailTitleCollapsedTop = 18.dp
+
     // Sheet (DESIGN §10.5)
     val sheetTopRadius = 32.dp
 

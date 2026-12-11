@@ -42,6 +42,7 @@ import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
 import com.liftinghub.ui.components.SectionLabel
 import com.liftinghub.ui.components.SettingsRow
+import com.liftinghub.ui.components.detailHeaderPageInset
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.theme.AppCorners
@@ -68,14 +69,24 @@ fun AppearanceScreen(
     var expanded by remember { mutableStateOf(false) }
     val haptics = LocalAppHaptics.current
 
+    val scrollState = rememberScrollState()
+    // The bar is the screen's first child, so a screen reader reaches Back and the title before
+    // the page. The page takes the height the bar leaves and hands the bar's shrink back as its
+    // own top inset, so its rows still track the finger once per dp scrolled, and the bar is
+    // never painted or tapped over.
+    val pageInset = detailHeaderPageInset(scrollState)
     Column(modifier = modifier.fillMaxSize()) {
-        DetailHeader(title = stringResource(R.string.appearance_title), onBack = onBack)
+        DetailHeader(
+            title = stringResource(R.string.appearance_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Metrics.appearanceTitleGap),
+                .padding(top = Metrics.appearanceTitleGap + pageInset),
         ) {
             SectionLabel(stringResource(R.string.settings_theme))
             Spacer(Modifier.height(Metrics.settingsHeaderGap))

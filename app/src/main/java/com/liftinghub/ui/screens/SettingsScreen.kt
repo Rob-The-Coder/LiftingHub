@@ -26,6 +26,7 @@ import com.liftinghub.ui.components.DetailHeader
 import com.liftinghub.ui.components.SectionLabel
 import com.liftinghub.ui.components.SettingsRow
 import com.liftinghub.ui.components.SettingsSearchField
+import com.liftinghub.ui.components.detailHeaderPageInset
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
@@ -45,14 +46,24 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scrollState = rememberScrollState()
+    // The bar is the screen's first child, so a screen reader reaches Back and the title before
+    // the page. The page takes the height the bar leaves and hands the bar's shrink back as its
+    // own top inset, so its rows still track the finger once per dp scrolled, and the bar is
+    // never painted or tapped over.
+    val pageInset = detailHeaderPageInset(scrollState)
     Column(modifier = modifier.fillMaxSize()) {
-        DetailHeader(title = stringResource(R.string.settings_title), onBack = onBack)
+        DetailHeader(
+            title = stringResource(R.string.settings_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Spacing.md),
+                .padding(top = Spacing.md + pageInset),
         ) {
             SettingsSearchField(query = query, onQueryChange = onQueryChange)
             Spacer(Modifier.height(Spacing.md))
