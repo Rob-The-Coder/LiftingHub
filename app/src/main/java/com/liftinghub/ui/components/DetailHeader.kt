@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.lerp
 import com.liftinghub.R
 import com.liftinghub.ui.theme.LiftingHubTheme
@@ -47,7 +48,10 @@ import com.liftinghub.ui.theme.Spacing
  * lives in.
  *
  * The caller hoists one [ScrollState], hands it to the page's scrolling column and to this
- * header, and draws the header over the content, so the page slides under the bar.
+ * header, and keeps the header first in the screen: painting and the accessibility order both
+ * follow that, so a screen reader reaches the back target and the title before the page. The page
+ * takes what is left below the bar and hands the bar's shrink back as its own top inset
+ * ([detailHeaderPageInset]), which is what keeps its rows moving once per dp scrolled.
  */
 @Composable
 fun DetailHeader(
@@ -57,12 +61,9 @@ fun DetailHeader(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val collapseDistancePx = with(density) {
-        (Metrics.detailHeaderExpandedHeight - Metrics.topBarHeight).toPx()
-    }
     // One float for the whole collapse: the surface, its fill and its title all read it, so the
     // header tracks the finger instead of chasing it with a spec.
-    val fraction = (scrollState.value / collapseDistancePx).coerceIn(0f, 1f)
+    val fraction = detailHeaderCollapse(scrollState)
     val titleStyle = lerp(
         MaterialTheme.typography.displaySmall,
         MaterialTheme.typography.titleLarge,
@@ -122,14 +123,12 @@ fun DetailHeader(
                                 Metrics.detailTitleCollapsedStart,
                                 fraction,
                             ),
-                            end = Spacing.screenHorizontal,
-                        )
-                        .padding(
                             top = lerp(
                                 Metrics.topBarHeight,
                                 Metrics.detailTitleCollapsedTop,
                                 fraction,
                             ),
+                            end = Spacing.screenHorizontal,
                         )
                         // The box is the style's own line box, so the two ends land on the 44dp
                         // and 28dp the type scale names even where a stack trims the leading.
@@ -139,6 +138,29 @@ fun DetailHeader(
         }
     }
 }
+
+/**
+ * The bar's collapse as one float: 0 at rest, 1 once the page has scrolled the
+ * [Metrics.detailHeaderExpandedHeight] - [Metrics.topBarHeight] distance. The bar reads it, and so
+ * does the page's own top inset below, so the two stay in step.
+ */
+@Composable
+internal fun detailHeaderCollapse(scrollState: ScrollState): Float {
+    val collapseDistancePx = with(LocalDensity.current) {
+        (Metrics.detailHeaderExpandedHeight - Metrics.topBarHeight).toPx()
+    }
+    return (scrollState.value / collapseDistancePx).coerceIn(0f, 1f)
+}
+
+/**
+ * The extra top inset a page under [DetailHeader] carries. The bar is the page's sibling, so the
+ * page's viewport opens under it and the content can never paint or take a tap over the bar; the
+ * bar's height leaves that viewport as the page scrolls, so the page hands the same distance back
+ * to its content and the rows still track the finger once per dp.
+ */
+@Composable
+internal fun detailHeaderPageInset(scrollState: ScrollState): Dp =
+    (Metrics.detailHeaderExpandedHeight - Metrics.topBarHeight) * detailHeaderCollapse(scrollState)
 
 /** The header on the page surface, so the rest fill and the collapsed tint are judged on the real page. */
 @Composable

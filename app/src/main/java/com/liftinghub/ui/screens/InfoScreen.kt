@@ -16,14 +16,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +48,7 @@ import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
 import com.liftinghub.ui.components.PersonRow
 import com.liftinghub.ui.components.SectionLabel
+import com.liftinghub.ui.components.detailHeaderPageInset
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.theme.LiftingHubTheme
@@ -77,16 +75,23 @@ fun InfoScreen(
         context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
     }
     val scrollState = rememberScrollState()
-    Box(modifier = modifier.fillMaxSize()) {
+    // The bar is the screen's first child, so a screen reader reaches Back and the title before
+    // the page. The page takes the height the bar leaves and hands the bar's shrink back as its
+    // own top inset, so its rows still track the finger once per dp scrolled, and the bar is
+    // never painted or tapped over.
+    val pageInset = detailHeaderPageInset(scrollState)
+    Column(modifier = modifier.fillMaxSize()) {
+        DetailHeader(
+            title = stringResource(R.string.info_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
                 .verticalScroll(scrollState)
-                // The header's 108dp and the strip it owns are this column's own first space,
-                // inside the scroll: the page leaves them and slides under the bar as it collapses.
-                .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = Spacing.screenHorizontal)
-                .padding(top = Metrics.detailHeaderExpandedHeight + Metrics.heroCardTop),
+                .padding(top = Metrics.heroCardTop + pageInset),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             HeroCard(versionName = versionName, debugBuild = debugBuild)
@@ -108,11 +113,6 @@ fun InfoScreen(
                     .padding(Spacing.sm),
             )
         }
-        DetailHeader(
-            title = stringResource(R.string.info_title),
-            scrollState = scrollState,
-            onBack = onBack,
-        )
     }
 }
 

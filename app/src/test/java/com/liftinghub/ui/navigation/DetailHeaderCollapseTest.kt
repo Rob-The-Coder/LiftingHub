@@ -11,8 +11,12 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -35,7 +39,8 @@ import org.robolectric.annotation.GraphicsMode
  * Pins DESIGN §11's collapse on the Info route, the viewport the page genuinely overflows: the
  * header's 108dp at rest, its bar pinned while the page rises by exactly the distance scrolled,
  * and the 56dp title inside a 64dp `surfaceContainer` band once the scroll passes the 44dp
- * collapse distance.
+ * collapse distance. It also pins the bar's place in the route: the header is the screen's first
+ * child, so it leads the accessibility order the way it did before the collapse existed.
  *
  * The hub's own page is about 444dp of content, so it never scrolls at a phone's height; the
  * Info route carries the same shared header over more, which is what makes the collapse
@@ -146,12 +151,13 @@ class DetailHeaderCollapseTest {
         scrollBy(20f)
 
         val movedBack = backTarget()
+        val movedName = appName()
         assertEquals("the back target stays at the top", back.top, movedBack.top, px(0.5f))
         assertEquals("the back target keeps its column", back.left, movedBack.left, px(0.5f))
         assertEquals(
             "the page rises by exactly the distance scrolled",
             px(20f),
-            name.top - appName().top,
+            name.top - movedName.top,
             px(0.5f),
         )
     }
@@ -182,5 +188,22 @@ class DetailHeaderCollapseTest {
         assertNotNull("the collapsed bar painted no surface", bar)
         assertEquals("the bar reaches the root's top", px(0f), bar!!.top, px(0.5f))
         assertEquals("the bar is 64dp tall", px(64f), bar.height, px(0.5f))
+    }
+
+    @Test
+    fun `the bar leads the route in the accessibility order`() {
+        showInfoRoute()
+
+        // One traversal covers both ends, so this list is the order a screen reader walks: the
+        // bar has to come before the page, as it did when the header was the screen's first child.
+        val ordered = compose.onAllNodes(
+            hasContentDescription(label(R.string.back)) or hasText(label(R.string.app_name)),
+        ).fetchSemanticsNodes()
+        assertEquals("the bar and the page are both in the tree", 2, ordered.size)
+        assertEquals(
+            "the back target leads the route",
+            listOf(label(R.string.back)),
+            ordered.first().config.getOrNull(SemanticsProperties.ContentDescription),
+        )
     }
 }
