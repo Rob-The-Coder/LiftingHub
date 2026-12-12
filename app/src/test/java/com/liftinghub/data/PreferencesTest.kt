@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.liftinghub.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,8 +14,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Pins the one stored preference: the default, the write and the read-back through a second
- * instance, and an unknown stored name falling back to System instead of throwing.
+ * Pins the stored preferences: the default, the write and the read-back through a second instance,
+ * and an unknown stored name or a wrongly typed value falling back to the default instead of
+ * throwing.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -49,5 +52,40 @@ class PreferencesTest {
         store.edit().putString("theme_mode", "Sepia").commit()
 
         assertEquals(ThemeMode.System, Preferences(context).themeMode)
+    }
+
+    @Test
+    fun `a missing key reads both update switches off`() {
+        val preferences = Preferences(context)
+
+        assertFalse(preferences.updateAutoCheck)
+        assertFalse(preferences.updateDevBuilds)
+    }
+
+    @Test
+    fun `both switches read back through a second instance`() {
+        val preferences = Preferences(context)
+        preferences.setUpdateAutoCheck(true)
+        preferences.setUpdateDevBuilds(true)
+
+        assertTrue(preferences.updateAutoCheck)
+        assertTrue(preferences.updateDevBuilds)
+        assertEquals(mapOf("update_auto_check" to true, "update_dev_builds" to true), store.all)
+
+        val reread = Preferences(context)
+        assertTrue(reread.updateAutoCheck)
+        assertTrue(reread.updateDevBuilds)
+    }
+
+    @Test
+    fun `a wrongly typed stored value reads the default and never throws`() {
+        store.edit()
+            .putString("update_auto_check", "yes")
+            .putString("update_dev_builds", "yes")
+            .commit()
+
+        val preferences = Preferences(context)
+        assertFalse(preferences.updateAutoCheck)
+        assertFalse(preferences.updateDevBuilds)
     }
 }

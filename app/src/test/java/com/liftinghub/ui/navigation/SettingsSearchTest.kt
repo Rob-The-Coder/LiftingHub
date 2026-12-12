@@ -124,6 +124,26 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `update finds the App update row`() {
+        show()
+        openSettings()
+
+        type("update")
+
+        compose.onNodeWithText(label(R.string.settings_updates)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `release notes finds the App update row`() {
+        show()
+        openSettings()
+
+        type("release notes")
+
+        compose.onNodeWithText(label(R.string.settings_updates)).assertIsDisplayed()
+    }
+
+    @Test
     fun `the query filters both groups and clearing brings them back`() {
         show()
         openSettings()

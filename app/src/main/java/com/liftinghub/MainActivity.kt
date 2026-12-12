@@ -18,14 +18,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            // The one stored preference. The whole scheme is built from it at the root, so a
-            // change swaps it at once instead of interpolating it.
+            // The stored preferences. The whole scheme is built from the theme mode at the root,
+            // so a change swaps it at once instead of interpolating it.
             val preferences = remember { Preferences(applicationContext) }
             LiftingHubTheme(darkTheme = preferences.themeMode.isDark(isSystemInDarkTheme())) {
                 AppHapticsProvider {
                     LiftingShell(
                         themeMode = preferences.themeMode,
                         onThemeModeChange = preferences::setThemeMode,
+                        updateAutoCheck = preferences.updateAutoCheck,
+                        onUpdateAutoCheckChange = preferences::setUpdateAutoCheck,
+                        updateDevBuilds = preferences.updateDevBuilds,
+                        onUpdateDevBuildsChange = preferences::setUpdateDevBuilds,
                     )
                 }
             }

@@ -17,12 +17,13 @@ against.
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
 | `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it, which collapses into the 64dp bar and tints to `surfaceContainer` as the page scrolls. |
 | `ui/components/SettingsRow.kt` | The settings row: a 72dp card on `surfaceContainer` with an optional leading glyph, description and trailing slot; a tap ticks `AppHaptic.Tap`. |
+| `ui/components/SettingsSwitchRow.kt` | The settings switch row: the same 72dp card with a stock switch in its trailing slot, the Check/Close thumb, and the whole card as the switch's target; a toggle ticks `AppHaptic.Tap`. |
 | `ui/components/PersonRow.kt` | The person row: an 84dp card on `surfaceContainer` with a 60dp avatar slot, a name over a role and a trailing chevron; only a row with a link is a target, and its tap ticks `AppHaptic.Tap`. |
 | `ui/components/SettingsSearchField.kt` | The in-settings search field: a 56dp full-radius pill on `surfaceContainerHigh` with the 24dp search glyph, the hint and a single-line input; the hub owns the query. |
 | `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. The Settings row opens the settings hub; the sign-in header and the Statistics row stay inert. The card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
 | `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, adding a lift lives on the Exercises screen. A pushed route covers the tabs and hides the top bar and the bar; back pops one. |
-| `ui/navigation/Route.kt` | The route stack: `Settings`, `Appearance` and `Info`, saved by name; a name this build no longer knows is dropped on restore. |
+| `ui/navigation/Route.kt` | The route stack: `Settings`, `Appearance`, `Info` and `Updates`, saved by name; a name this build no longer knows is dropped on restore. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
 | `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
@@ -31,8 +32,10 @@ against.
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section and its Theme mode row, whose menu switches the whole scheme. |
 | `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
+| `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that runs a release check, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
+| `ui/update/UpdateFeed.kt` | The update feed: GitHub's published releases, the framework-only fetch with a `User-Agent` and short timeouts, the payload parse that maps every failure to a state, and the numeric newer-than rule. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
-| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and the one `theme_mode` key. |
+| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and three keys, `theme_mode`, `update_auto_check` and `update_dev_builds`. |
 
 Colour is generated at runtime, from the wallpaper on Android 12 and up and from the baseline
 tonal scheme below that. Swapping in `materialkolor` later replaces `ui/theme/Colour.kt` and
@@ -53,10 +56,13 @@ top bar and the bar; the hub's Appearance row opens Appearance, whose Theme mode
 scheme at once — Light, Dark or System — and the choice is stored, so the app comes back to it on
 the next launch. The hub's search field filters both sections by title and description as you
 type; when nothing matches, the page says "No settings match" in place of the labels and rows.
-Below Interface the hub's Application & about section holds the Info row, which opens the Info
-screen: the hero with the app's name, its version and build chips and the mark, the GitHub link
-card, the Creator row with the creator's GitHub picture or its monogram, the About paragraph and
-the licence. Back pops one route at a time and the bar returns.
+Below Interface the hub's Application & about section leads with the App update row, which opens
+the Updates screen: the status row runs a GitHub release check on tap and carries the answer in its
+own description, the General group holds the automatic check — run as the screen opens, at most once
+an hour — and the dev-builds switch, and every published release opens its notes in a sheet. The
+Info row below it opens the Info screen: the hero with the app's name, its version and build chips
+and the mark, the GitHub link card, the Creator row with the creator's GitHub picture or its
+monogram, the About paragraph and the licence. Back pops one route at a time and the bar returns.
 The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and
 survives only as previews.
 
@@ -84,8 +90,11 @@ Needs JDK 17 or newer and the Android SDK with platform 37 installed.
 ## State
 
 The session lives in `rememberSaveable` with a list saver, so it survives rotation and process
-death restore. It is not written to disk: a cold start from the launcher begins empty. The one
-thing stored is the theme mode, in the private `preferences` store under `theme_mode`.
+death restore. It is not written to disk: a cold start from the launcher begins empty. Three
+preferences are stored, in the private `preferences` store: `theme_mode`, and the updates
+screen's `update_auto_check` and `update_dev_builds`. The update check itself is not: the loaded
+releases, the check's state and the hour's timestamp live in the shell's plain `remember` for the
+life of the process.
 
 ## Not there yet
 
