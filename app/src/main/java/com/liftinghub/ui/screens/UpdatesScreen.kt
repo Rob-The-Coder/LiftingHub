@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -138,7 +139,23 @@ fun UpdatesScreen(
     }
 
     openRelease?.let { release ->
-        AppSheet(onDismiss = { openRelease = null }) {
+        ReleaseNotesSheet(release = release, onDismiss = { openRelease = null })
+    }
+}
+
+/**
+ * The release's notes in DESIGN §10.5's sheet, unmodified: its content column does not scroll, so
+ * the notes take a scroll of their own — a GitHub body has no length limit.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReleaseNotesSheet(release: Release, onDismiss: () -> Unit) {
+    AppSheet(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+        ) {
             ReleaseNotesContent(release)
         }
     }
@@ -217,20 +234,21 @@ internal fun updateStatusDescription(state: UpdateState, versionName: String?): 
 }
 
 /**
- * The release row's description: the publication date and how long ago it was, through the same
- * join. A date that did not parse leaves the row its title alone.
+ * The release row's description: the publication date, joined with how long ago it was while that
+ * still reads as an age. [DateUtils] answers with the date itself once a release is a week old, so
+ * the row keeps one part instead of printing the date twice. A date that did not parse leaves the
+ * row its title alone.
  */
 @Composable
 private fun publishedDescription(publishedAt: Long): String {
+    val now = System.currentTimeMillis()
     val date = remember(publishedAt) {
         SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(publishedAt))
     }
-    val age = DateUtils.getRelativeTimeSpanString(publishedAt).toString()
-    return stringResource(
-        R.string.description_joiner,
-        stringResource(R.string.updates_published, date),
-        age,
-    )
+    val published = stringResource(R.string.updates_published, date)
+    if (now - publishedAt >= DateUtils.WEEK_IN_MILLIS) return published
+    val age = DateUtils.getRelativeTimeSpanString(publishedAt, now, DateUtils.MINUTE_IN_MILLIS)
+    return stringResource(R.string.description_joiner, published, age.toString())
 }
 
 /**
@@ -288,13 +306,19 @@ private sealed interface NotesBlock {
 }
 
 /**
- * The notes body as the sheet draws it: one block per blank-line-separated run. A run that opens
- * with `#` is a heading, a run whose every line is a `- ` item is a bullet list, and every other
- * run is a paragraph. Deliberately bounded: no inline styling, no nested lists, no images, no
- * tables, and anything unrecognised renders literally.
+ * The notes body as the sheet draws it: code fences go whole, since their line carries only the
+ * block's language, then one block per blank-line-separated run. A run that opens with `#` is a
+ * heading, a run whose every line is a `- ` item is a bullet list, and every other run is a
+ * paragraph. Deliberately bounded: no inline styling, no nested lists, no images, no tables, and
+ * anything unrecognised renders literally.
  */
 private fun notesBlocks(body: String): List<NotesBlock> =
-    body.split(Regex("\\n\\s*\\n"))
+    body.lines()
+        // A fence line carries only the block's language, never the note: the code lines below it
+        // are the body, so the fence and its token go.
+        .filterNot { it.trimStart().startsWith("```") }
+        .joinToString("\n")
+        .split(Regex("\\n\\s*\\n"))
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .map { block ->
@@ -334,13 +358,13 @@ private fun previewReleases(now: Long): List<Release> = listOf(
         version = "0.2.0",
         body = "## Highlights\n\n- The status row runs a check on tap\n" +
             "- The notes sheet keeps its blocks\n\nSmaller fixes under the hood.",
-        publishedAt = now - 2 * 24 * 60 * 60 * 1000L,
+        publishedAt = now - 10 * 24 * 60 * 60 * 1000L,
         prerelease = false,
     ),
     Release(
         version = "0.1.0",
         body = "The first release.",
-        publishedAt = now - 5 * 24 * 60 * 60 * 1000L,
+        publishedAt = now - 25 * 24 * 60 * 60 * 1000L,
         prerelease = false,
     ),
 )
@@ -485,9 +509,37 @@ private fun ReleaseNotesPreview() {
                 onCheckNow = {},
                 onBack = {},
             )
-            AppSheet(onDismiss = {}) {
-                ReleaseNotesContent(previewReleases(now).first())
-            }
+            ReleaseNotesSheet(release = previewReleases(now).first(), onDismiss = {})
         }
     }
 }
+
+/**
+ * A release whose notes run past the sheet: five sections, each with a heading, a wrapping pair of
+ * bullets, a fenced snippet and a paragraph, so the preview shows the scroll container's content
+ * and the marker's hanging indent.
+ */
+private fun longPreviewRelease(now: Long) = Release(
+    version = "0.3.0",
+    body = (1..5).joinToString("\n\n") { index ->
+        "## Section $index\n\n" +
+            "- A bullet long enough to wrap onto a second line, so the marker hangs beside its text\n" +
+            "- A second item\n\n" +
+            "```bash\nadb install -r liftinghub-dev.apk\n```\n\n" +
+            "A paragraph for section $index that also runs long enough to take a second line."
+    },
+    publishedAt = now - 10 * 24 * 60 * 60 * 1000L,
+    prerelease = false,
+)
+
+@Preview(name = "Release notes long dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun ReleaseNotesLongPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            ReleaseNotesSheet(release = longPreviewRelease(now), onDismiss = {})
+        }
+    }
+}
+

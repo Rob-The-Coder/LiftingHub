@@ -11,11 +11,14 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import com.liftinghub.R
 import com.liftinghub.ui.haptics.AppHaptic
@@ -64,6 +68,9 @@ class UpdatesScreenTest {
         /** A body carrying the three block kinds the sheet draws. */
         const val NOTES = "## Highlights\n\n- The row opens the notes\n" +
             "- The sheet keeps its blocks\n\nFixed the bar."
+
+        /** One day, the step the release rows' ages and dates are built in. */
+        const val DAY_IN_MILLIS = 24 * 60 * 60 * 1000L
     }
 
     @get:Rule
@@ -276,8 +283,7 @@ class UpdatesScreenTest {
 
     @Test
     fun `two releases render in handed order at the row inset`() {
-        val dated = java.time.Instant.parse("2026-12-03T12:00:00Z").toEpochMilli()
-        showScreen(releases = listOf(release("0.2.0", publishedAt = dated), release("0.1.0")))
+        showScreen(releases = listOf(release("0.2.0"), release("0.1.0")))
 
         val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
         // The unmerged tree is the title's own box: the merged row starts at the card's edge.
@@ -293,8 +299,32 @@ class UpdatesScreenTest {
             first.left,
             px(0.75f),
         )
-        compose.onNode(hasText("Published 2026-12-03 · ", substring = true)).assertIsDisplayed()
         compose.onAllNodesWithText(label(R.string.updates_empty)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a fresh release joins its age and an old one keeps its date alone`() {
+        val now = System.currentTimeMillis()
+        showScreen(
+            releases = listOf(
+                release("0.2.0", publishedAt = now - 2 * DAY_IN_MILLIS),
+                release("0.1.0", publishedAt = now - 10 * DAY_IN_MILLIS),
+            ),
+        )
+
+        // Under a week the row is the date joined with the framework's own age.
+        compose.onNode(hasText("Published ", substring = true) and hasText(" · ", substring = true))
+            .assertIsDisplayed()
+
+        // Past a week the framework answers with the date itself, so the row keeps one part.
+        val stale = compose.onNode(hasText("0.1.0") and hasClickAction())
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.Text]
+            .map { it.text }
+        assertTrue(
+            "the old row's description carries the date alone",
+            stale.any { it.startsWith("Published ") && !it.contains(" · ") },
+        )
     }
 
     @Test
@@ -335,6 +365,34 @@ class UpdatesScreenTest {
             "the paragraph renders below the heading's scale",
             paragraph.height < heading.height,
         )
+    }
+
+    @Test
+    fun `a fenced block renders its code line without the fence's language`() {
+        val body = "Rolling dev build of `main`.\n\n```bash\nadb install -r liftinghub-dev.apk\n```"
+        showScreen(releases = listOf(release("0.2.0", body = body)))
+
+        compose.onNode(hasText("0.2.0") and hasClickAction()).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("adb install -r liftinghub-dev.apk").assertIsDisplayed()
+        compose.onAllNodesWithText("bash").assertCountEquals(0)
+    }
+
+    @Test
+    fun `a long body stays reachable in the sheet's own scroll`() {
+        val last = "Paragraph 12 of a long release body."
+        val body = (1..12).joinToString("\n\n") { "Paragraph $it of a long release body." }
+        showScreen(releases = listOf(release("0.2.0", body = body)))
+
+        compose.onNode(hasText("0.2.0") and hasClickAction()).performClick()
+        compose.waitForIdle()
+
+        // The body runs past the sheet, so the block under the fold must be reachable: scroll the
+        // notes' own container to it and find it on screen.
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText(last)))
+            .performScrollToNode(hasText(last))
+        compose.onNodeWithText(last).assertIsDisplayed()
     }
 
     @Test
