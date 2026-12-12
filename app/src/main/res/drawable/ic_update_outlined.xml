@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A clock wrapped by an open circular arrow, the update glyph the outlined icon set does not
+     carry. Drawn here in the same outline convention as ic_appearance_outlined: Icon(tint = ...)
+     recolours the stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M18.77,14.46A7.2,7.2 0,1 1,15.6,5.76
+            M15,3.54L15.6,5.76L13.86,6.23
+            M15.8,12A3.8,3.8 0,1 1,8.2,12A3.8,3.8 0,1 1,15.8,12
+            M12,10.7V12H13" />
+</vector>
