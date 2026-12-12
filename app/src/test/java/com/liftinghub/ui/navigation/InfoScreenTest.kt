@@ -101,10 +101,10 @@ class InfoScreenTest {
 
     private fun pixels(): PixelMap = compose.onRoot().captureToImage().toPixelMap()
 
-    /** The first run of rows painted [colour]: the hero mark, above the link card below it. */
-    private fun PixelMap.topmostColourBounds(colour: Color): Rect? {
+    /** The first run of rows painted [colour] at or below [fromY]. */
+    private fun PixelMap.topmostColourBounds(colour: Color, fromY: Int = 0): Rect? {
         val argb = colour.toArgb()
-        val rows = (0 until height).filter { y ->
+        val rows = (fromY until height).filter { y ->
             (0 until width).any { x -> this[x, y].toArgb() == argb }
         }
         if (rows.isEmpty()) return null
@@ -146,7 +146,12 @@ class InfoScreenTest {
         showInfo(versionName = "2026.12")
         val shot = pixels()
 
-        val mark = shot.topmostColourBounds(scheme.primaryContainer)
+        // The mark is a dark tile now, not a primaryContainer fill: its field is the launcher
+        // background colour, and the first run of it inside the hero card is the tile — the
+        // card's own fill runs above it for the padding.
+        val card = shot.topmostColourBounds(scheme.surfaceContainer)
+        assertNotNull("the hero painted no card", card)
+        val mark = shot.topmostColourBounds(Color(0xFF1D1B20), fromY = card!!.top.toInt())
         assertNotNull("the hero painted no mark", mark)
         mark!!
         assertEquals("the mark is 112dp wide", px(112f), mark.width, px(0.75f))
@@ -202,7 +207,12 @@ class InfoScreenTest {
 
         val name = compose.onNodeWithText(label(R.string.app_name))
             .fetchSemanticsNode().boundsInRoot
-        val chips = shot.topmostColourBounds(scheme.surfaceContainerHigh)
+        // The scan starts under the name, so containerHigh pixels inside the mark's raster
+        // cannot stand in for the pills.
+        val chips = shot.topmostColourBounds(
+            scheme.surfaceContainerHigh,
+            fromY = name.bottom.toInt(),
+        )
         assertNotNull("the hero painted no chips", chips)
         assertEquals(
             "the name sits 12dp above the chips",
@@ -217,7 +227,10 @@ class InfoScreenTest {
         showInfo(versionName = "2026.12")
         val shot = pixels()
 
-        val band = shot.topmostColourBounds(scheme.surfaceContainerHigh)
+        // As above: only scan under the name, where the pills are.
+        val nameBottom = compose.onNodeWithText(label(R.string.app_name))
+            .fetchSemanticsNode().boundsInRoot.bottom.toInt()
+        val band = shot.topmostColourBounds(scheme.surfaceContainerHigh, fromY = nameBottom)
         assertNotNull("the hero painted no chips", band)
         val argb = scheme.surfaceContainerHigh.toArgb()
         // Columns rather than one row: the labels interrupt any single line, but each pill is
@@ -303,7 +316,7 @@ class InfoScreenTest {
     fun `a missing picture draws the creator monogram`() {
         showInfo(versionName = "2026.12", creatorAvatar = null)
 
-        // The fallback is the creator's own initial, not the app mark's "LH".
+        // The fallback is the creator's own initial.
         compose.onAllNodesWithText(label(R.string.info_creator_name).take(1), useUnmergedTree = true)
             .assertCountEquals(1)
     }

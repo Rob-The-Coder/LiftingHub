@@ -69,14 +69,14 @@ item and validate (§2.3).
 | Selection: active pill, its icon and label | `secondaryContainer` / `onSecondaryContainer` |
 | Body text | `onSurface` |
 | Secondary text, icons | `onSurfaceVariant` |
-| The one accent region | `primaryContainer` / `onPrimaryContainer` — also the about screen's mark and its link row (§11) |
+| The one accent region | `primaryContainer` / `onPrimaryContainer` — also the about screen's link row (§11) |
 | The one accent control | `primary` / `onPrimary` |
 | Badge, identity medallion | `primary` / `onPrimary` |
 | Destructive | `error` / `errorContainer` |
 
 **One accent region per screen, maximum.** A region is an area — a card plus its header, a band —
 not a chip. A screen with three tinted chips has no accent; it has noise. An about screen carries
-exactly two, its mark and its link row, and nothing else tinted.
+one, its link row, and nothing else tinted; its mark is a dark artwork tile, not a tinted region.
 
 ### 2.3 Legibility guard (port it, it is 30 lines)
 
@@ -394,19 +394,21 @@ A sub-page's gap under that header is measured per screen, not shared: the Appea
 ink, beside the Info screen's 37dp to its hero card.
 
 **About / info.** The second place the accent region may live, and the only one besides the primary
-action surface: a hero card holds the app's mark, filled `primaryContainer` with the glyph in
-`onPrimaryContainer`; below it a row of external-link cards is the screen's second `primaryContainer`
-region, glyph and label in `onPrimaryContainer`, the cards sharing the row evenly, each pinned to
-86dp tall with its contents centred. Those two are the whole accent — everything else, the name, the
-version and build chips, the creator and the paragraph saying what the app is, stays on
-`surfaceContainer` (chips on `surfaceContainerHigh`), so no third tinted area appears. The hero pads
+action surface: a hero card holds the app's mark as a dark tile — the artwork on its `#1D1B20` field,
+the same field as the launcher icon's background — and below it a row of external-link cards is the
+screen's one `primaryContainer` region, glyph and label in `onPrimaryContainer`, the cards sharing
+the row evenly, each pinned to 86dp tall with its contents centred. The link row is the whole accent
+— everything else, the name, the version and build chips, the creator and the paragraph saying what
+the app is, stays on `surfaceContainer` (chips on `surfaceContainerHigh`), so no tinted area appears
+beside it; the mark's dark field is artwork, not a tint. The hero pads
 28dp on all four sides, the mark is a 112dp square on the large corner, the app's name is
 `headlineLarge` 12dp under it, and the chips are 32dp pills 4dp apart.
 The card starts 37dp under the page title's box: the reference paints that title in a large app bar
 that keeps about 20dp beneath it before its content pads 16dp more, and measured off the capture its
 card's top edge falls 120px — 45dp — below the title's last ink, where a header ending flush at the
-title leaves 32dp. The mark is a placeholder until a real one exists, so its glyph is a monogram at
-`displayLarge`, not a logo. Under the link row the screen carries labelled sections, each label 12dp
+title leaves 32dp. The mark is the real artwork, the same dark tile as the launcher icon, fitted to
+its 112dp square rather than the launcher's safe circle, so it sits larger in its box than the icon
+does on a home screen. Under the link row the screen carries labelled sections, each label 12dp
 above its card: the creator first, one 84dp row carrying the creator's own GitHub picture as a 60dp
 avatar — fetched from GitHub and kept in memory for the life of the process, the creator's initial
 standing in while it loads or when there is no network — the name, what they made and a chevron; then

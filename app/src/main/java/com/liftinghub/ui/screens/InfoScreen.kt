@@ -159,24 +159,21 @@ private fun HeroCard(
 }
 
 /**
- * The placeholder mark: one self-contained 112dp square on the large corner, so the real mark
- * replaces it in one place. No launcher icon is read; the manifest declares none.
+ * The mark: the real artwork as a dark tile, one self-contained 112dp square on the large
+ * corner. Its dark field is baked into the drawable, the same field as the launcher icon's
+ * background, so it reads the same in both themes and under dynamic colour. Decorative: the
+ * app's name sits directly under it.
  */
 @Composable
 private fun InfoMark(modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = modifier.size(Metrics.infoMarkSize),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = stringResource(R.string.info_mark),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_info_mark),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(Metrics.infoMarkSize)
+            .clip(MaterialTheme.shapes.large),
+    )
 }
 
 /** One full-radius pill on `surfaceContainerHigh`, its label padded so a short value still fills it. */

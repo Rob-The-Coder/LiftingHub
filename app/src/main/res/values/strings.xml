@@ -26,7 +26,6 @@
     <string name="settings_info_detail">Version, licence and what this app is</string>
     <string name="appearance_title">Appearance</string>
     <string name="info_title">Info</string>
-    <string name="info_mark">LH</string>
     <string name="info_build_debug">Debug</string>
     <string name="info_build_release">Release</string>
     <string name="info_github">GitHub</string>
