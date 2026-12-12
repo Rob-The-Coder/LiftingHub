@@ -1,6 +1,7 @@
 package com.liftinghub.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -138,14 +139,20 @@ fun SettingsScreen(
                     }
                     SectionLabel(group.label)
                     Spacer(Modifier.height(Metrics.settingsHeaderGap))
-                    group.rows.forEach { item ->
-                        SettingsRow(
-                            title = item.title,
-                            description = item.description,
-                            leading = item.leading,
-                            trailing = item.trailing,
-                            onClick = item.onClick,
-                        )
+                    // The rhythm and the slots come from the rows actually rendered, so a query
+                    // that drops rows still paints its group's ends round.
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                        group.rows.forEachIndexed { rowIndex, item ->
+                            SettingsRow(
+                                title = item.title,
+                                first = rowIndex == 0,
+                                last = rowIndex == group.rows.lastIndex,
+                                description = item.description,
+                                leading = item.leading,
+                                trailing = item.trailing,
+                                onClick = item.onClick,
+                            )
+                        }
                     }
                 }
             }

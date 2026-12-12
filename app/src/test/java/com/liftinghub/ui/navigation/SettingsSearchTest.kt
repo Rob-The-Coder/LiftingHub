@@ -134,6 +134,26 @@ class SettingsSearchTest {
     }
 
     @Test
+    fun `the Application rows sit 4dp apart`() {
+        show()
+        openSettings()
+
+        // The unfiltered hub is the state 024's 378px slab was measured in, and these are the two
+        // merged row nodes the other cases already resolve by their titles.
+        val updates = compose.onNodeWithText(label(R.string.settings_updates))
+            .fetchSemanticsNode().boundsInRoot
+        val info = compose.onNodeWithText(label(R.string.settings_info))
+            .fetchSemanticsNode().boundsInRoot
+
+        assertEquals(
+            "the Application cards keep the group's 4dp gap",
+            px(4f),
+            info.top - updates.bottom,
+            px(0.75f),
+        )
+    }
+
+    @Test
     fun `release notes finds the App update row`() {
         show()
         openSettings()

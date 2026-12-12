@@ -92,6 +92,8 @@ fun AppearanceScreen(
             Spacer(Modifier.height(Metrics.settingsHeaderGap))
             SettingsRow(
                 title = stringResource(R.string.settings_theme_mode),
+                first = true,
+                last = true,
                 onClick = { expanded = true },
                 trailing = {
                     // The menu anchors to the row trailing edge it opens from.

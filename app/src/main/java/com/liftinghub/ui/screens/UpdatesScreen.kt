@@ -102,12 +102,16 @@ fun UpdatesScreen(
                 SettingsSwitchRow(
                     title = stringResource(R.string.updates_auto_check),
                     description = stringResource(R.string.updates_auto_check_detail),
+                    first = true,
+                    last = false,
                     checked = autoCheck,
                     onCheckedChange = onAutoCheckChange,
                 )
                 SettingsSwitchRow(
                     title = stringResource(R.string.updates_dev_builds),
                     description = stringResource(R.string.updates_dev_builds_detail),
+                    first = false,
+                    last = true,
                     checked = devBuilds,
                     onCheckedChange = onDevBuildsChange,
                 )
@@ -126,9 +130,11 @@ fun UpdatesScreen(
                     modifier = Modifier.padding(top = Metrics.settingsHeaderGap),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
                 ) {
-                    releases.forEach { release ->
+                    releases.forEachIndexed { index, release ->
                         SettingsRow(
                             title = release.version,
+                            first = index == 0,
+                            last = index == releases.lastIndex,
                             description = release.publishedAt?.let { publishedDescription(it) },
                             onClick = { openRelease = release },
                         )
@@ -198,6 +204,8 @@ private fun StatusRow(
     }
     SettingsRow(
         title = stringResource(R.string.settings_updates),
+        first = true,
+        last = true,
         description = updateStatusDescription(state, versionName),
         leading = {
             Icon(
