@@ -1,6 +1,11 @@
 package com.liftinghub.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,43 +29,84 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import com.liftinghub.R
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
+import com.liftinghub.ui.theme.settingsRowCorner
 
 /**
  * DESIGN §11 and §10.1, the settings switch row: [SettingsRow]'s card with a stock switch in its
- * trailing slot, and the whole card as the switch's own target. The thumb carries the Check/Close
- * glyph DESIGN §10.1 names, and one toggle is one [AppHaptic.Tap], the way a row's click is.
+ * trailing slot, and the whole card as the switch's own target. [first] and [last] are the row's
+ * slot in its group, the way [SettingsRow] takes them, so the card rounds a group end and seams
+ * where a neighbour follows; held, it rounds every corner and lifts one container step with a
+ * click row. The thumb carries the Check/Close glyph DESIGN §10.1 names, and one toggle is one
+ * [AppHaptic.Tap], the way a row's click is.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsSwitchRow(
     title: String,
+    first: Boolean,
+    last: Boolean,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
 ) {
     val haptics = LocalAppHaptics.current
+    // One source, shared with the ripple, so the toggle's own press state paints the held card.
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val topCorner by animateDpAsState(
+        targetValue = settingsRowCorner(groupEnd = first, pressed = pressed),
+        animationSpec = AppMotion.fastSpatialSpec<Dp>(),
+        label = "settingsSwitchRowTopCorner",
+    )
+    val bottomCorner by animateDpAsState(
+        targetValue = settingsRowCorner(groupEnd = last, pressed = pressed),
+        animationSpec = AppMotion.fastSpatialSpec<Dp>(),
+        label = "settingsSwitchRowBottomCorner",
+    )
+    val fill by animateColorAsState(
+        targetValue = if (pressed) {
+            MaterialTheme.colorScheme.surfaceContainerHighest
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        animationSpec = AppMotion.fastSpatialSpec<Color>(),
+        label = "settingsSwitchRowFill",
+    )
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(
+            topStart = topCorner,
+            topEnd = topCorner,
+            bottomStart = bottomCorner,
+            bottomEnd = bottomCorner,
+        ),
+        color = fill,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .toggleable(
                     value = checked,
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
                     onValueChange = { value ->
                         haptics.perform(AppHaptic.Tap)
                         onCheckedChange(value)
@@ -116,6 +164,8 @@ private fun SettingsSwitchRowPreview(checked: Boolean) {
         SettingsSwitchRow(
             title = stringResource(R.string.updates_auto_check),
             description = stringResource(R.string.updates_auto_check_detail),
+            first = true,
+            last = true,
             checked = checked,
             onCheckedChange = {},
         )

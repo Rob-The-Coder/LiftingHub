@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A clock hand wrapped by an open circular arrow, the update glyph the outlined icon set does
+     not carry: the arrow's head sits at the top right, and the hand inside it reads the time.
+     Drawn here in the same outline convention as ic_appearance_outlined: Icon(tint = ...)
+     recolours the stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M18.24,15.6A7.2,7.2 0,1 1,15.6,5.76
+            M15.06,3.44L15.6,5.76L13.61,6.3
+            M12,7.6V12L15.46,14" />
+</vector>
