@@ -1,0 +1,493 @@
+package com.liftinghub.ui.screens
+
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.liftinghub.R
+import com.liftinghub.ui.components.AppSheet
+import com.liftinghub.ui.components.DetailHeader
+import com.liftinghub.ui.components.SectionLabel
+import com.liftinghub.ui.components.SettingsRow
+import com.liftinghub.ui.components.SettingsSwitchRow
+import com.liftinghub.ui.components.detailHeaderPageInset
+import com.liftinghub.ui.theme.LiftingHubTheme
+import com.liftinghub.ui.theme.Metrics
+import com.liftinghub.ui.theme.Spacing
+import com.liftinghub.ui.update.Release
+import com.liftinghub.ui.update.UpdateState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * DESIGN §11, the Updates screen: the detail header, the status row that runs a check, the General
+ * group's two switches and the released versions, whose rows open their notes in the sheet. The
+ * state, the releases and the two switches are hoisted the way [InfoScreen] hoists its version: the
+ * screen never fetches, never reads the package manager and never consults the throttle's clock, so
+ * a preview or test pins every state with no network.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UpdatesScreen(
+    state: UpdateState,
+    versionName: String?,
+    releases: List<Release>,
+    autoCheck: Boolean,
+    onAutoCheckChange: (Boolean) -> Unit,
+    devBuilds: Boolean,
+    onDevBuildsChange: (Boolean) -> Unit,
+    onCheckNow: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var openRelease by remember { mutableStateOf<Release?>(null) }
+    val scrollState = rememberScrollState()
+    // The bar is the screen's first child, so a screen reader reaches Back and the title before
+    // the page. The page takes the height the bar leaves and hands the bar's shrink back as its
+    // own top inset, so its rows still track the finger once per dp scrolled, and the bar is
+    // never painted or tapped over.
+    val pageInset = detailHeaderPageInset(scrollState)
+    Column(modifier = modifier.fillMaxSize()) {
+        DetailHeader(
+            title = stringResource(R.string.updates_title),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = Spacing.screenHorizontal)
+                .padding(top = Metrics.updatesCardTop + pageInset),
+        ) {
+            StatusRow(
+                state = state,
+                versionName = versionName,
+                onCheckNow = onCheckNow,
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            SectionLabel(stringResource(R.string.updates_general))
+            Spacer(Modifier.height(Metrics.settingsHeaderGap))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.updates_auto_check),
+                    description = stringResource(R.string.updates_auto_check_detail),
+                    checked = autoCheck,
+                    onCheckedChange = onAutoCheckChange,
+                )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.updates_dev_builds),
+                    description = stringResource(R.string.updates_dev_builds_detail),
+                    checked = devBuilds,
+                    onCheckedChange = onDevBuildsChange,
+                )
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            SectionLabel(stringResource(R.string.updates_released))
+            if (releases.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.updates_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.md),
+                )
+            } else {
+                Column(
+                    modifier = Modifier.padding(top = Metrics.settingsHeaderGap),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+                ) {
+                    releases.forEach { release ->
+                        SettingsRow(
+                            title = release.version,
+                            description = release.publishedAt?.let { publishedDescription(it) },
+                            onClick = { openRelease = release },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    openRelease?.let { release ->
+        AppSheet(onDismiss = { openRelease = null }) {
+            ReleaseNotesContent(release)
+        }
+    }
+}
+
+/**
+ * The status row: the page's one action, with the glyph that answers the state it is in. While a
+ * check runs the row is not a target, so a second request cannot queue behind it.
+ */
+@Composable
+private fun StatusRow(
+    state: UpdateState,
+    versionName: String?,
+    onCheckNow: () -> Unit,
+) {
+    val glyph: ImageVector
+    val tint: Color
+    when (state) {
+        UpdateState.UpToDate -> {
+            glyph = Icons.Filled.CheckCircle
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        UpdateState.Checking -> {
+            glyph = Icons.Filled.Refresh
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        // Before any check the refresh is the row's action; while one runs it is the state.
+        UpdateState.Idle -> {
+            glyph = Icons.Filled.Refresh
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        UpdateState.Failed -> {
+            glyph = Icons.Filled.Warning
+            tint = MaterialTheme.colorScheme.error
+        }
+        is UpdateState.Available -> {
+            glyph = Icons.Filled.AddCircle
+            tint = MaterialTheme.colorScheme.primary
+        }
+    }
+    SettingsRow(
+        title = stringResource(R.string.settings_updates),
+        description = updateStatusDescription(state, versionName),
+        leading = {
+            Icon(
+                imageVector = glyph,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(Metrics.iconSize),
+            )
+        },
+        onClick = if (state == UpdateState.Checking) null else onCheckNow,
+    )
+}
+
+/**
+ * The status row's description, shared with the hub's own row so the state-to-sentence mapping
+ * exists once: the overview alone before any check, and the overview joined with the sentence once
+ * there is one. A build with no version name has no sentence to state.
+ */
+@Composable
+internal fun updateStatusDescription(state: UpdateState, versionName: String?): String {
+    val overview = stringResource(R.string.settings_updates_detail)
+    val sentence = when (state) {
+        UpdateState.Idle -> null
+        UpdateState.Checking -> stringResource(R.string.updates_checking)
+        UpdateState.UpToDate -> versionName?.let { stringResource(R.string.updates_up_to_date, it) }
+        is UpdateState.Available -> stringResource(R.string.updates_available, state.version)
+        UpdateState.Failed -> stringResource(R.string.updates_failed)
+    }
+    return if (sentence == null) {
+        overview
+    } else {
+        stringResource(R.string.description_joiner, overview, sentence)
+    }
+}
+
+/**
+ * The release row's description: the publication date and how long ago it was, through the same
+ * join. A date that did not parse leaves the row its title alone.
+ */
+@Composable
+private fun publishedDescription(publishedAt: Long): String {
+    val date = remember(publishedAt) {
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(publishedAt))
+    }
+    val age = DateUtils.getRelativeTimeSpanString(publishedAt).toString()
+    return stringResource(
+        R.string.description_joiner,
+        stringResource(R.string.updates_published, date),
+        age,
+    )
+}
+
+/**
+ * The sheet's body: the release's version at DESIGN §10's title scale, then its notes as blocks.
+ */
+@Composable
+private fun ReleaseNotesContent(release: Release) {
+    Text(
+        text = release.version,
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Spacer(Modifier.height(Spacing.sm))
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        notesBlocks(release.body).forEach { block ->
+            when (block) {
+                is NotesBlock.Heading -> Text(
+                    text = block.text,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                is NotesBlock.Bullets -> block.items.forEach { item ->
+                    Row {
+                        Text(
+                            text = "• ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = item,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                is NotesBlock.Paragraph -> Text(
+                    text = block.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+/** One block the notes sheet draws: a heading, a bullet list or a paragraph. */
+private sealed interface NotesBlock {
+    data class Heading(val text: String) : NotesBlock
+
+    data class Bullets(val items: List<String>) : NotesBlock
+
+    data class Paragraph(val text: String) : NotesBlock
+}
+
+/**
+ * The notes body as the sheet draws it: one block per blank-line-separated run. A run that opens
+ * with `#` is a heading, a run whose every line is a `- ` item is a bullet list, and every other
+ * run is a paragraph. Deliberately bounded: no inline styling, no nested lists, no images, no
+ * tables, and anything unrecognised renders literally.
+ */
+private fun notesBlocks(body: String): List<NotesBlock> =
+    body.split(Regex("\\n\\s*\\n"))
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { block ->
+            when {
+                block.startsWith("#") -> NotesBlock.Heading(plainText(block.trimStart('#')))
+                block.lines().all { it.trimStart().startsWith("- ") } -> NotesBlock.Bullets(
+                    block.lines().map { plainText(it.trimStart().removePrefix("- ")) },
+                )
+                else -> NotesBlock.Paragraph(plainText(block))
+            }
+        }
+
+/** The block's text with the markers the sheet does not draw removed: links, bold and code. */
+private fun plainText(text: String): String =
+    text.replace(Regex("\\[([^]]*)]\\([^)]*\\)"), "$1")
+        .replace("**", "")
+        .replace("`", "")
+        .lines()
+        .joinToString(" ")
+        .trim()
+
+/** The screen on the scheme surface, so the preview is judged on the real page. */
+@Composable
+private fun PreviewPage(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        content()
+    }
+}
+
+/** Two releases the previews show, dated the way a published pair reads. */
+private fun previewReleases(now: Long): List<Release> = listOf(
+    Release(
+        version = "0.2.0",
+        body = "## Highlights\n\n- The status row runs a check on tap\n" +
+            "- The notes sheet keeps its blocks\n\nSmaller fixes under the hood.",
+        publishedAt = now - 2 * 24 * 60 * 60 * 1000L,
+        prerelease = false,
+    ),
+    Release(
+        version = "0.1.0",
+        body = "The first release.",
+        publishedAt = now - 5 * 24 * 60 * 60 * 1000L,
+        prerelease = false,
+    ),
+)
+
+@Preview(name = "Updates up to date light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenUpToDateLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.UpToDate,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates up to date dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenUpToDateDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.UpToDate,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates checking", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenCheckingPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Checking,
+                versionName = "0.1.0",
+                releases = previewReleases(now),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates failed", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenFailedPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Failed,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates available", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenAvailablePreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Available("0.2.0"),
+                versionName = "0.1.0",
+                releases = previewReleases(now),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates empty", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenEmptyPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Idle,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                autoCheck = false,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(name = "Release notes", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun ReleaseNotesPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Available("0.2.0"),
+                versionName = "0.1.0",
+                releases = previewReleases(now),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = false,
+                onDevBuildsChange = {},
+                onCheckNow = {},
+                onBack = {},
+            )
+            AppSheet(onDismiss = {}) {
+                ReleaseNotesContent(previewReleases(now).first())
+            }
+        }
+    }
+}

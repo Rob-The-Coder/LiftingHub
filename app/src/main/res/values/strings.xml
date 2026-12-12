@@ -20,6 +20,8 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_detail">Theme and colour</string>
     <string name="settings_application">Application &amp; about</string>
+    <string name="settings_updates">App update</string>
+    <string name="settings_updates_detail">Release notes and update checks</string>
     <string name="settings_info">Info</string>
     <string name="settings_info_detail">Version, licence and what this app is</string>
     <string name="appearance_title">Appearance</string>
@@ -41,5 +43,19 @@
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
+    <string name="updates_title">Updates</string>
+    <string name="description_joiner" translatable="false">%1$s · %2$s</string>
+    <string name="updates_up_to_date">Up to date, version %1$s</string>
+    <string name="updates_checking">Checking…</string>
+    <string name="updates_available">Version %1$s is available</string>
+    <string name="updates_failed">Couldn\'t reach GitHub</string>
+    <string name="updates_general">General</string>
+    <string name="updates_auto_check">Automatic checks</string>
+    <string name="updates_auto_check_detail">Runs when this screen opens, at most once an hour.</string>
+    <string name="updates_dev_builds">Dev builds</string>
+    <string name="updates_dev_builds_detail">Follows pre-releases as well as stable releases</string>
+    <string name="updates_released">Released versions</string>
+    <string name="updates_published">Published %1$s</string>
+    <string name="updates_empty">No releases yet.</string>
     <string name="back">Back</string>
 </resources>

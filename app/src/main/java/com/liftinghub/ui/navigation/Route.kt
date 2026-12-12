@@ -5,7 +5,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 
 /** DESIGN §9: the screens pushed over the tabs. The stack holds them in the order opened. */
-internal enum class Route { Settings, Appearance, Info }
+internal enum class Route { Settings, Appearance, Info, Updates }
 
 /**
  * The route stack survives rotation and process death. A name this build no longer knows is

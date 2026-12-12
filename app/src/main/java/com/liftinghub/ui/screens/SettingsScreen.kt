@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,13 +36,16 @@ import com.liftinghub.ui.theme.Spacing
  * DESIGN §11, the settings hub. The detail header carries the title and the way back, then the
  * search field and the section labels and their rows scroll under it. The query is hoisted: the
  * screen renders [query] and reports through [onQueryChange], and one case-insensitive substring
- * match filters both sections, their labels included.
+ * match filters both sections, their labels included. The App update row's [updateDescription] is
+ * handed in already joined, so the hub never maps the check's state itself.
  */
 @Composable
 fun SettingsScreen(
     query: String,
     onQueryChange: (String) -> Unit,
+    updateDescription: String,
     onOpenAppearance: () -> Unit,
+    onOpenUpdates: () -> Unit,
     onOpenInfo: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -90,6 +94,20 @@ fun SettingsScreen(
                 SettingsGroup(
                     label = stringResource(R.string.settings_application),
                     rows = listOf(
+                        SettingsItem(
+                            title = stringResource(R.string.settings_updates),
+                            description = updateDescription,
+                            leading = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Metrics.iconSize),
+                                )
+                            },
+                            trailing = { SettingsChevron() },
+                            onClick = onOpenUpdates,
+                        ),
                         SettingsItem(
                             title = stringResource(R.string.settings_info),
                             description = stringResource(R.string.settings_info_detail),
@@ -195,7 +213,9 @@ private fun SettingsScreenLightPreview() {
             SettingsScreen(
                 query = "",
                 onQueryChange = {},
+                updateDescription = stringResource(R.string.settings_updates_detail),
                 onOpenAppearance = {},
+                onOpenUpdates = {},
                 onOpenInfo = {},
                 onBack = {},
             )
@@ -211,7 +231,9 @@ private fun SettingsScreenDarkPreview() {
             SettingsScreen(
                 query = "",
                 onQueryChange = {},
+                updateDescription = stringResource(R.string.settings_updates_detail),
                 onOpenAppearance = {},
+                onOpenUpdates = {},
                 onOpenInfo = {},
                 onBack = {},
             )
@@ -227,7 +249,9 @@ private fun SettingsScreenFilteredPreview() {
             SettingsScreen(
                 query = "info",
                 onQueryChange = {},
+                updateDescription = stringResource(R.string.settings_updates_detail),
                 onOpenAppearance = {},
+                onOpenUpdates = {},
                 onOpenInfo = {},
                 onBack = {},
             )
@@ -243,7 +267,9 @@ private fun SettingsScreenNoMatchesPreview() {
             SettingsScreen(
                 query = "zzz",
                 onQueryChange = {},
+                updateDescription = stringResource(R.string.settings_updates_detail),
                 onOpenAppearance = {},
+                onOpenUpdates = {},
                 onOpenInfo = {},
                 onBack = {},
             )

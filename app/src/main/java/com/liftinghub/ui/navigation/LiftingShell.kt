@@ -60,9 +60,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -96,12 +98,20 @@ import com.liftinghub.ui.screens.PlanScreen
 import com.liftinghub.ui.screens.SessionLift
 import com.liftinghub.ui.screens.SettingsScreen
 import com.liftinghub.ui.screens.TodayScreen
+import com.liftinghub.ui.screens.UpdatesScreen
+import com.liftinghub.ui.screens.updateStatusDescription
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppSprings
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 import com.liftinghub.ui.theme.ThemeMode
+import com.liftinghub.ui.update.FeedResult
+import com.liftinghub.ui.update.Release
+import com.liftinghub.ui.update.UpdateState
+import com.liftinghub.ui.update.fetchReleases
+import com.liftinghub.ui.update.isNewer
+import kotlinx.coroutines.launch
 
 /** A tab glyph: a Material vector, or a local drawable where the icon set has none. */
 private sealed interface TabIcon {
@@ -177,6 +187,10 @@ internal fun ProfileCardPhase.dismissRequested(): ProfileCardPhase =
 fun LiftingShell(
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    updateAutoCheck: Boolean = false,
+    onUpdateAutoCheckChange: (Boolean) -> Unit = {},
+    updateDevBuilds: Boolean = false,
+    onUpdateDevBuildsChange: (Boolean) -> Unit = {},
 ) {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
@@ -184,6 +198,43 @@ fun LiftingShell(
 
     val session = rememberSaveable(saver = SessionSaver) { mutableStateListOf<SessionLift>() }
     val routeStack = rememberSaveable(saver = RouteStackSaver) { mutableStateListOf<Route>() }
+
+    // `buildConfig` is off, so the version comes from the package manager once: the Info hero's
+    // chip, the Updates screen's sentence and the newer-than comparison all read this one name.
+    val context = LocalContext.current
+    val versionName = remember(context) { appVersionName(context) }
+
+    // The update check's memory: the settled state, the last payload it loaded and the moment a
+    // check started. Plain remember, so it lives as long as the process and is written nowhere.
+    val scope = rememberCoroutineScope()
+    var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    var updateReleases by remember { mutableStateOf<List<Release>>(emptyList()) }
+    var lastUpdateCheck by remember { mutableLongStateOf(0L) }
+
+    // One check at a time, and the stamp is written when it starts rather than when it answers, so
+    // the switch's "at most once an hour" holds even for an hour whose check failed.
+    fun runUpdateCheck() {
+        if (updateState == UpdateState.Checking) return
+        updateState = UpdateState.Checking
+        lastUpdateCheck = System.currentTimeMillis()
+        scope.launch {
+            updateState = when (val result = fetchReleases(updateDevBuilds)) {
+                is FeedResult.Loaded -> {
+                    updateReleases = result.releases
+                    val pending = versionName?.let { current ->
+                        result.releases.firstOrNull { isNewer(it.version, current) }
+                    }
+                    if (pending == null) {
+                        UpdateState.UpToDate
+                    } else {
+                        UpdateState.Available(pending.version)
+                    }
+                }
+
+                FeedResult.Failed -> UpdateState.Failed
+            }
+        }
+    }
 
     // Back pops one route; with an empty stack the shell leaves it to the platform, so the
     // profile dialog keeps its own dismissal.
@@ -291,7 +342,12 @@ fun LiftingShell(
                                 SettingsScreen(
                                     query = query,
                                     onQueryChange = { query = it },
+                                    updateDescription = updateStatusDescription(
+                                        updateState,
+                                        versionName,
+                                    ),
                                     onOpenAppearance = { routeStack.add(Route.Appearance) },
+                                    onOpenUpdates = { routeStack.add(Route.Updates) },
                                     onOpenInfo = { routeStack.add(Route.Info) },
                                     onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                     modifier = Modifier.fillMaxSize(),
@@ -306,12 +362,34 @@ fun LiftingShell(
                             )
 
                             Route.Info -> {
-                                val context = LocalContext.current
-                                val versionName = remember(context) { appVersionName(context) }
                                 val creatorAvatar = rememberCreatorAvatar()
                                 InfoScreen(
                                     versionName = versionName,
                                     creatorAvatar = creatorAvatar,
+                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+
+                            Route.Updates -> {
+                                // The screen opens only the check the switch allows, at most once
+                                // the throttle's hour; its stamp is written as the check starts.
+                                LaunchedEffect(Unit) {
+                                    val sinceLastCheck =
+                                        System.currentTimeMillis() - lastUpdateCheck
+                                    if (updateAutoCheck && sinceLastCheck > UpdateCheckIntervalMs) {
+                                        runUpdateCheck()
+                                    }
+                                }
+                                UpdatesScreen(
+                                    state = updateState,
+                                    versionName = versionName,
+                                    releases = updateReleases,
+                                    autoCheck = updateAutoCheck,
+                                    onAutoCheckChange = onUpdateAutoCheckChange,
+                                    devBuilds = updateDevBuilds,
+                                    onDevBuildsChange = onUpdateDevBuildsChange,
+                                    onCheckNow = { runUpdateCheck() },
                                     onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -401,6 +479,9 @@ private fun TopBar(
 
 /** DESIGN §6.2: a page enters and leaves at 0.96 of its size, scaled about its centre. */
 private const val PageTransitionScale = 0.96f
+
+/** The switch's "at most once an hour" promise, written as the interval the shell keeps. */
+private const val UpdateCheckIntervalMs = 3_600_000L
 
 /**
  * The session survives rotation and process death. Only the lift name and the two counts are

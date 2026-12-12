@@ -185,6 +185,14 @@ object Metrics {
      */
     val appearanceTitleGap = 33.dp
 
+    // Updates screen
+    /**
+     * The gap between the page title's box and the status card, measured per screen as Appearance's
+     * 33dp and Info's 37dp are: the reference keeps about 28dp between the title and the card, and
+     * our header ends flush at the title, so the screen carries all of it.
+     */
+    val updatesCardTop = 28.dp
+
     // Progress (DESIGN §10.4)
     val progressThickness = 6.dp
     val progressThicknessMin = 2.dp
