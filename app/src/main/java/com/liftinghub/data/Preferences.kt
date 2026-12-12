@@ -2,15 +2,21 @@ package com.liftinghub.data
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
+import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.theme.ThemeMode
 
 /**
- * The app's stored preferences. One private store and one key: the theme mode is the only thing
- * this app writes to disk.
+ * The app's stored preferences. One private store and three keys: the theme mode, whether the
+ * Updates screen checks for a release when it opens, and whether that check follows pre-releases.
+ * Nothing else is written to disk.
  */
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     private val state = mutableStateOf(readThemeMode())
+    private val autoCheckState = mutableStateOf(readBoolean("update_auto_check", false))
+    private val devBuildsState = mutableStateOf(
+        readBoolean("update_dev_builds", devBuildsByDefault(context)),
+    )
 
     /** The stored mode, as state: a screen that reads it recomposes when it changes. */
     val themeMode: ThemeMode
@@ -22,9 +28,40 @@ class Preferences(context: Context) {
         store.edit().putString("theme_mode", mode.name).apply()
     }
 
+    /** Whether the Updates screen checks as it opens, as state. */
+    val updateAutoCheck: Boolean
+        get() = autoCheckState.value
+
+    /** Applies [enabled] at once and remembers it. */
+    fun setUpdateAutoCheck(enabled: Boolean) {
+        autoCheckState.value = enabled
+        store.edit().putBoolean("update_auto_check", enabled).apply()
+    }
+
+    /** Whether the update check follows pre-releases as well as stable releases, as state. */
+    val updateDevBuilds: Boolean
+        get() = devBuildsState.value
+
+    /** Applies [enabled] at once and remembers it. */
+    fun setUpdateDevBuilds(enabled: Boolean) {
+        devBuildsState.value = enabled
+        store.edit().putBoolean("update_dev_builds", enabled).apply()
+    }
+
     /** A missing or unknown stored name reads as [ThemeMode.System] and never throws. */
     private fun readThemeMode(): ThemeMode {
         val name = store.getString("theme_mode", null)
         return ThemeMode.entries.firstOrNull { it.name == name } ?: ThemeMode.System
     }
+
+    /**
+     * A missing or wrongly typed stored value reads as [default] and never throws, so a store a
+     * future build wrote differently still opens.
+     */
+    private fun readBoolean(key: String, default: Boolean): Boolean =
+        store.all[key] as? Boolean ?: default
+
+    /** A dev build's version name carries a `+` suffix, so it follows pre-releases by default. */
+    private fun devBuildsByDefault(context: Context): Boolean =
+        appVersionName(context)?.contains('+') == true
 }
