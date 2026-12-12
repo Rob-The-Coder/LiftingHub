@@ -288,6 +288,9 @@ the provider plays it. Nothing calls the platform directly.
 - Icon buttons are 40–48dp targets even when the glyph is 20.
 - Images are 1:1 unless the content says otherwise, `ContentScale.Crop`, radius 12 (thumbnail) or
   20–28 (hero). An image never borrows the container's radius and is never a chip.
+- The launch splash (API 31+) is the launcher icon's dark field with its foreground centred, in
+  both themes: the one branded frame before Compose paints, and the only place the colour icon
+  shows outside the launcher and the Info screen's mark.
 - If an image seeds the palette, sample at ≤128px, discard alpha <128, take the dominant via `Score`,
   and validate the result (§2.3).
 
