@@ -70,10 +70,18 @@ class AppShapesTest {
     }
 
     @Test
-    fun `the version tile rounds the stack's top and seams beneath`() {
+    fun `the version tile rounds the stack's top and seams under a following row`() {
         assertEquals(
             listOf(24f, 24f, 4f, 4f),
-            corners(updateTileShape(version = true)),
+            corners(updateTileShape(version = true, last = false)),
+        )
+    }
+
+    @Test
+    fun `a lone version tile rounds beneath too`() {
+        assertEquals(
+            listOf(24f, 24f, 24f, 24f),
+            corners(updateTileShape(version = true, last = true)),
         )
     }
 

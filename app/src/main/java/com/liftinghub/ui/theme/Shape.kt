@@ -61,9 +61,10 @@ fun settingsRowShape(first: Boolean, last: Boolean, pressed: Boolean = false): R
 
 /**
  * DESIGN §3. The update details page's tile stack, as one segmented rule: the version tile rounds
- * the stack's 24dp top and seams beneath, and a row tile seams above and rounds 24dp at the row's
- * outer ends — its first tile's start and its last tile's end. Every seam between neighbours is
- * [AppCorners.tileSeam], so the two tiers read as one surface rather than four cards.
+ * the stack's 24dp top, a row tile seams above, and whichever tier ends the stack rounds 24dp
+ * beneath, so a lone tile is a card rather than one with a clipped edge. Between neighbours the
+ * seam is [AppCorners.tileSeam]: beneath the version tile while a row follows it, and at a row
+ * tile's inner end. A row's own outer end rounds 24dp too, which is what closes the stack.
  */
 fun updateTileShape(
     version: Boolean = false,
@@ -73,8 +74,17 @@ fun updateTileShape(
     RoundedCornerShape(
         topStart = if (version) AppCorners.medium else AppCorners.tileSeam,
         topEnd = if (version) AppCorners.medium else AppCorners.tileSeam,
-        bottomStart = if (version || !first) AppCorners.tileSeam else AppCorners.medium,
-        bottomEnd = if (version || !last) AppCorners.tileSeam else AppCorners.medium,
+        // The version tier is one full-width tile, so both its bottom corners answer the same
+        // question the row's last tile does: does anything follow? A row tile rounds only its
+        // own outer end.
+        bottomStart = if (version) {
+            if (last) AppCorners.medium else AppCorners.tileSeam
+        } else if (first) {
+            AppCorners.medium
+        } else {
+            AppCorners.tileSeam
+        },
+        bottomEnd = if (last) AppCorners.medium else AppCorners.tileSeam,
     )
 
 /**

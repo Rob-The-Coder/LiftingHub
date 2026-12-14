@@ -210,7 +210,8 @@ private fun TileStack(
                 tile = version,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                shape = updateTileShape(version = true),
+                // The stack's last tier rounds beneath: with no row, the version tile is it.
+                shape = updateTileShape(version = true, last = details.isEmpty()),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -380,6 +381,45 @@ private fun UpdateDetailsUpToDateDarkPreview() {
     }
 }
 
+/**
+ * The default first-run page: automatic checks are off until the switch is on and no check has
+ * settled, so no stamp tile exists and the version tile is the whole stack, rounded on both ends.
+ */
+@Preview(name = "Update details no stamp light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsNoStampLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.UpToDate,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = 0L,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details no stamp dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsNoStampDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.UpToDate,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = 0L,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
 @Preview(name = "Update details pending", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun UpdateDetailsPendingPreview() {
