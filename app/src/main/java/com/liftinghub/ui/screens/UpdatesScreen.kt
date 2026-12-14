@@ -227,7 +227,11 @@ internal fun updateStatusDescription(state: UpdateState, versionName: String?): 
         UpdateState.Idle -> null
         UpdateState.Checking -> stringResource(R.string.updates_checking)
         UpdateState.UpToDate -> versionName?.let { stringResource(R.string.updates_up_to_date, it) }
-        is UpdateState.Available -> stringResource(R.string.updates_available, state.version)
+        is UpdateState.Available -> if (state.prerelease) {
+            stringResource(R.string.updates_available_prerelease, state.label)
+        } else {
+            stringResource(R.string.updates_available, state.label)
+        }
         UpdateState.Failed -> stringResource(R.string.updates_failed)
     }
     return if (sentence == null) {

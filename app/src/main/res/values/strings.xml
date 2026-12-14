@@ -47,6 +47,7 @@
     <string name="updates_up_to_date">Up to date, version %1$s</string>
     <string name="updates_checking">Checking…</string>
     <string name="updates_available">Version %1$s is available</string>
+    <string name="updates_available_prerelease">%1$s is available</string>
     <string name="updates_failed">Couldn\'t reach GitHub</string>
     <string name="updates_general">General</string>
     <string name="updates_auto_check">Automatic checks</string>

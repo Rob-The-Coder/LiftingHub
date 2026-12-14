@@ -111,7 +111,9 @@ import com.liftinghub.ui.update.FeedResult
 import com.liftinghub.ui.update.Release
 import com.liftinghub.ui.update.UpdateState
 import com.liftinghub.ui.update.fetchReleases
+import com.liftinghub.ui.update.installedBuild
 import com.liftinghub.ui.update.isNewer
+import com.liftinghub.ui.update.isPrereleaseNewer
 import com.liftinghub.ui.update.lastCheckStamp
 import kotlinx.coroutines.launch
 
@@ -230,13 +232,25 @@ fun LiftingShell(
             val settled = when (result) {
                 is FeedResult.Loaded -> {
                     updateReleases = result.releases
-                    val pending = versionName?.let { current ->
-                        result.releases.firstOrNull { isNewer(it.version, current) }
+                    val installed = installedBuild(context)
+                    val pending = result.releases.firstOrNull { release ->
+                        if (release.prerelease) {
+                            isPrereleaseNewer(release, installed.sha256, installed.updatedAt)
+                        } else {
+                            versionName?.let { isNewer(release.version, it) } ?: false
+                        }
                     }
                     if (pending == null) {
                         UpdateState.UpToDate
                     } else {
-                        UpdateState.Available(pending.version)
+                        UpdateState.Available(
+                            label = if (pending.prerelease) {
+                                pending.name.ifEmpty { pending.version }
+                            } else {
+                                pending.version
+                            },
+                            prerelease = pending.prerelease,
+                        )
                     }
                 }
 
