@@ -6,9 +6,9 @@ import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.theme.ThemeMode
 
 /**
- * The app's stored preferences. One private store and three keys: the theme mode, whether the
- * Updates screen checks for a release when it opens, and whether that check follows pre-releases.
- * Nothing else is written to disk.
+ * The app's stored preferences. One private store and four keys: the theme mode, whether the
+ * Updates screen checks for a release when it opens, whether that check follows pre-releases, and
+ * when the last check settled with a release payload. Nothing else is written to disk.
  */
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
@@ -17,6 +17,7 @@ class Preferences(context: Context) {
     private val devBuildsState = mutableStateOf(
         readBoolean("update_dev_builds", devBuildsByDefault(context)),
     )
+    private val lastCheckState = mutableStateOf(readLong("update_last_check"))
 
     /** The stored mode, as state: a screen that reads it recomposes when it changes. */
     val themeMode: ThemeMode
@@ -48,6 +49,19 @@ class Preferences(context: Context) {
         store.edit().putBoolean("update_dev_builds", enabled).apply()
     }
 
+    /**
+     * When a check last settled with a release payload, in epoch millis, as state: 0 means no such
+     * check has settled on this device.
+     */
+    val updateLastCheck: Long
+        get() = lastCheckState.value
+
+    /** Applies [epochMillis] at once and remembers it. Every write comes through here. */
+    fun setUpdateLastCheck(epochMillis: Long) {
+        lastCheckState.value = epochMillis
+        store.edit().putLong("update_last_check", epochMillis).apply()
+    }
+
     /** A missing or unknown stored name reads as [ThemeMode.System] and never throws. */
     private fun readThemeMode(): ThemeMode {
         val name = store.getString("theme_mode", null)
@@ -60,6 +74,9 @@ class Preferences(context: Context) {
      */
     private fun readBoolean(key: String, default: Boolean): Boolean =
         store.all[key] as? Boolean ?: default
+
+    /** The same tolerance as [readBoolean]: a missing or wrongly typed stamp reads as 0. */
+    private fun readLong(key: String): Long = store.all[key] as? Long ?: 0L
 
     /** A dev build's version name carries a `+` suffix, so it follows pre-releases by default. */
     private fun devBuildsByDefault(context: Context): Boolean =

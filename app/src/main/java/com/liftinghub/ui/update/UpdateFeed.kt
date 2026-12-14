@@ -24,14 +24,16 @@ private const val READ_TIMEOUT_MS = 3_000
 
 /**
  * One published release as the list renders it: the tag without its one leading `v`, the notes
- * body, when it was published in epoch millis (null when the payload's date does not parse) and
- * whether GitHub marks it as a pre-release.
+ * body, when it was published in epoch millis (null when the payload's date does not parse),
+ * whether GitHub marks it as a pre-release, and the release page's URL, empty when the payload
+ * does not name one.
  */
 data class Release(
     val version: String,
     val body: String,
     val publishedAt: Long?,
     val prerelease: Boolean,
+    val htmlUrl: String,
 )
 
 /**
@@ -66,6 +68,16 @@ sealed interface FeedResult {
 }
 
 /**
+ * The stamp a settled answer leaves: a loaded payload records [now] as the last successful check,
+ * and a failure yields nothing so the stored stamp is left alone. Pure, so a test pins it beside
+ * [parse] without a socket.
+ */
+fun lastCheckStamp(result: FeedResult, now: Long): Long? = when (result) {
+    is FeedResult.Loaded -> now
+    FeedResult.Failed -> null
+}
+
+/**
  * The payload as the list shows it: drafts always dropped, pre-releases dropped unless
  * [includePrereleases], and a non-200 status or a payload that does not parse landing in
  * [FeedResult.Failed]. Pure, so a test pins it without a socket.
@@ -88,6 +100,7 @@ fun parse(status: Int, body: String?, includePrereleases: Boolean): FeedResult {
                         body = text(entry, "body"),
                         publishedAt = instant(text(entry, "published_at")),
                         prerelease = prerelease,
+                        htmlUrl = text(entry, "html_url"),
                     ),
                 )
             }

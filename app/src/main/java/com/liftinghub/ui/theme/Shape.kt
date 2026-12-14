@@ -28,6 +28,13 @@ object AppCorners {
      * cards, so the seam is what keeps its rows one shape.
      */
     val rowSeam = 5.dp
+
+    /**
+     * The update details page's tile stack: the seam every tile paints where its neighbour
+     * follows, so the version tile and the row under it read as one segmented surface. Named here
+     * because a 16dp corner between two tiles would split the stack into separate cards.
+     */
+    val tileSeam = 4.dp
 }
 
 /**
@@ -53,9 +60,27 @@ fun settingsRowShape(first: Boolean, last: Boolean, pressed: Boolean = false): R
     )
 
 /**
+ * DESIGN §3. The update details page's tile stack, as one segmented rule: the version tile rounds
+ * the stack's 24dp top and seams beneath, and a row tile seams above and rounds 24dp at the row's
+ * outer ends — its first tile's start and its last tile's end. Every seam between neighbours is
+ * [AppCorners.tileSeam], so the two tiers read as one surface rather than four cards.
+ */
+fun updateTileShape(
+    version: Boolean = false,
+    first: Boolean = true,
+    last: Boolean = true,
+): RoundedCornerShape =
+    RoundedCornerShape(
+        topStart = if (version) AppCorners.medium else AppCorners.tileSeam,
+        topEnd = if (version) AppCorners.medium else AppCorners.tileSeam,
+        bottomStart = if (version || !first) AppCorners.tileSeam else AppCorners.medium,
+        bottomEnd = if (version || !last) AppCorners.tileSeam else AppCorners.medium,
+    )
+
+/**
  * DESIGN §3. The floor is 16dp: the radii below it are named in the token layer, never invented at
- * a call site — [AppCorners.swatch] and [AppCorners.rowSeam] are the named exceptions — and that
- * single rule does more for the Expressive read than any animation.
+ * a call site — [AppCorners.swatch], [AppCorners.rowSeam] and [AppCorners.tileSeam] are the named
+ * exceptions — and that single rule does more for the Expressive read than any animation.
  */
 val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(AppCorners.extraSmall),
