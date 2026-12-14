@@ -204,11 +204,17 @@ class UpdateDetailsScreenTest {
     }
 
     @Test
-    fun `checking with nothing settled draws no tiles`() {
+    fun `checking before anything settled keeps the version and the stamp`() {
         showPage(state = UpdateState.Checking, settledState = null, lastCheck = STAMP)
 
+        // The first check after a fresh start: the tiles hold the facts the page already had, so
+        // the page never blanks under "Checking…" while the answer is in flight.
         compose.onNodeWithText(label(R.string.updates_checking)).assertIsDisplayed()
-        compose.onNodeWithText(label(R.string.updates_detail_version)).assertDoesNotExist()
-        compose.onNodeWithText(label(R.string.updates_detail_last_check)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.updates_detail_up_to_date)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.updates_detail_version)).assertIsDisplayed()
+        compose.onNodeWithText(VERSION).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_last_check)).assertIsDisplayed()
+        compose.onNodeWithText(timeOf(STAMP)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_check)).assertIsNotEnabled()
     }
 }

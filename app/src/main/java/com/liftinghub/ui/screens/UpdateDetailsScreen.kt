@@ -51,8 +51,10 @@ import java.util.Date
  * preview or test pins without a network.
  *
  * While a check runs the headline says so and the tiles and the control stay on the last settled
- * answer, which the shell hands in beside the live state; a process that has never settled a check
- * has nothing to keep, so it draws no tiles.
+ * answer, which the shell hands in beside the live state. Before anything has settled — a fresh
+ * process with automatic checks off, which is the default — the tiles stay on the up-to-date
+ * presentation's own facts, the installed version and the stored stamp, so the first check does not
+ * blank the page under its own headline.
  */
 @Composable
 fun UpdateDetailsScreen(
@@ -71,15 +73,13 @@ fun UpdateDetailsScreen(
     // status-bar inset, the page takes what it leaves and hands its shrink back as a top inset.
     val pageInset = detailHeaderPageInset(scrollState)
     // The presentation the tiles and the control come from: the live state, except while a check
-    // runs, when it is the answer that check has yet to replace — and nothing at all before one
-    // has ever settled.
-    val shown = if (state == UpdateState.Checking) settledState else state
+    // runs, when it is the answer that check has yet to replace — or the up-to-date presentation
+    // before one has settled, so the installed version and the stamp stay put through it.
+    val shown = if (state == UpdateState.Checking) settledState ?: UpdateState.Idle else state
     val pending = (shown as? UpdateState.Available)
         ?.let { available -> releases.firstOrNull { it.version == available.version } }
-    val versionTile = shown?.let { stateVersionTile(it, versionName) }
-    val detailTiles = shown
-        ?.let { stateDetailTiles(it, pending, versionTile != null, lastCheck) }
-        .orEmpty()
+    val versionTile = stateVersionTile(shown, versionName)
+    val detailTiles = stateDetailTiles(shown, pending, versionTile != null, lastCheck)
     val notes = remember(pending?.body) { pending?.let { notesBlocks(it.body) }.orEmpty() }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -274,7 +274,7 @@ private fun DetailTile(
  */
 @Composable
 private fun UpdateAction(
-    shown: UpdateState?,
+    shown: UpdateState,
     releaseUrl: String?,
     checking: Boolean,
     onCheck: () -> Unit,
@@ -410,6 +410,105 @@ private fun UpdateDetailsFailedPreview() {
                 versionName = "0.1.0",
                 releases = emptyList(),
                 lastCheck = 0L,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details pending dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsPendingDarkPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("0.2.0"),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details failed dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsFailedDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Failed,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = 0L,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+/**
+ * A check in flight over the answer it will replace: the headline says so, the tiles and the
+ * control keep the settled state, and the control takes no tap.
+ */
+@Preview(name = "Update details checking", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsCheckingPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Checking,
+                settledState = UpdateState.UpToDate,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details checking dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsCheckingDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Checking,
+                settledState = UpdateState.UpToDate,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+/**
+ * The first check after a fresh start: nothing has settled, so the page keeps the installed
+ * version and the stored stamp instead of blanking under its own headline.
+ */
+@Preview(name = "Update details checking first", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsCheckingFirstPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Checking,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = PREVIEW_LAST_CHECK,
                 onCheck = {},
                 onBack = {},
             )
