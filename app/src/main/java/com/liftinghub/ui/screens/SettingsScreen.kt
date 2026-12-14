@@ -31,6 +31,7 @@ import com.liftinghub.ui.components.detailHeaderPageInset
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
+import com.liftinghub.ui.update.UpdateState
 
 /**
  * DESIGN §11, the settings hub. The detail header carries the title and the way back, then the
@@ -238,6 +239,48 @@ private fun SettingsScreenDarkPreview() {
                 query = "",
                 onQueryChange = {},
                 updateDescription = stringResource(R.string.settings_updates_detail),
+                onOpenAppearance = {},
+                onOpenUpdates = {},
+                onOpenInfo = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Settings pending prerelease light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun SettingsScreenPendingPrereleaseLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            SettingsScreen(
+                query = "",
+                onQueryChange = {},
+                updateDescription = updateStatusDescription(
+                    UpdateState.Available("Dev build", prerelease = true),
+                    "0.1.0",
+                ),
+                onOpenAppearance = {},
+                onOpenUpdates = {},
+                onOpenInfo = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Settings pending prerelease dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun SettingsScreenPendingPrereleaseDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            SettingsScreen(
+                query = "",
+                onQueryChange = {},
+                updateDescription = updateStatusDescription(
+                    UpdateState.Available("Dev build", prerelease = true),
+                    "0.1.0",
+                ),
                 onOpenAppearance = {},
                 onOpenUpdates = {},
                 onOpenInfo = {},

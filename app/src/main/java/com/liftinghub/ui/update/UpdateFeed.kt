@@ -25,8 +25,10 @@ private const val READ_TIMEOUT_MS = 3_000
 /**
  * One published release as the list renders it: the tag without its one leading `v`, the notes
  * body, when it was published in epoch millis (null when the payload's date does not parse),
- * whether GitHub marks it as a pre-release, and the release page's URL, empty when the payload
- * does not name one.
+ * whether GitHub marks it as a pre-release, the release page's URL, empty when the payload does
+ * not name one, the release's `name` (empty when absent), and the first asset's name, size, bare
+ * SHA-256 digest, when it was last updated and its download URL — empty, 0 or null when the
+ * release carries no asset.
  */
 data class Release(
     val version: String,
@@ -34,6 +36,12 @@ data class Release(
     val publishedAt: Long?,
     val prerelease: Boolean,
     val htmlUrl: String,
+    val name: String = "",
+    val assetName: String = "",
+    val assetSize: Long = 0L,
+    val assetSha256: String = "",
+    val assetUpdatedAt: Long? = null,
+    val assetUrl: String = "",
 )
 
 /**
@@ -50,8 +58,11 @@ sealed interface UpdateState {
     /** The newest release is not newer than the installed build. */
     data object UpToDate : UpdateState
 
-    /** A release newer than the installed build waits, named so the row can announce it. */
-    data class Available(val version: String) : UpdateState
+    /**
+     * A release newer than the installed build waits, with the [label] it is announced by and
+     * whether it is a pre-release.
+     */
+    data class Available(val label: String, val prerelease: Boolean = false) : UpdateState
 
     /** The call, its status code or its payload failed. */
     data object Failed : UpdateState
@@ -94,6 +105,7 @@ fun parse(status: Int, body: String?, includePrereleases: Boolean): FeedResult {
                 if (prerelease && !includePrereleases) continue
                 val tag = text(entry, "tag_name")
                 if (tag.isEmpty()) continue
+                val asset = entry.optJSONArray("assets")?.optJSONObject(0)
                 add(
                     Release(
                         version = tag.removePrefix("v"),
@@ -101,6 +113,13 @@ fun parse(status: Int, body: String?, includePrereleases: Boolean): FeedResult {
                         publishedAt = instant(text(entry, "published_at")),
                         prerelease = prerelease,
                         htmlUrl = text(entry, "html_url"),
+                        name = text(entry, "name"),
+                        assetName = asset?.let { text(it, "name") }.orEmpty(),
+                        assetSize = asset?.optLong("size") ?: 0L,
+                        assetSha256 = asset?.let { text(it, "digest") }.orEmpty()
+                            .removePrefix("sha256:"),
+                        assetUpdatedAt = asset?.let { instant(text(it, "updated_at")) },
+                        assetUrl = asset?.let { text(it, "browser_download_url") }.orEmpty(),
                     ),
                 )
             }
@@ -126,6 +145,35 @@ fun isNewer(candidate: String, installed: String): Boolean {
     }
     return false
 }
+
+/**
+ * Whether the pre-release [release] is newer than the installed build. The digest rule answers
+ * when the release's asset carries a SHA-256 and [installedSha256] is known: different bytes are
+ * newer, equal bytes are up to date. When either digest is unavailable the timestamp rule answers,
+ * with the asset's [Release.assetUpdatedAt] strictly later than [installedUpdatedAt]; a release
+ * with no asset, or a fallback with no timestamp to compare, is never newer. The UI never says
+ * which rule answered.
+ */
+fun isPrereleaseNewer(
+    release: Release,
+    installedSha256: String?,
+    installedUpdatedAt: Long?,
+): Boolean {
+    if (!release.hasAsset()) return false
+    if (release.assetSha256.isNotEmpty() && !installedSha256.isNullOrEmpty()) {
+        // The digest rule: the published APK's bytes differ from the installed APK's.
+        return !release.assetSha256.equals(installedSha256, ignoreCase = true)
+    }
+    // The timestamp rule: the asset was updated strictly after the installed build.
+    val assetUpdatedAt = release.assetUpdatedAt ?: return false
+    val installedAt = installedUpdatedAt ?: return false
+    return assetUpdatedAt > installedAt
+}
+
+/** Whether the release carried an asset at all, rather than the empty/0/null defaults. */
+private fun Release.hasAsset(): Boolean =
+    assetName.isNotEmpty() || assetUrl.isNotEmpty() || assetSize != 0L ||
+        assetSha256.isNotEmpty() || assetUpdatedAt != null
 
 /** [tag]'s numeric parts, or null when one of them is not an integer. */
 private fun versionParts(tag: String): List<Int>? {

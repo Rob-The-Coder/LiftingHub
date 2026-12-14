@@ -227,7 +227,11 @@ internal fun updateStatusDescription(state: UpdateState, versionName: String?): 
         UpdateState.Idle -> null
         UpdateState.Checking -> stringResource(R.string.updates_checking)
         UpdateState.UpToDate -> versionName?.let { stringResource(R.string.updates_up_to_date, it) }
-        is UpdateState.Available -> stringResource(R.string.updates_available, state.version)
+        is UpdateState.Available -> if (state.prerelease) {
+            stringResource(R.string.updates_available_prerelease, state.label)
+        } else {
+            stringResource(R.string.updates_available, state.label)
+        }
         UpdateState.Failed -> stringResource(R.string.updates_failed)
     }
     return if (sentence == null) {
@@ -389,6 +393,23 @@ private fun previewReleases(now: Long): List<Release> = listOf(
     ),
 )
 
+/** The rolling dev release the prerelease previews show, its name and first asset parsed. */
+private fun previewDevRelease(now: Long) = Release(
+    version = "dev-latest",
+    body = "Rolling dev build of main. The APK below is replaced on every merge.\n\n" +
+        "- Commit: eb4df00\n" +
+        "- Built: 2026-12-14T15:42Z",
+    publishedAt = now - 2 * 24 * 60 * 60 * 1000L,
+    prerelease = true,
+    htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/dev-latest",
+    name = "Dev build",
+    assetName = "liftinghub-dev.apk",
+    assetSize = 13_550_413L,
+    assetSha256 = "e8be84cce2c53e57f49e846a0a0aff7345c876387befdb925e917f09295ce579",
+    assetUpdatedAt = now,
+    assetUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/download/dev-latest/liftinghub-dev.apk",
+)
+
 /**
  * The row's four badge states in one column. The pending badge is otherwise unreachable without a
  * newer release published, so a preview is where it is judged.
@@ -516,6 +537,48 @@ private fun UpdatesScreenAvailablePreview() {
                 autoCheck = true,
                 onAutoCheckChange = {},
                 devBuilds = false,
+                onDevBuildsChange = {},
+                onOpenDetails = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates available prerelease light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenAvailablePrereleaseLightPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = true,
+                onDevBuildsChange = {},
+                onOpenDetails = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Updates available prerelease dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdatesScreenAvailablePrereleaseDarkPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdatesScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                autoCheck = true,
+                onAutoCheckChange = {},
+                devBuilds = true,
                 onDevBuildsChange = {},
                 onOpenDetails = {},
                 onBack = {},

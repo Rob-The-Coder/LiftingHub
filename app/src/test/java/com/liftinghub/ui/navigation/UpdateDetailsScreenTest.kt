@@ -59,6 +59,12 @@ class UpdateDetailsScreenTest {
 
         /** The release page the pending control opens. */
         const val RELEASE_URL = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0"
+
+        /** The rolling dev release the name announcement case renders. */
+        const val DEV_NAME = "Dev build"
+        const val DEV_VERSION = "dev-latest"
+        const val DEV_PUBLISHED = 1_766_500_000_000L
+        const val DEV_URL = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/dev-latest"
     }
 
     @get:Rule
@@ -162,6 +168,44 @@ class UpdateDetailsScreenTest {
         val started = shadowOf(compose.activity).nextStartedActivity
         assertEquals("the control opens the release page", Intent.ACTION_VIEW, started?.action)
         assertEquals(RELEASE_URL, started?.data?.toString())
+    }
+
+    @Test
+    fun `a pending prerelease is announced by name and keeps its release`() {
+        val dev = Release(
+            version = DEV_VERSION,
+            body = "Rolling dev build.\n\n- Newest main",
+            publishedAt = DEV_PUBLISHED,
+            prerelease = true,
+            htmlUrl = DEV_URL,
+            name = DEV_NAME,
+            assetName = "liftinghub-dev.apk",
+            assetSize = 13_550_413L,
+            assetSha256 = "e8be84c",
+            assetUpdatedAt = 1_766_600_000_000L,
+            assetUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/download/dev-latest/liftinghub-dev.apk",
+        )
+        showPage(
+            state = UpdateState.Available(DEV_NAME, prerelease = true),
+            releases = listOf(dev),
+        )
+
+        compose.onNodeWithText(
+            compose.activity.getString(R.string.updates_available_prerelease, DEV_NAME),
+        ).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_version)).assertIsDisplayed()
+        compose.onNodeWithText(DEV_NAME).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_published)).assertIsDisplayed()
+        compose.onNodeWithText(dayOf(DEV_PUBLISHED)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_whats_new)).assertIsDisplayed()
+        compose.onNodeWithText("Rolling dev build.").assertIsDisplayed()
+
+        compose.onNodeWithText(label(R.string.updates_detail_open_release)).performClick()
+        compose.waitForIdle()
+
+        val started = shadowOf(compose.activity).nextStartedActivity
+        assertEquals("the control opens the release page", Intent.ACTION_VIEW, started?.action)
+        assertEquals(DEV_URL, started?.data?.toString())
     }
 
     @Test

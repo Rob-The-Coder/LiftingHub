@@ -208,6 +208,28 @@ class UpdatesScreenTest {
     }
 
     @Test
+    fun `a pending prerelease is announced by its name`() {
+        showScreen(
+            state = UpdateState.Available("Dev build", prerelease = true),
+            releases = listOf(
+                Release(
+                    version = "dev-latest",
+                    body = "Rolling dev build",
+                    publishedAt = null,
+                    prerelease = true,
+                    htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/dev-latest",
+                    name = "Dev build",
+                    assetName = "liftinghub-dev.apk",
+                    assetSize = 13_550_413L,
+                    assetSha256 = "e8be84c",
+                ),
+            ),
+        )
+
+        assertStatusDescription(joined(R.string.updates_available_prerelease, "Dev build"))
+    }
+
+    @Test
     fun `a settled status row opens the page and the checking row none`() {
         var opens = 0
         // The screen takes no check callback any more, so the tap can only report the page it

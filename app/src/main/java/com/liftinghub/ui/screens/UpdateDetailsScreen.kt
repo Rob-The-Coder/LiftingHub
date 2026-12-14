@@ -76,8 +76,14 @@ fun UpdateDetailsScreen(
     // runs, when it is the answer that check has yet to replace — or the up-to-date presentation
     // before one has settled, so the installed version and the stamp stay put through it.
     val shown = if (state == UpdateState.Checking) settledState ?: UpdateState.Idle else state
+    // A pre-release is announced by its name, so the pending release is found by either the tag
+    // it was published under or the label it was announced with.
     val pending = (shown as? UpdateState.Available)
-        ?.let { available -> releases.firstOrNull { it.version == available.version } }
+        ?.let { available ->
+            releases.firstOrNull {
+                it.version == available.label || it.name == available.label
+            }
+        }
     val versionTile = stateVersionTile(shown, versionName)
     val detailTiles = stateDetailTiles(shown, pending, versionTile != null, lastCheck)
     val notes = remember(pending?.body) { pending?.let { notesBlocks(it.body) }.orEmpty() }
@@ -129,7 +135,11 @@ private fun StateHeadline(state: UpdateState) {
                 stringResource(R.string.updates_detail_up_to_date)
             UpdateState.Checking -> stringResource(R.string.updates_checking)
             UpdateState.Failed -> stringResource(R.string.updates_failed)
-            is UpdateState.Available -> stringResource(R.string.updates_available, state.version)
+            is UpdateState.Available -> if (state.prerelease) {
+                stringResource(R.string.updates_available_prerelease, state.label)
+            } else {
+                stringResource(R.string.updates_available, state.label)
+            }
         },
         style = MaterialTheme.typography.headlineLarge,
         color = if (state == UpdateState.Failed) {
@@ -141,8 +151,9 @@ private fun StateHeadline(state: UpdateState) {
 }
 
 /**
- * The version the page's accent tile names: the installed build on the settled states, the release
- * that waits on the pending one. A build with no version name has no version to state.
+ * The label the page's accent tile names: the installed build on the settled states, the release
+ * that waits on the pending one — its version, or a pre-release's name. A build with no version
+ * name has no version to state.
  */
 @Composable
 private fun stateVersionTile(shown: UpdateState, versionName: String?): UpdateTile? = when (shown) {
@@ -152,7 +163,7 @@ private fun stateVersionTile(shown: UpdateState, versionName: String?): UpdateTi
 
     is UpdateState.Available -> UpdateTile(
         label = stringResource(R.string.updates_detail_version),
-        value = shown.version,
+        value = shown.label,
     )
 
     UpdateState.Checking, UpdateState.Failed -> null
@@ -345,6 +356,23 @@ private fun previewRelease(now: Long) = Release(
     htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0",
 )
 
+/** The rolling dev release the prerelease previews show, its name and first asset parsed. */
+private fun previewDevRelease(now: Long) = Release(
+    version = "dev-latest",
+    body = "Rolling dev build of main. The APK below is replaced on every merge.\n\n" +
+        "- Commit: eb4df00\n" +
+        "- Built: 2026-12-14T15:42Z",
+    publishedAt = now - 2 * 24 * 60 * 60 * 1000L,
+    prerelease = true,
+    htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/dev-latest",
+    name = "Dev build",
+    assetName = "liftinghub-dev.apk",
+    assetSize = 13_550_413L,
+    assetSha256 = "e8be84cce2c53e57f49e846a0a0aff7345c876387befdb925e917f09295ce579",
+    assetUpdatedAt = now,
+    assetUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/download/dev-latest/liftinghub-dev.apk",
+)
+
 @Preview(name = "Update details up to date light", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
 private fun UpdateDetailsUpToDateLightPreview() {
@@ -468,6 +496,44 @@ private fun UpdateDetailsPendingDarkPreview() {
                 settledState = null,
                 versionName = "0.1.0",
                 releases = listOf(previewRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details pending prerelease light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsPendingPrereleaseLightPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details pending prerelease dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsPendingPrereleaseDarkPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
                 lastCheck = PREVIEW_LAST_CHECK,
                 onCheck = {},
                 onBack = {},
