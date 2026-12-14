@@ -1,0 +1,418 @@
+package com.liftinghub.ui.screens
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.liftinghub.R
+import com.liftinghub.ui.components.DetailHeader
+import com.liftinghub.ui.components.SectionLabel
+import com.liftinghub.ui.components.detailHeaderPageInset
+import com.liftinghub.ui.theme.LiftingHubTheme
+import com.liftinghub.ui.theme.Metrics
+import com.liftinghub.ui.theme.Spacing
+import com.liftinghub.ui.theme.updateTileShape
+import com.liftinghub.ui.update.Release
+import com.liftinghub.ui.update.UpdateState
+import java.text.DateFormat
+import java.util.Date
+
+/**
+ * DESIGN §11, the App update details page: the detail header, the state headline, the release's
+ * tile stack and one pinned control. It draws four states from the data it is handed — up to date,
+ * a release pending, a failed check and one in flight — and never fetches, never reads the package
+ * manager and never consults the throttle's clock, the way [UpdatesScreen] hoists everything a
+ * preview or test pins without a network.
+ *
+ * While a check runs the headline says so and the tiles and the control stay on the last settled
+ * answer, which the shell hands in beside the live state; a process that has never settled a check
+ * has nothing to keep, so it draws no tiles.
+ */
+@Composable
+fun UpdateDetailsScreen(
+    state: UpdateState,
+    settledState: UpdateState?,
+    versionName: String?,
+    releases: List<Release>,
+    lastCheck: Long,
+    onCheck: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val scrollState = rememberScrollState()
+    // The bar is the page's first child, like every sub-page under the detail header: it owns the
+    // status-bar inset, the page takes what it leaves and hands its shrink back as a top inset.
+    val pageInset = detailHeaderPageInset(scrollState)
+    // The presentation the tiles and the control come from: the live state, except while a check
+    // runs, when it is the answer that check has yet to replace — and nothing at all before one
+    // has ever settled.
+    val shown = if (state == UpdateState.Checking) settledState else state
+    val pending = (shown as? UpdateState.Available)
+        ?.let { available -> releases.firstOrNull { it.version == available.version } }
+    val versionTile = shown?.let { stateVersionTile(it, versionName) }
+    val detailTiles = shown
+        ?.let { stateDetailTiles(it, pending, versionTile != null, lastCheck) }
+        .orEmpty()
+    val notes = remember(pending?.body) { pending?.let { notesBlocks(it.body) }.orEmpty() }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        DetailHeader(
+            title = stringResource(R.string.settings_updates),
+            scrollState = scrollState,
+            onBack = onBack,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scrollState)
+                .padding(horizontal = Spacing.screenHorizontal)
+                .padding(top = Metrics.updatesCardTop + pageInset, bottom = Spacing.md),
+        ) {
+            StateHeadline(state)
+            if (versionTile != null || detailTiles.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.md))
+                TileStack(version = versionTile, details = detailTiles)
+            }
+            if (notes.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.md))
+                SectionLabel(stringResource(R.string.updates_detail_whats_new))
+                Spacer(Modifier.height(Metrics.settingsHeaderGap))
+                NotesBlocks(notes)
+            }
+        }
+        UpdateAction(
+            shown = shown,
+            releaseUrl = pending?.htmlUrl?.takeIf { it.isNotEmpty() },
+            checking = state == UpdateState.Checking,
+            onCheck = onCheck,
+            modifier = Modifier.padding(
+                horizontal = Spacing.screenHorizontal,
+                vertical = Spacing.sm,
+            ),
+        )
+    }
+}
+
+/** The state's headline at display contrast; the failure is the page's one `error` read. */
+@Composable
+private fun StateHeadline(state: UpdateState) {
+    Text(
+        text = when (state) {
+            UpdateState.Idle, UpdateState.UpToDate ->
+                stringResource(R.string.updates_detail_up_to_date)
+            UpdateState.Checking -> stringResource(R.string.updates_checking)
+            UpdateState.Failed -> stringResource(R.string.updates_failed)
+            is UpdateState.Available -> stringResource(R.string.updates_available, state.version)
+        },
+        style = MaterialTheme.typography.headlineLarge,
+        color = if (state == UpdateState.Failed) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+    )
+}
+
+/**
+ * The version the page's accent tile names: the installed build on the settled states, the release
+ * that waits on the pending one. A build with no version name has no version to state.
+ */
+@Composable
+private fun stateVersionTile(shown: UpdateState, versionName: String?): UpdateTile? = when (shown) {
+    UpdateState.Idle, UpdateState.UpToDate -> versionName?.let { name ->
+        UpdateTile(label = stringResource(R.string.updates_detail_version), value = name)
+    }
+
+    is UpdateState.Available -> UpdateTile(
+        label = stringResource(R.string.updates_detail_version),
+        value = shown.version,
+    )
+
+    UpdateState.Checking, UpdateState.Failed -> null
+}
+
+/**
+ * The row beneath the version tile: when the last check settled and how, and on a pending release
+ * when it was published. The stamp tile needs a version tile above it, so a build with no version
+ * name draws no stack; a release whose date did not parse has no day to state.
+ */
+@Composable
+private fun stateDetailTiles(
+    shown: UpdateState,
+    pending: Release?,
+    hasVersionTile: Boolean,
+    lastCheck: Long,
+): List<UpdateTile> = when (shown) {
+    UpdateState.Idle, UpdateState.UpToDate -> if (hasVersionTile && lastCheck != 0L) {
+        listOf(
+            UpdateTile(
+                label = stringResource(R.string.updates_detail_last_check),
+                value = lastCheckTime(lastCheck),
+            ),
+        )
+    } else {
+        emptyList()
+    }
+
+    is UpdateState.Available -> listOfNotNull(
+        pending?.publishedAt?.let { publishedAt ->
+            UpdateTile(
+                label = stringResource(R.string.updates_detail_published),
+                value = releaseDate(publishedAt),
+            )
+        },
+    )
+
+    UpdateState.Checking, UpdateState.Failed -> emptyList()
+}
+
+/**
+ * The reference's two-tier stack, read as this app's tokens: the version tile holds the page's one
+ * accent region on `primaryContainer`, a [Metrics.connectedSeam] gap puts the row beneath it, and
+ * the row's tiles share one height so their labels sit on one line.
+ */
+@Composable
+private fun TileStack(
+    version: UpdateTile?,
+    details: List<UpdateTile>,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (version != null) {
+            DetailTile(
+                tile = version,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = updateTileShape(version = true),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (details.isNotEmpty()) {
+            Spacer(Modifier.height(Metrics.connectedSeam))
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(Metrics.connectedSeam),
+            ) {
+                details.forEachIndexed { index, tile ->
+                    DetailTile(
+                        tile = tile,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shape = updateTileShape(
+                            first = index == 0,
+                            last = index == details.lastIndex,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One tile: its label over its value on the shape its slot in the stack takes. */
+@Composable
+private fun DetailTile(
+    tile: UpdateTile,
+    containerColor: Color,
+    contentColor: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    Surface(shape = shape, color = containerColor, modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(Spacing.sm),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = tile.label,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+            )
+            Text(
+                text = tile.value,
+                style = MaterialTheme.typography.titleLarge,
+                color = contentColor,
+            )
+        }
+    }
+}
+
+/**
+ * The page's one control, pinned under the column so a long release body never scrolls it away. It
+ * reads the last settled answer for its copy and the live state for whether it takes a tap, so a
+ * check in flight leaves the control in place, disabled.
+ */
+@Composable
+private fun UpdateAction(
+    shown: UpdateState?,
+    releaseUrl: String?,
+    checking: Boolean,
+    onCheck: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    Button(
+        onClick = {
+            if (shown is UpdateState.Available) {
+                releaseUrl?.let { openInBrowser(context, it) }
+            } else {
+                onCheck()
+            }
+        },
+        enabled = !checking,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(Metrics.updateActionHeight),
+    ) {
+        Text(
+            text = when (shown) {
+                is UpdateState.Available -> stringResource(R.string.updates_detail_open_release)
+                UpdateState.Failed -> stringResource(R.string.updates_detail_retry)
+                else -> stringResource(R.string.updates_detail_check)
+            },
+        )
+    }
+}
+
+/** The stamp as the device's own short time: the app does not impose a clock format. */
+private fun lastCheckTime(epochMillis: Long): String =
+    DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMillis))
+
+/** The URL is handed to whatever app owns it; nothing here fetches it. */
+private fun openInBrowser(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+    }
+}
+
+/** A tile's label and value: the two lines every tile in the stack draws. */
+private data class UpdateTile(val label: String, val value: String)
+
+/** The screen on the scheme surface, so the preview is judged on the real page. */
+@Composable
+private fun PreviewPage(content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        content()
+    }
+}
+
+/** A settled moment, so the preview's last-check tile does not move with the clock. */
+private const val PREVIEW_LAST_CHECK = 1_765_440_000_000L
+
+/** The pending release the previews show, with notes, a date and its release page. */
+private fun previewRelease(now: Long) = Release(
+    version = "0.2.0",
+    body = "## Highlights\n\n- The status row opens this page\n" +
+        "- The tiles stay one stack\n\nSmaller fixes under the hood.",
+    publishedAt = now - 2 * 24 * 60 * 60 * 1000L,
+    prerelease = false,
+    htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0",
+)
+
+@Preview(name = "Update details up to date light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsUpToDateLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.UpToDate,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details up to date dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsUpToDateDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.UpToDate,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details pending", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsPendingPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("0.2.0"),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details failed", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsFailedPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Failed,
+                settledState = null,
+                versionName = "0.1.0",
+                releases = emptyList(),
+                lastCheck = 0L,
+                onCheck = {},
+                onBack = {},
+            )
+        }
+    }
+}

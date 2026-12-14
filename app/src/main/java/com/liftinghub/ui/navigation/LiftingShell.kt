@@ -98,6 +98,7 @@ import com.liftinghub.ui.screens.PlanScreen
 import com.liftinghub.ui.screens.SessionLift
 import com.liftinghub.ui.screens.SettingsScreen
 import com.liftinghub.ui.screens.TodayScreen
+import com.liftinghub.ui.screens.UpdateDetailsScreen
 import com.liftinghub.ui.screens.UpdatesScreen
 import com.liftinghub.ui.screens.updateStatusDescription
 import com.liftinghub.ui.theme.AppMotion
@@ -111,6 +112,7 @@ import com.liftinghub.ui.update.Release
 import com.liftinghub.ui.update.UpdateState
 import com.liftinghub.ui.update.fetchReleases
 import com.liftinghub.ui.update.isNewer
+import com.liftinghub.ui.update.lastCheckStamp
 import kotlinx.coroutines.launch
 
 /** A tab glyph: a Material vector, or a local drawable where the icon set has none. */
@@ -191,6 +193,8 @@ fun LiftingShell(
     onUpdateAutoCheckChange: (Boolean) -> Unit = {},
     updateDevBuilds: Boolean = false,
     onUpdateDevBuildsChange: (Boolean) -> Unit = {},
+    updateLastCheck: Long = 0L,
+    onUpdateLastCheckChange: (Long) -> Unit = {},
 ) {
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
@@ -208,17 +212,22 @@ fun LiftingShell(
     // check started. Plain remember, so it lives as long as the process and is written nowhere.
     val scope = rememberCoroutineScope()
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
+    // The last answer a check settled on, kept beside the live state so the details page can hold
+    // its tiles and its control still while a new check runs over them.
+    var settledUpdate by remember { mutableStateOf<UpdateState?>(null) }
     var updateReleases by remember { mutableStateOf<List<Release>>(emptyList()) }
     var lastUpdateCheck by remember { mutableLongStateOf(0L) }
 
-    // One check at a time, and the stamp is written when it starts rather than when it answers, so
-    // the switch's "at most once an hour" holds even for an hour whose check failed.
+    // One check at a time, and the hour's stamp is written when it starts rather than when it
+    // answers, so the switch's "at most once an hour" holds even for an hour whose check failed.
+    // The persisted last-successful stamp is a different number: it moves only on a loaded answer.
     fun runUpdateCheck() {
         if (updateState == UpdateState.Checking) return
         updateState = UpdateState.Checking
         lastUpdateCheck = System.currentTimeMillis()
         scope.launch {
-            updateState = when (val result = fetchReleases(updateDevBuilds)) {
+            val result = fetchReleases(updateDevBuilds)
+            val settled = when (result) {
                 is FeedResult.Loaded -> {
                     updateReleases = result.releases
                     val pending = versionName?.let { current ->
@@ -233,6 +242,9 @@ fun LiftingShell(
 
                 FeedResult.Failed -> UpdateState.Failed
             }
+            updateState = settled
+            settledUpdate = settled
+            lastCheckStamp(result, System.currentTimeMillis())?.let(onUpdateLastCheckChange)
         }
     }
 
@@ -389,11 +401,22 @@ fun LiftingShell(
                                     onAutoCheckChange = onUpdateAutoCheckChange,
                                     devBuilds = updateDevBuilds,
                                     onDevBuildsChange = onUpdateDevBuildsChange,
-                                    onCheckNow = { runUpdateCheck() },
+                                    onOpenDetails = { routeStack.add(Route.UpdateDetails) },
                                     onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
+
+                            Route.UpdateDetails -> UpdateDetailsScreen(
+                                state = updateState,
+                                settledState = settledUpdate,
+                                versionName = versionName,
+                                releases = updateReleases,
+                                lastCheck = updateLastCheck,
+                                onCheck = { runUpdateCheck() },
+                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 }
