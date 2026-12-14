@@ -34,7 +34,7 @@ against.
 | `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
 | `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that opens the App update details page, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
 | `ui/screens/UpdateDetailsScreen.kt` | The App update details page: the status headline, a two-tier tile stack — the installed or pending version over the last check's time or the release's day — the release's notes under their label, and one pinned control that checks, opens the release on GitHub or tries again. |
-| `ui/update/UpdateFeed.kt` | The update feed: GitHub's published releases, the framework-only fetch with a `User-Agent` and short timeouts, the payload parse that maps every failure to a state, and the numeric newer-than rule. |
+| `ui/update/UpdateFeed.kt` | The update feed: GitHub's published releases, the framework-only fetch with a `User-Agent` and short timeouts, the payload parse that maps every failure to a state, the numeric newer-than rule for stable releases, and the installed APK's digest that decides a replaced pre-release. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
 | `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and four keys, `theme_mode`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
 
@@ -62,9 +62,10 @@ the Updates screen: the status row opens the App update details page and carries
 own description, the General group holds the automatic check — run as the screen opens, at most once
 an hour — and the dev-builds switch, and every published release opens its notes in a sheet. The
 details page states that answer at display scale over the release's tiles: the installed version and
-the last successful check when it is up to date, the pending version and its publication day when a
-release waits, and the release's notes under "What's new". Its one pinned control is what the state
-allows — check for updates, open the release on GitHub, or try again.
+the last successful check when it is up to date, the pending release — a pre-release announced by
+its name — and its publication day when a release waits, and the release's notes under "What's new".
+Its one pinned control is what the state allows — check for updates, open the release on GitHub, or
+try again.
 The Info row below it opens the Info screen: the hero with the app's name, its version and build chips
 and the mark, the GitHub link card, the Creator row with the creator's GitHub picture or its
 monogram, the About paragraph and the licence. Back pops one route at a time and the bar returns.
