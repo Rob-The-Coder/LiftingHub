@@ -49,8 +49,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Pins the Updates screen: the four status sentences against the activity's own joined resources,
- * the one action and its throttle-free tap, the two switches and their tick, the 28dp gap under the
- * title, the release rows and their notes sheet, and the shell's way in and out. Everything the
+ * the row's way into the update details page, the two switches and their tick, the 28dp gap under
+ * the title, the release rows and their notes sheet, and the shell's way in and out. Everything the
  * screen draws is handed in, so no test reaches the network.
  *
  * The screen is rendered by Robolectric rather than an emulator, so it runs in
@@ -94,7 +94,13 @@ class UpdatesScreenTest {
 
     /** One release as the payload hands it in: no date unless a test needs one. */
     private fun release(version: String, body: String = "Notes", publishedAt: Long? = null) =
-        Release(version = version, body = body, publishedAt = publishedAt, prerelease = false)
+        Release(
+            version = version,
+            body = body,
+            publishedAt = publishedAt,
+            prerelease = false,
+            htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v$version",
+        )
 
     private fun showScreen(
         state: UpdateState = UpdateState.UpToDate,
@@ -105,7 +111,7 @@ class UpdatesScreenTest {
         haptics: HapticPlayer? = null,
         onAutoCheckChange: (Boolean) -> Unit = {},
         onDevBuildsChange: (Boolean) -> Unit = {},
-        onCheckNow: () -> Unit = {},
+        onOpenDetails: () -> Unit = {},
     ) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
@@ -120,7 +126,7 @@ class UpdatesScreenTest {
                         onAutoCheckChange = onAutoCheckChange,
                         devBuilds = devBuilds,
                         onDevBuildsChange = onDevBuildsChange,
-                        onCheckNow = onCheckNow,
+                        onOpenDetails = onOpenDetails,
                         onBack = {},
                     )
                 }
@@ -175,7 +181,7 @@ class UpdatesScreenTest {
                     onAutoCheckChange = {},
                     devBuilds = false,
                     onDevBuildsChange = {},
-                    onCheckNow = {},
+                    onOpenDetails = {},
                     onBack = {},
                 )
             }
@@ -202,8 +208,11 @@ class UpdatesScreenTest {
     }
 
     @Test
-    fun `a settled status row runs one check and the checking row none`() {
-        var checks = 0
+    fun `a settled status row opens the page and the checking row none`() {
+        var opens = 0
+        // The screen takes no check callback any more, so the tap can only report the page it
+        // opens. The zero below is the case's statement that no check follows the row.
+        val checks = 0
         val state = mutableStateOf<UpdateState>(UpdateState.UpToDate)
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
@@ -216,7 +225,7 @@ class UpdatesScreenTest {
                     onAutoCheckChange = {},
                     devBuilds = false,
                     onDevBuildsChange = {},
-                    onCheckNow = { checks++ },
+                    onOpenDetails = { opens++ },
                     onBack = {},
                 )
             }
@@ -225,7 +234,8 @@ class UpdatesScreenTest {
 
         compose.onNodeWithText(label(R.string.settings_updates)).performClick()
         compose.waitForIdle()
-        assertEquals("the settled row runs one check", 1, checks)
+        assertEquals("the settled row opens the details page once", 1, opens)
+        assertEquals("the row never runs a check", 0, checks)
 
         state.value = UpdateState.Checking
         compose.waitForIdle()
@@ -234,7 +244,8 @@ class UpdatesScreenTest {
             .assertDoesNotExist()
         compose.onNodeWithText(label(R.string.settings_updates)).performTouchInput { click() }
         compose.waitForIdle()
-        assertEquals("the checking row reports no check", 1, checks)
+        assertEquals("the checking row reports neither", 1, opens)
+        assertEquals("the checking row runs no check", 0, checks)
     }
 
     @Test

@@ -23,7 +23,7 @@ against.
 | `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. The Settings row opens the settings hub; the sign-in header and the Statistics row stay inert. The card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
 | `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, adding a lift lives on the Exercises screen. A pushed route covers the tabs and hides the top bar and the bar; back pops one. |
-| `ui/navigation/Route.kt` | The route stack: `Settings`, `Appearance`, `Info` and `Updates`, saved by name; a name this build no longer knows is dropped on restore. |
+| `ui/navigation/Route.kt` | The route stack: `Settings`, `Appearance`, `Info`, `Updates` and `UpdateDetails`, saved by name; a name this build no longer knows is dropped on restore. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
 | `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
@@ -32,10 +32,11 @@ against.
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section and its Theme mode row, whose menu switches the whole scheme. |
 | `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
-| `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that runs a release check, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
+| `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that opens the App update details page, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
+| `ui/screens/UpdateDetailsScreen.kt` | The App update details page: the status headline, a two-tier tile stack — the installed or pending version over the last check's time or the release's day — the release's notes under their label, and one pinned control that checks, opens the release on GitHub or tries again. |
 | `ui/update/UpdateFeed.kt` | The update feed: GitHub's published releases, the framework-only fetch with a `User-Agent` and short timeouts, the payload parse that maps every failure to a state, and the numeric newer-than rule. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
-| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and three keys, `theme_mode`, `update_auto_check` and `update_dev_builds`. |
+| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and four keys, `theme_mode`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
 
 Colour is generated at runtime, from the wallpaper on Android 12 and up and from the baseline
 tonal scheme below that. Swapping in `materialkolor` later replaces `ui/theme/Colour.kt` and
@@ -57,10 +58,14 @@ scheme at once — Light, Dark or System — and the choice is stored, so the ap
 the next launch. The hub's search field filters both sections by title and description as you
 type; when nothing matches, the page says "No settings match" in place of the labels and rows.
 Below Interface the hub's Application & about section leads with the App update row, which opens
-the Updates screen: the status row runs a GitHub release check on tap and carries the answer in its
+the Updates screen: the status row opens the App update details page and carries the answer in its
 own description, the General group holds the automatic check — run as the screen opens, at most once
 an hour — and the dev-builds switch, and every published release opens its notes in a sheet. The
-Info row below it opens the Info screen: the hero with the app's name, its version and build chips
+details page states that answer at display scale over the release's tiles: the installed version and
+the last successful check when it is up to date, the pending version and its publication day when a
+release waits, and the release's notes under "What's new". Its one pinned control is what the state
+allows — check for updates, open the release on GitHub, or try again.
+The Info row below it opens the Info screen: the hero with the app's name, its version and build chips
 and the mark, the GitHub link card, the Creator row with the creator's GitHub picture or its
 monogram, the About paragraph and the licence. Back pops one route at a time and the bar returns.
 The kitchen sink is still in the repo as `SystemScreen.kt`, but it has no route and
@@ -90,11 +95,12 @@ Needs JDK 17 or newer and the Android SDK with platform 37 installed.
 ## State
 
 The session lives in `rememberSaveable` with a list saver, so it survives rotation and process
-death restore. It is not written to disk: a cold start from the launcher begins empty. Three
-preferences are stored, in the private `preferences` store: `theme_mode`, and the updates
-screen's `update_auto_check` and `update_dev_builds`. The update check itself is not: the loaded
-releases, the check's state and the hour's timestamp live in the shell's plain `remember` for the
-life of the process.
+death restore. It is not written to disk: a cold start from the launcher begins empty. Four
+preferences are stored, in the private `preferences` store: `theme_mode`, the updates screen's
+`update_auto_check` and `update_dev_builds`, and `update_last_check`, the moment a check last
+settled with a release payload (0 when none has, and left alone by a failed check). The check
+itself is not: the loaded releases, the live state and the hour's timestamp live in the shell's
+plain `remember` for the life of the process.
 
 ## Not there yet
 

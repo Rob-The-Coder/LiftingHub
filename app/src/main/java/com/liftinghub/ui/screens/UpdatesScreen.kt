@@ -14,11 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
@@ -50,11 +45,11 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * DESIGN §11, the Updates screen: the detail header, the status row that runs a check, the General
- * group's two switches and the released versions, whose rows open their notes in the sheet. The
- * state, the releases and the two switches are hoisted the way [InfoScreen] hoists its version: the
- * screen never fetches, never reads the package manager and never consults the throttle's clock, so
- * a preview or test pins every state with no network.
+ * DESIGN §11, the Updates screen: the detail header, the status row that opens the update details,
+ * the General group's two switches and the released versions, whose rows open their notes in the
+ * sheet. The state, the releases and the two switches are hoisted the way [InfoScreen] hoists its
+ * version: the screen never fetches, never reads the package manager and never consults the
+ * throttle's clock, so a preview or test pins every state with no network.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,7 +61,7 @@ fun UpdatesScreen(
     onAutoCheckChange: (Boolean) -> Unit,
     devBuilds: Boolean,
     onDevBuildsChange: (Boolean) -> Unit,
-    onCheckNow: () -> Unit,
+    onOpenDetails: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -93,7 +88,7 @@ fun UpdatesScreen(
             StatusRow(
                 state = state,
                 versionName = versionName,
-                onCheckNow = onCheckNow,
+                onOpenDetails = onOpenDetails,
             )
             Spacer(Modifier.height(Spacing.sm))
             SectionLabel(stringResource(R.string.updates_general))
@@ -168,37 +163,38 @@ private fun ReleaseNotesSheet(release: Release, onDismiss: () -> Unit) {
 }
 
 /**
- * The status row: the page's one action, with the glyph that answers the state it is in. While a
- * check runs the row is not a target, so a second request cannot queue behind it.
+ * The status row: the page's one action, with the badge that answers the state it is in — the same
+ * four badges the update details page opens on. While a check runs the row is not a target, so a
+ * second request cannot queue behind it.
  */
 @Composable
 private fun StatusRow(
     state: UpdateState,
     versionName: String?,
-    onCheckNow: () -> Unit,
+    onOpenDetails: () -> Unit,
 ) {
-    val glyph: ImageVector
+    val glyph: Int
     val tint: Color
     when (state) {
         UpdateState.UpToDate -> {
-            glyph = Icons.Filled.CheckCircle
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            glyph = R.drawable.ic_verified_filled
+            tint = MaterialTheme.colorScheme.primary
         }
         UpdateState.Checking -> {
-            glyph = Icons.Filled.Refresh
+            glyph = R.drawable.ic_verified_filled
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         }
-        // Before any check the refresh is the row's action; while one runs it is the state.
+        // Before any check the badge answers the row's action; while one runs it is the state.
         UpdateState.Idle -> {
-            glyph = Icons.Filled.Refresh
+            glyph = R.drawable.ic_verified_filled
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         }
         UpdateState.Failed -> {
-            glyph = Icons.Filled.Warning
+            glyph = R.drawable.ic_error_filled
             tint = MaterialTheme.colorScheme.error
         }
         is UpdateState.Available -> {
-            glyph = Icons.Filled.AddCircle
+            glyph = R.drawable.ic_new_releases_filled
             tint = MaterialTheme.colorScheme.primary
         }
     }
@@ -209,13 +205,13 @@ private fun StatusRow(
         description = updateStatusDescription(state, versionName),
         leading = {
             Icon(
-                imageVector = glyph,
+                painter = painterResource(glyph),
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(Metrics.iconSize),
             )
         },
-        onClick = if (state == UpdateState.Checking) null else onCheckNow,
+        onClick = if (state == UpdateState.Checking) null else onOpenDetails,
     )
 }
 
@@ -250,14 +246,19 @@ internal fun updateStatusDescription(state: UpdateState, versionName: String?): 
 @Composable
 private fun publishedDescription(publishedAt: Long): String {
     val now = System.currentTimeMillis()
-    val date = remember(publishedAt) {
-        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(publishedAt))
-    }
+    val date = remember(publishedAt) { releaseDate(publishedAt) }
     val published = stringResource(R.string.updates_published, date)
     if (now - publishedAt >= DateUtils.WEEK_IN_MILLIS) return published
     val age = DateUtils.getRelativeTimeSpanString(publishedAt, now, DateUtils.MINUTE_IN_MILLIS)
     return stringResource(R.string.description_joiner, published, age.toString())
 }
+
+/**
+ * A release's date as the app prints it, in the device's own format order rather than a fixed one:
+ * the rows and the update details page's Published tile read this one formatter.
+ */
+internal fun releaseDate(publishedAt: Long): String =
+    SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(publishedAt))
 
 /**
  * The sheet's body: the release's version at DESIGN §10's title scale, then its notes as blocks.
@@ -270,8 +271,17 @@ private fun ReleaseNotesContent(release: Release) {
         color = MaterialTheme.colorScheme.onSurface,
     )
     Spacer(Modifier.height(Spacing.sm))
+    NotesBlocks(notesBlocks(release.body))
+}
+
+/**
+ * The notes body as the sheet and the update details page draw it: one row per block, headings at
+ * the title scale and bullets under their marker.
+ */
+@Composable
+internal fun NotesBlocks(blocks: List<NotesBlock>) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        notesBlocks(release.body).forEach { block ->
+        blocks.forEach { block ->
             when (block) {
                 is NotesBlock.Heading -> Text(
                     text = block.text,
@@ -305,7 +315,7 @@ private fun ReleaseNotesContent(release: Release) {
 }
 
 /** One block the notes sheet draws: a heading, a bullet list or a paragraph. */
-private sealed interface NotesBlock {
+internal sealed interface NotesBlock {
     data class Heading(val text: String) : NotesBlock
 
     data class Bullets(val items: List<String>) : NotesBlock
@@ -320,7 +330,7 @@ private sealed interface NotesBlock {
  * paragraph. Deliberately bounded: no inline styling, no nested lists, no images, no tables, and
  * anything unrecognised renders literally.
  */
-private fun notesBlocks(body: String): List<NotesBlock> =
+internal fun notesBlocks(body: String): List<NotesBlock> =
     body.lines()
         // A fence line carries only the block's language, never the note: the code lines below it
         // are the body, so the fence and its token go.
@@ -364,18 +374,53 @@ private fun PreviewPage(content: @Composable () -> Unit) {
 private fun previewReleases(now: Long): List<Release> = listOf(
     Release(
         version = "0.2.0",
-        body = "## Highlights\n\n- The status row runs a check on tap\n" +
+        body = "## Highlights\n\n- The status row opens the update details\n" +
             "- The notes sheet keeps its blocks\n\nSmaller fixes under the hood.",
         publishedAt = now - 10 * 24 * 60 * 60 * 1000L,
         prerelease = false,
+        htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0",
     ),
     Release(
         version = "0.1.0",
         body = "The first release.",
         publishedAt = now - 25 * 24 * 60 * 60 * 1000L,
         prerelease = false,
+        htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.1.0",
     ),
 )
+
+/**
+ * The row's four badge states in one column. The pending badge is otherwise unreachable without a
+ * newer release published, so a preview is where it is judged.
+ */
+@Preview(name = "Updates status badges", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun StatusBadgesPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = Spacing.screenHorizontal,
+                    vertical = Metrics.updatesCardTop,
+                ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                listOf(
+                    UpdateState.UpToDate,
+                    UpdateState.Checking,
+                    UpdateState.Available("0.2.0"),
+                    UpdateState.Failed,
+                ).forEach { state ->
+                    StatusRow(
+                        state = state,
+                        versionName = "0.1.0",
+                        onOpenDetails = {},
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Preview(name = "Updates up to date light", showBackground = true, widthDp = 412, heightDp = 915)
 @Composable
@@ -390,7 +435,7 @@ private fun UpdatesScreenUpToDateLightPreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
         }
@@ -410,7 +455,7 @@ private fun UpdatesScreenUpToDateDarkPreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
         }
@@ -431,7 +476,7 @@ private fun UpdatesScreenCheckingPreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
         }
@@ -451,7 +496,7 @@ private fun UpdatesScreenFailedPreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
         }
@@ -472,7 +517,7 @@ private fun UpdatesScreenAvailablePreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
         }
@@ -492,7 +537,7 @@ private fun UpdatesScreenEmptyPreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
         }
@@ -514,7 +559,7 @@ private fun ReleaseNotesPreview() {
                 onAutoCheckChange = {},
                 devBuilds = false,
                 onDevBuildsChange = {},
-                onCheckNow = {},
+                onOpenDetails = {},
                 onBack = {},
             )
             ReleaseNotesSheet(release = previewReleases(now).first(), onDismiss = {})
@@ -538,6 +583,7 @@ private fun longPreviewRelease(now: Long) = Release(
     },
     publishedAt = now - 10 * 24 * 60 * 60 * 1000L,
     prerelease = false,
+    htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.3.0",
 )
 
 @Preview(name = "Release notes long dark", showBackground = true, widthDp = 412, heightDp = 915)

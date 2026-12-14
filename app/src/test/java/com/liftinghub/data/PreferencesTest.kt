@@ -14,9 +14,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Pins the stored preferences: the default, the write and the read-back through a second instance,
- * and an unknown stored name or a wrongly typed value falling back to the default instead of
- * throwing.
+ * Pins the stored preferences: the defaults, the writes and the read-back through a second
+ * instance, and an unknown stored name or a wrongly typed value falling back to the default
+ * instead of throwing.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -87,5 +87,27 @@ class PreferencesTest {
         val preferences = Preferences(context)
         assertFalse(preferences.updateAutoCheck)
         assertFalse(preferences.updateDevBuilds)
+    }
+
+    @Test
+    fun `a missing last-check stamp reads zero`() {
+        assertEquals(0L, Preferences(context).updateLastCheck)
+    }
+
+    @Test
+    fun `a written last-check stamp reads back through a second instance`() {
+        val preferences = Preferences(context)
+        preferences.setUpdateLastCheck(1_766_000_000_000L)
+
+        assertEquals(1_766_000_000_000L, preferences.updateLastCheck)
+        assertEquals(mapOf("update_last_check" to 1_766_000_000_000L), store.all)
+        assertEquals(1_766_000_000_000L, Preferences(context).updateLastCheck)
+    }
+
+    @Test
+    fun `a wrongly typed last-check stamp reads zero and never throws`() {
+        store.edit().putString("update_last_check", "yesterday").commit()
+
+        assertEquals(0L, Preferences(context).updateLastCheck)
     }
 }

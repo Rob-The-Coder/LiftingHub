@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
                         onUpdateAutoCheckChange = preferences::setUpdateAutoCheck,
                         updateDevBuilds = preferences.updateDevBuilds,
                         onUpdateDevBuildsChange = preferences::setUpdateDevBuilds,
+                        updateLastCheck = preferences.updateLastCheck,
+                        onUpdateLastCheckChange = preferences::setUpdateLastCheck,
                     )
                 }
             }

@@ -7,11 +7,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * Pins the settings group's segmented shape: each slot's four corners, read as dp off the returned
- * shape, and the held row's rounding wherever it sits.
+ * Pins the two segmented shapes, corner by corner and read as dp off the returned shape: the
+ * settings group's slots with the held row's rounding wherever it sits, and the update details
+ * page's tile stack, whose version tile rounds the top and whose row rounds its outer ends.
  *
- * Plain JVM, like [ThemeModeTest]: [settingsRowShape] is a pure function over the token layer, so
- * a [Density] of 1 reads a corner size in dp without a device or Robolectric.
+ * Plain JVM, like [ThemeModeTest]: [settingsRowShape] and [updateTileShape] are pure functions
+ * over the token layer, so a [Density] of 1 reads a corner size in dp without a device or
+ * Robolectric.
  */
 class AppShapesTest {
 
@@ -65,5 +67,41 @@ class AppShapesTest {
                 corners(settingsRowShape(first = first, last = last, pressed = true)),
             )
         }
+    }
+
+    @Test
+    fun `the version tile rounds the stack's top and seams under a following row`() {
+        assertEquals(
+            listOf(24f, 24f, 4f, 4f),
+            corners(updateTileShape(version = true, last = false)),
+        )
+    }
+
+    @Test
+    fun `a lone version tile rounds beneath too`() {
+        assertEquals(
+            listOf(24f, 24f, 24f, 24f),
+            corners(updateTileShape(version = true, last = true)),
+        )
+    }
+
+    @Test
+    fun `a lone row tile seams above and rounds beneath`() {
+        assertEquals(
+            listOf(4f, 4f, 24f, 24f),
+            corners(updateTileShape(first = true, last = true)),
+        )
+    }
+
+    @Test
+    fun `a row's first tile rounds its start and its last tile its end`() {
+        assertEquals(
+            listOf(4f, 4f, 24f, 4f),
+            corners(updateTileShape(first = true, last = false)),
+        )
+        assertEquals(
+            listOf(4f, 4f, 4f, 24f),
+            corners(updateTileShape(first = false, last = true)),
+        )
     }
 }

@@ -3,6 +3,7 @@ package com.liftinghub.ui.update
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,8 +12,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Pins the feed's pure half: the payload as the list shows it, the failures every bad answer maps
- * to, and the numeric newer-than rule. Robolectric supplies the real `org.json`; no test opens a
- * socket.
+ * to, the release page's URL, the stamp a settled answer leaves, and the numeric newer-than rule.
+ * Robolectric supplies the real `org.json`; no test opens a socket.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -25,6 +26,7 @@ class UpdateFeedTest {
             "tag_name": "v0.4.0",
             "body": "Unfinished",
             "published_at": "2026-12-05T10:00:00Z",
+            "html_url": "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.4.0",
             "draft": true,
             "prerelease": false
           },
@@ -32,6 +34,7 @@ class UpdateFeedTest {
             "tag_name": "v0.2.0",
             "body": "Fixed the bar",
             "published_at": "2026-12-03T10:00:00Z",
+            "html_url": "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0",
             "draft": false,
             "prerelease": false
           },
@@ -39,6 +42,7 @@ class UpdateFeedTest {
             "tag_name": "v0.3.0-rc1",
             "body": "Cuts a nightly",
             "published_at": "2026-12-10T10:00:00Z",
+            "html_url": "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.3.0-rc1",
             "draft": false,
             "prerelease": true
           }
@@ -52,6 +56,7 @@ class UpdateFeedTest {
             body = "Fixed the bar",
             publishedAt = Instant.parse("2026-12-03T10:00:00Z").toEpochMilli(),
             prerelease = false,
+            htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0",
         )
 
         assertEquals(
@@ -69,10 +74,56 @@ class UpdateFeedTest {
                         body = "Cuts a nightly",
                         publishedAt = Instant.parse("2026-12-10T10:00:00Z").toEpochMilli(),
                         prerelease = true,
+                        htmlUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.3.0-rc1",
                     ),
                 ),
             ),
             parse(200, payload, includePrereleases = true),
+        )
+    }
+
+    @Test
+    fun `a release reads its html_url and a missing or null one reads empty`() {
+        val payload = """
+            [
+              {
+                "tag_name": "v0.2.0",
+                "published_at": "2026-12-03T10:00:00Z",
+                "html_url": "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0"
+              },
+              {
+                "tag_name": "v0.1.0",
+                "html_url": null
+              },
+              {
+                "tag_name": "v0.0.9"
+              }
+            ]
+        """.trimIndent()
+
+        val loaded = parse(200, payload, includePrereleases = false) as FeedResult.Loaded
+
+        assertEquals(
+            "the release page's URL parses through the text convention",
+            "https://github.com/Rob-The-Coder/LiftingHub/releases/tag/v0.2.0",
+            loaded.releases[0].htmlUrl,
+        )
+        assertEquals("a JSON null URL reads empty", "", loaded.releases[1].htmlUrl)
+        assertEquals("a missing URL reads empty", "", loaded.releases[2].htmlUrl)
+    }
+
+    @Test
+    fun `a loaded answer stamps the settle moment and a failure stamps nothing`() {
+        val now = Instant.parse("2026-12-14T09:30:00Z").toEpochMilli()
+
+        assertEquals(
+            "a loaded answer records the moment the check settled",
+            now,
+            lastCheckStamp(FeedResult.Loaded(emptyList()), now),
+        )
+        assertNull(
+            "a failed answer leaves the stored stamp alone",
+            lastCheckStamp(FeedResult.Failed, now),
         )
     }
 

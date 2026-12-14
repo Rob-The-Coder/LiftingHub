@@ -193,6 +193,12 @@ object Metrics {
      */
     val updatesCardTop = 28.dp
 
+    /**
+     * The update details page's pinned action: 56dp, so the page's one control outweighs the 48dp
+     * peer actions elsewhere instead of matching a row's rhythm.
+     */
+    val updateActionHeight = 56.dp
+
     // Progress (DESIGN §10.4)
     val progressThickness = 6.dp
     val progressThicknessMin = 2.dp

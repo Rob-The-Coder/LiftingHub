@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An eight-point starburst, the new-release badge the filled icon set does not have: the
+     points alternate between the rim and the centre so the mark reads as a burst rather than
+     a star. Drawn here in the same filled convention as ic_trophy_filled: Icon(tint = ...)
+     recolours the fill. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12.00,1.40 L13.91,7.38 L19.50,4.50 L16.62,10.09 L22.60,12.00 L16.62,13.91 L19.50,19.50 L13.91,16.62 L12.00,22.60 L10.09,16.62 L4.50,19.50 L7.38,13.91 L1.40,12.00 L7.38,10.09 L4.50,4.50 L10.09,7.38 Z" />
+</vector>

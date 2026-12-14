@@ -56,5 +56,13 @@
     <string name="updates_released">Released versions</string>
     <string name="updates_published">Published %1$s</string>
     <string name="updates_empty">No releases yet.</string>
+    <string name="updates_detail_version">Version</string>
+    <string name="updates_detail_up_to_date">You\'re up to date</string>
+    <string name="updates_detail_last_check">Last successful check</string>
+    <string name="updates_detail_published">Published</string>
+    <string name="updates_detail_check">Check for updates</string>
+    <string name="updates_detail_open_release">Open release on GitHub</string>
+    <string name="updates_detail_retry">Try again</string>
+    <string name="updates_detail_whats_new">What\'s new</string>
     <string name="back">Back</string>
 </resources>
