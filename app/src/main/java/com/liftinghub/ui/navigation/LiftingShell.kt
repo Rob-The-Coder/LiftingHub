@@ -202,6 +202,8 @@ internal fun ProfileCardPhase.dismissRequested(): ProfileCardPhase =
 fun LiftingShell(
     themeMode: ThemeMode = ThemeMode.System,
     onThemeModeChange: (ThemeMode) -> Unit = {},
+    materialYou: Boolean = true,
+    onMaterialYouChange: (Boolean) -> Unit = {},
     updateAutoCheck: Boolean = false,
     onUpdateAutoCheckChange: (Boolean) -> Unit = {},
     updateDevBuilds: Boolean = false,
@@ -449,6 +451,8 @@ fun LiftingShell(
                             Route.Appearance -> AppearanceScreen(
                                 themeMode = themeMode,
                                 onThemeModeChange = onThemeModeChange,
+                                materialYou = materialYou,
+                                onMaterialYouChange = onMaterialYouChange,
                                 onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                 modifier = Modifier.fillMaxSize(),
                             )

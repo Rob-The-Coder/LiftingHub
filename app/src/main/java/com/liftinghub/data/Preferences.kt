@@ -6,13 +6,15 @@ import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.theme.ThemeMode
 
 /**
- * The app's stored preferences. One private store and four keys: the theme mode, whether the
- * Updates screen checks for a release when it opens, whether that check follows pre-releases, and
- * when the last check settled with a release payload. Nothing else is written to disk.
+ * The app's stored preferences. One private store and five keys: the theme mode, whether the
+ * scheme follows the wallpaper's generated colours, whether the Updates screen checks for a
+ * release when it opens, whether that check follows pre-releases, and when the last check
+ * settled with a release payload. Nothing else is written to disk.
  */
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     private val state = mutableStateOf(readThemeMode())
+    private val materialYouState = mutableStateOf(readBoolean("material_you", true))
     private val autoCheckState = mutableStateOf(readBoolean("update_auto_check", false))
     private val devBuildsState = mutableStateOf(
         readBoolean("update_dev_builds", devBuildsByDefault(context)),
@@ -27,6 +29,16 @@ class Preferences(context: Context) {
     fun setThemeMode(mode: ThemeMode) {
         state.value = mode
         store.edit().putString("theme_mode", mode.name).apply()
+    }
+
+    /** Whether the scheme follows the wallpaper's generated colours, as state. */
+    val materialYou: Boolean
+        get() = materialYouState.value
+
+    /** Applies [enabled] at once and remembers it. */
+    fun setMaterialYou(enabled: Boolean) {
+        materialYouState.value = enabled
+        store.edit().putBoolean("material_you", enabled).apply()
     }
 
     /** Whether the Updates screen checks as it opens, as state. */

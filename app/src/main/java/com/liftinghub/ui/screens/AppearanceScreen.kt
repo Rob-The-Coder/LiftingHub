@@ -1,5 +1,6 @@
 package com.liftinghub.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -42,6 +43,7 @@ import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
 import com.liftinghub.ui.components.SectionLabel
 import com.liftinghub.ui.components.SettingsRow
+import com.liftinghub.ui.components.SettingsSwitchRow
 import com.liftinghub.ui.components.detailHeaderPageInset
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
@@ -54,15 +56,18 @@ import com.liftinghub.ui.theme.ThemeMode
 import com.liftinghub.ui.theme.appColorScheme
 
 /**
- * DESIGN §11 and §10.1, the Appearance screen: the detail header, the Theme section, and its one
- * row, whose trailing edge opens the mode menu. The mode is hoisted: the screen renders
- * [themeMode] and reports through [onThemeModeChange], so a new value shows the moment it is
- * passed back.
+ * DESIGN §11 and §10.1, the Appearance screen: the detail header, the Theme section, and its
+ * Theme mode row, whose trailing edge opens the mode menu, with the Material You switch directly
+ * under it on Android 12 and up. The mode and the switch are hoisted: the screen renders
+ * [themeMode] and [materialYou] and reports through [onThemeModeChange] and [onMaterialYouChange],
+ * so a new value shows the moment it is passed back.
  */
 @Composable
 fun AppearanceScreen(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    materialYou: Boolean,
+    onMaterialYouChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,41 +95,54 @@ fun AppearanceScreen(
         ) {
             SectionLabel(stringResource(R.string.settings_theme))
             Spacer(Modifier.height(Metrics.settingsHeaderGap))
-            SettingsRow(
-                title = stringResource(R.string.settings_theme_mode),
-                first = true,
-                last = true,
-                onClick = { expanded = true },
-                trailing = {
-                    // The menu anchors to the row trailing edge it opens from.
-                    Box {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(themeMode.label),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(Modifier.width(Spacing.xs))
-                            Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(Metrics.iconSize),
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                SettingsRow(
+                    title = stringResource(R.string.settings_theme_mode),
+                    first = true,
+                    last = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+                    onClick = { expanded = true },
+                    trailing = {
+                        // The menu anchors to the row trailing edge it opens from.
+                        Box {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(themeMode.label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.width(Spacing.xs))
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Metrics.iconSize),
+                                )
+                            }
+                            ThemeModeMenu(
+                                expanded = expanded,
+                                selected = themeMode,
+                                materialYou = materialYou,
+                                onDismissRequest = { expanded = false },
+                                onSelect = { mode ->
+                                    haptics.perform(AppHaptic.Tap)
+                                    expanded = false
+                                    onThemeModeChange(mode)
+                                },
                             )
                         }
-                        ThemeModeMenu(
-                            expanded = expanded,
-                            selected = themeMode,
-                            onDismissRequest = { expanded = false },
-                            onSelect = { mode ->
-                                haptics.perform(AppHaptic.Tap)
-                                expanded = false
-                                onThemeModeChange(mode)
-                            },
-                        )
-                    }
-                },
-            )
+                    },
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_material_you),
+                        description = stringResource(R.string.settings_material_you_detail),
+                        first = false,
+                        last = true,
+                        checked = materialYou,
+                        onCheckedChange = onMaterialYouChange,
+                    )
+                }
+            }
         }
     }
 }
@@ -137,6 +155,7 @@ private fun ThemeModeMenu(
     selected: ThemeMode,
     onDismissRequest: () -> Unit,
     onSelect: (ThemeMode) -> Unit,
+    materialYou: Boolean = true,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -146,7 +165,11 @@ private fun ThemeModeMenu(
         tonalElevation = Metrics.menuTonalElevation,
         shadowElevation = Metrics.pillShadow,
     ) {
-        ThemeModeMenuContent(selected = selected, onSelect = onSelect)
+        ThemeModeMenuContent(
+            selected = selected,
+            onSelect = onSelect,
+            materialYou = materialYou,
+        )
     }
 }
 
@@ -159,6 +182,7 @@ internal fun ThemeModeMenuContent(
     selected: ThemeMode,
     onSelect: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
+    materialYou: Boolean = true,
 ) {
     Column(
         modifier = modifier.padding(Spacing.xxs),
@@ -169,6 +193,7 @@ internal fun ThemeModeMenuContent(
                 mode = mode,
                 selected = mode == selected,
                 onClick = { onSelect(mode) },
+                materialYou = materialYou,
             )
         }
     }
@@ -185,6 +210,7 @@ private fun ThemeModeMenuItem(
     mode: ThemeMode,
     selected: Boolean,
     onClick: () -> Unit,
+    materialYou: Boolean = true,
 ) {
     Surface(
         shape = CircleShape,
@@ -222,7 +248,7 @@ private fun ThemeModeMenuItem(
                         modifier = Modifier
                             .size(Metrics.menuSwatchWidth, Metrics.menuSwatchHeight)
                             .background(
-                                mode.swatchColour(),
+                                mode.swatchColour(materialYou),
                                 RoundedCornerShape(AppCorners.swatch),
                             ),
                     )
@@ -242,13 +268,13 @@ private fun ThemeModeMenuItem(
     }
 }
 
-/** The surface each mode paints: the light and dark schemes for Light and Dark, the page for
- * System, which follows whatever the theme is now. */
+/** The surface each mode paints under [materialYou]: the light and dark schemes for Light and
+ * Dark, the page for System, which follows whatever the theme is now. */
 @Composable
-private fun ThemeMode.swatchColour(): Color = when (this) {
+private fun ThemeMode.swatchColour(materialYou: Boolean): Color = when (this) {
     ThemeMode.System -> MaterialTheme.colorScheme.surface
-    ThemeMode.Light -> appColorScheme(dark = false).surface
-    ThemeMode.Dark -> appColorScheme(dark = true).surface
+    ThemeMode.Light -> appColorScheme(dark = false, materialYou = materialYou).surface
+    ThemeMode.Dark -> appColorScheme(dark = true, materialYou = materialYou).surface
 }
 
 /** The screen on the scheme surface, so the preview is judged on the real page. */
@@ -271,6 +297,8 @@ private fun AppearanceScreenSystemPreview() {
             AppearanceScreen(
                 themeMode = ThemeMode.System,
                 onThemeModeChange = {},
+                materialYou = true,
+                onMaterialYouChange = {},
                 onBack = {},
             )
         }
@@ -285,10 +313,40 @@ private fun AppearanceScreenDarkPreview() {
             AppearanceScreen(
                 themeMode = ThemeMode.Dark,
                 onThemeModeChange = {},
+                materialYou = true,
+                onMaterialYouChange = {},
                 onBack = {},
             )
         }
     }
+}
+
+/** The screen with the Material You switch off, so the page paints the stock baseline palette. */
+@Composable
+private fun AppearanceMaterialYouOffPreview(darkTheme: Boolean, themeMode: ThemeMode) {
+    LiftingHubTheme(darkTheme = darkTheme, materialYou = false) {
+        PreviewPage {
+            AppearanceScreen(
+                themeMode = themeMode,
+                onThemeModeChange = {},
+                materialYou = false,
+                onMaterialYouChange = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Appearance Material You off light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun AppearanceMaterialYouOffLightPreview() {
+    AppearanceMaterialYouOffPreview(darkTheme = false, themeMode = ThemeMode.System)
+}
+
+@Preview(name = "Appearance Material You off dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun AppearanceMaterialYouOffDarkPreview() {
+    AppearanceMaterialYouOffPreview(darkTheme = true, themeMode = ThemeMode.Dark)
 }
 
 /**
