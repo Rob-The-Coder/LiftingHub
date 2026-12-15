@@ -1,23 +1,40 @@
 package com.liftinghub.ui.navigation
 
-import android.content.Intent
+import android.provider.Settings
+import android.text.format.Formatter
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.liftinghub.R
 import com.liftinghub.ui.screens.UpdateDetailsScreen
 import com.liftinghub.ui.theme.LiftingHubTheme
+import com.liftinghub.ui.update.DownloadFailure
+import com.liftinghub.ui.update.DownloadState
+import com.liftinghub.ui.update.InstallFailure
+import com.liftinghub.ui.update.InstallReport
 import com.liftinghub.ui.update.Release
 import com.liftinghub.ui.update.UpdateState
+import java.io.File
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,10 +44,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pins the App update details page: its four states drawn from handed-in data alone, the two-tier
- * tile stack each settled state carries, the notes under their label, and the one pinned control
- * with the label, the enabled state and the release page its tap opens. No test reaches the
- * network: the releases, the installed name and the stored stamp are all arguments.
+ * Pins the App update details page: its states drawn from handed-in data alone, the two-tier tile
+ * stack each settled state carries (the pending release's size beside its day), the notes under
+ * their label, and the one pinned control in its five action states with the tap each opens or
+ * the failure sentence it prints in the error role. No test reaches the network or the package
+ * manager: the releases, the installed name, the stored stamp, the download and the gate are all
+ * arguments.
  *
  * The page is rendered by Robolectric rather than an emulator, so it runs in
  * `:app:testDebugUnitTest` with the rest of the JVM tests.
@@ -70,7 +89,11 @@ class UpdateDetailsScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private lateinit var scheme: ColorScheme
+
     private fun label(@StringRes id: Int): String = compose.activity.getString(id)
+
+    private fun pixels(): PixelMap = compose.onRoot().captureToImage().toPixelMap()
 
     /** The release as the feed hands it in, with the notes and the release page the page reads. */
     private fun release(version: String = PENDING, body: String = NOTES, publishedAt: Long? = PUBLISHED) =
@@ -97,9 +120,16 @@ class UpdateDetailsScreenTest {
         releases: List<Release> = emptyList(),
         lastCheck: Long = 0L,
         onCheck: () -> Unit = {},
+        download: DownloadState = DownloadState.Idle,
+        installReport: InstallReport? = null,
+        canInstall: Boolean = true,
+        onDownload: () -> Unit = {},
+        onCancelDownload: () -> Unit = {},
+        onInstall: () -> Unit = {},
     ) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
+                scheme = MaterialTheme.colorScheme
                 UpdateDetailsScreen(
                     state = state,
                     settledState = settledState,
@@ -108,6 +138,12 @@ class UpdateDetailsScreenTest {
                     lastCheck = lastCheck,
                     onCheck = onCheck,
                     onBack = {},
+                    download = download,
+                    installReport = installReport,
+                    canInstall = canInstall,
+                    onDownload = onDownload,
+                    onCancelDownload = onCancelDownload,
+                    onInstall = onInstall,
                 )
             }
         }
@@ -147,9 +183,14 @@ class UpdateDetailsScreenTest {
     }
 
     @Test
-    fun `pending draws the release, its day, its notes and the GitHub control`() {
+    fun `pending draws the release, its day, its notes and the download control`() {
+        var downloads = 0
         val release = release()
-        showPage(state = UpdateState.Available(PENDING), releases = listOf(release))
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release),
+            onDownload = { downloads++ },
+        )
 
         compose.onNodeWithText(compose.activity.getString(R.string.updates_available, PENDING))
             .assertIsDisplayed()
@@ -157,17 +198,17 @@ class UpdateDetailsScreenTest {
         compose.onNodeWithText(PENDING).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.updates_detail_published)).assertIsDisplayed()
         compose.onNodeWithText(dayOf(PUBLISHED)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_size)).assertDoesNotExist()
         compose.onNodeWithText(label(R.string.updates_detail_whats_new)).assertIsDisplayed()
         compose.onNodeWithText("Highlights").assertIsDisplayed()
         compose.onNodeWithText("The row opens this page").assertIsDisplayed()
         compose.onNodeWithText("Smaller fixes under the hood.").assertIsDisplayed()
 
-        compose.onNodeWithText(label(R.string.updates_detail_open_release)).performClick()
+        compose.onNodeWithText(label(R.string.updates_detail_download)).performClick()
         compose.waitForIdle()
 
-        val started = shadowOf(compose.activity).nextStartedActivity
-        assertEquals("the control opens the release page", Intent.ACTION_VIEW, started?.action)
-        assertEquals(RELEASE_URL, started?.data?.toString())
+        assertEquals("the control starts the download", 1, downloads)
+        assertNull("the browser hand-off is gone", shadowOf(compose.activity).nextStartedActivity)
     }
 
     @Test
@@ -185,9 +226,11 @@ class UpdateDetailsScreenTest {
             assetUpdatedAt = 1_766_600_000_000L,
             assetUrl = "https://github.com/Rob-The-Coder/LiftingHub/releases/download/dev-latest/liftinghub-dev.apk",
         )
+        var downloads = 0
         showPage(
             state = UpdateState.Available(DEV_NAME, prerelease = true),
             releases = listOf(dev),
+            onDownload = { downloads++ },
         )
 
         compose.onNodeWithText(
@@ -197,15 +240,17 @@ class UpdateDetailsScreenTest {
         compose.onNodeWithText(DEV_NAME).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.updates_detail_published)).assertIsDisplayed()
         compose.onNodeWithText(dayOf(DEV_PUBLISHED)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_size)).assertIsDisplayed()
+        compose.onNodeWithText(Formatter.formatShortFileSize(compose.activity, 13_550_413L))
+            .assertIsDisplayed()
         compose.onNodeWithText(label(R.string.updates_detail_whats_new)).assertIsDisplayed()
         compose.onNodeWithText("Rolling dev build.").assertIsDisplayed()
 
-        compose.onNodeWithText(label(R.string.updates_detail_open_release)).performClick()
+        compose.onNodeWithText(label(R.string.updates_detail_download)).performClick()
         compose.waitForIdle()
 
-        val started = shadowOf(compose.activity).nextStartedActivity
-        assertEquals("the control opens the release page", Intent.ACTION_VIEW, started?.action)
-        assertEquals(DEV_URL, started?.data?.toString())
+        assertEquals("the control starts the download", 1, downloads)
+        assertNull("the browser hand-off is gone", shadowOf(compose.activity).nextStartedActivity)
     }
 
     @Test
@@ -217,7 +262,8 @@ class UpdateDetailsScreenTest {
 
         compose.onNodeWithText(PENDING).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.updates_detail_published)).assertDoesNotExist()
-        compose.onNodeWithText(label(R.string.updates_detail_open_release)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_size)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.updates_detail_download)).assertIsDisplayed()
     }
 
     @Test
@@ -260,5 +306,120 @@ class UpdateDetailsScreenTest {
         compose.onNodeWithText(label(R.string.updates_detail_last_check)).assertIsDisplayed()
         compose.onNodeWithText(timeOf(STAMP)).assertIsDisplayed()
         compose.onNodeWithText(label(R.string.updates_detail_check)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun `a running download reads Cancel and draws the progress in the body`() {
+        var cancels = 0
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release()),
+            download = DownloadState.Running(written = 5_000_000L, total = 13_550_413L),
+            onCancelDownload = { cancels++ },
+        )
+
+        compose.onNodeWithText(label(R.string.updates_detail_cancel)).assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_download)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.updates_detail_cancel)).performClick()
+        compose.waitForIdle()
+        assertEquals("the control cancels the download", 1, cancels)
+    }
+
+    @Test
+    fun `a running download with no asset size draws no progress bar`() {
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release()),
+            download = DownloadState.Running(written = 0L, total = 0L),
+        )
+
+        compose.onNodeWithText(label(R.string.updates_detail_cancel)).assertIsDisplayed()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun `a ready download with the gate open reads Install`() {
+        var installs = 0
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release()),
+            download = DownloadState.Ready(File("liftinghub-dev.apk")),
+            canInstall = true,
+            onInstall = { installs++ },
+        )
+
+        compose.onNodeWithText(label(R.string.updates_detail_install)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_install)).performClick()
+        compose.waitForIdle()
+        assertEquals("the control starts the install", 1, installs)
+    }
+
+    @Test
+    fun `a shut gate reads Allow installing updates and opens the unknown-sources settings`() {
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release()),
+            canInstall = false,
+        )
+
+        compose.onNodeWithText(label(R.string.updates_detail_allow_install)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_allow_install)).performClick()
+        compose.waitForIdle()
+
+        val started = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(
+            "the control opens this package's unknown-sources settings",
+            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            started?.action,
+        )
+        assertEquals("package:com.liftinghub", started?.data?.toString())
+    }
+
+    @Test
+    fun `a failed download shows its sentence in the error colour with Try again`() {
+        var downloads = 0
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release()),
+            download = DownloadState.Failed(DownloadFailure.Mismatch),
+            onDownload = { downloads++ },
+        )
+
+        compose.onNodeWithText(label(R.string.updates_detail_download_mismatch)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_retry)).assertIsDisplayed()
+        val error = scheme.error.toArgb()
+        val pixels = pixels()
+        val painted = (0 until pixels.height).any { y ->
+            (0 until pixels.width).any { x -> pixels[x, y].toArgb() == error }
+        }
+        assertTrue("the failure sentence is painted in the error role", painted)
+
+        compose.onNodeWithText(label(R.string.updates_detail_retry)).performClick()
+        compose.waitForIdle()
+        assertEquals("Try again retries the download", 1, downloads)
+    }
+
+    @Test
+    fun `an install failure keeps the ready file and Try again re-installs`() {
+        var installs = 0
+        var downloads = 0
+        showPage(
+            state = UpdateState.Available(PENDING),
+            releases = listOf(release()),
+            download = DownloadState.Ready(File("liftinghub-dev.apk")),
+            installReport = InstallReport.Failed(InstallFailure.Incompatible),
+            onDownload = { downloads++ },
+            onInstall = { installs++ },
+        )
+
+        compose.onNodeWithText(label(R.string.updates_detail_install_incompatible))
+            .assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.updates_detail_retry)).performClick()
+        compose.waitForIdle()
+        assertEquals("Try again re-installs the ready file", 1, installs)
+        assertEquals("Try again does not re-download", 0, downloads)
     }
 }

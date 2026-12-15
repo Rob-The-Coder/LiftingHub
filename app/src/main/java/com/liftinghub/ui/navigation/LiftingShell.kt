@@ -57,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +83,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.liftinghub.R
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
@@ -107,14 +111,21 @@ import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 import com.liftinghub.ui.theme.ThemeMode
+import com.liftinghub.ui.update.DownloadState
 import com.liftinghub.ui.update.FeedResult
+import com.liftinghub.ui.update.InstallFailure
+import com.liftinghub.ui.update.InstallReport
+import com.liftinghub.ui.update.InstallReports
 import com.liftinghub.ui.update.Release
 import com.liftinghub.ui.update.UpdateState
+import com.liftinghub.ui.update.downloadUpdate
 import com.liftinghub.ui.update.fetchReleases
+import com.liftinghub.ui.update.installUpdate
 import com.liftinghub.ui.update.installedBuild
 import com.liftinghub.ui.update.isNewer
 import com.liftinghub.ui.update.isPrereleaseNewer
 import com.liftinghub.ui.update.lastCheckStamp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** A tab glyph: a Material vector, or a local drawable where the icon set has none. */
@@ -218,7 +229,27 @@ fun LiftingShell(
     // its tiles and its control still while a new check runs over them.
     var settledUpdate by remember { mutableStateOf<UpdateState?>(null) }
     var updateReleases by remember { mutableStateOf<List<Release>>(emptyList()) }
+    // The release the check found waiting, so the shell starts the download on the same release
+    // the page announces without re-deriving it from the label.
+    var pendingRelease by remember { mutableStateOf<Release?>(null) }
     var lastUpdateCheck by remember { mutableLongStateOf(0L) }
+
+    // The download, the install report and the unknown-sources gate live in the shell's own
+    // memory the way the check does: plain remember, and the APK cache is the only disk write.
+    var downloadState by remember { mutableStateOf<DownloadState>(DownloadState.Idle) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+    val installReport = InstallReports.report
+    var canInstall by remember { mutableStateOf(context.packageManager.canRequestPackageInstalls()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canInstall = context.packageManager.canRequestPackageInstalls()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // One check at a time, and the hour's stamp is written when it starts rather than when it
     // answers, so the switch's "at most once an hour" holds even for an hour whose check failed.
@@ -240,6 +271,7 @@ fun LiftingShell(
                             versionName?.let { isNewer(release.version, it) } ?: false
                         }
                     }
+                    pendingRelease = pending
                     if (pending == null) {
                         UpdateState.UpToDate
                     } else {
@@ -259,6 +291,40 @@ fun LiftingShell(
             updateState = settled
             settledUpdate = settled
             lastCheckStamp(result, System.currentTimeMillis())?.let(onUpdateLastCheckChange)
+        }
+    }
+
+    // One download at a time: a tap while one runs does nothing, and a new attempt clears the
+    // previous install report so its failure never shows over the new one.
+    fun startDownload() {
+        val release = pendingRelease ?: return
+        if (downloadJob?.isActive == true) return
+        InstallReports.clear()
+        downloadState = DownloadState.Running(0L, release.assetSize)
+        downloadJob = scope.launch {
+            val job = coroutineContext[Job]
+            downloadState = downloadUpdate(context, release) { running ->
+                // A chunk can land after Cancel already reset the page; only an active attempt
+                // may move the progress back onto the screen.
+                if (job?.isActive == true) downloadState = running
+            }
+            if (job?.isActive == true) downloadJob = null
+        }
+    }
+
+    fun cancelDownload() {
+        downloadJob?.cancel()
+        downloadJob = null
+        downloadState = DownloadState.Idle
+    }
+
+    fun startInstall() {
+        val ready = downloadState as? DownloadState.Ready ?: return
+        InstallReports.clear()
+        scope.launch {
+            if (!installUpdate(context, ready.file)) {
+                InstallReports.record(InstallReport.Failed(InstallFailure.Other))
+            }
         }
     }
 
@@ -430,6 +496,12 @@ fun LiftingShell(
                                 onCheck = { runUpdateCheck() },
                                 onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                 modifier = Modifier.fillMaxSize(),
+                                download = downloadState,
+                                installReport = installReport,
+                                canInstall = canInstall,
+                                onDownload = { startDownload() },
+                                onCancelDownload = { cancelDownload() },
+                                onInstall = { startInstall() },
                             )
                         }
                     }

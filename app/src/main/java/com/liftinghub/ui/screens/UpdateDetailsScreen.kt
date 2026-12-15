@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,22 +35,29 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
 import com.liftinghub.ui.components.SectionLabel
+import com.liftinghub.ui.components.SetProgress
 import com.liftinghub.ui.components.detailHeaderPageInset
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 import com.liftinghub.ui.theme.updateTileShape
+import com.liftinghub.ui.update.DownloadFailure
+import com.liftinghub.ui.update.DownloadState
+import com.liftinghub.ui.update.InstallFailure
+import com.liftinghub.ui.update.InstallReport
 import com.liftinghub.ui.update.Release
 import com.liftinghub.ui.update.UpdateState
+import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
 /**
  * DESIGN §11, the App update details page: the detail header, the state headline, the release's
- * tile stack and one pinned control. It draws four states from the data it is handed — up to date,
- * a release pending, a failed check and one in flight — and never fetches, never reads the package
- * manager and never consults the throttle's clock, the way [UpdatesScreen] hoists everything a
- * preview or test pins without a network.
+ * tile stack and one pinned control. It draws the states from the data it is handed — up to date,
+ * a release pending, a failed check, a check in flight, and on a pending release its download,
+ * install and unknown-sources gate — and never fetches, downloads, installs or reads the package
+ * manager, nor consults the throttle's clock, the way [UpdatesScreen] hoists everything a preview
+ * or test pins without a network.
  *
  * While a check runs the headline says so and the tiles and the control stay on the last settled
  * answer, which the shell hands in beside the live state. Before anything has settled — a fresh
@@ -66,8 +75,13 @@ fun UpdateDetailsScreen(
     onCheck: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    download: DownloadState = DownloadState.Idle,
+    installReport: InstallReport? = null,
+    canInstall: Boolean = true,
+    onDownload: () -> Unit = {},
+    onCancelDownload: () -> Unit = {},
+    onInstall: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     val scrollState = rememberScrollState()
     // The bar is the page's first child, like every sub-page under the detail header: it owns the
     // status-bar inset, the page takes what it leaves and hands its shrink back as a top inset.
@@ -87,6 +101,17 @@ fun UpdateDetailsScreen(
     val versionTile = stateVersionTile(shown, versionName)
     val detailTiles = stateDetailTiles(shown, pending, versionTile != null, lastCheck)
     val notes = remember(pending?.body) { pending?.let { notesBlocks(it.body) }.orEmpty() }
+    val installFailure = (installReport as? InstallReport.Failed)?.failure
+    val pendingShown = shown is UpdateState.Available
+    val failureSentence = when {
+        !pendingShown -> null
+        download is DownloadState.Failed -> when (download.reason) {
+            DownloadFailure.Mismatch -> stringResource(R.string.updates_detail_download_mismatch)
+            DownloadFailure.Other -> stringResource(R.string.updates_detail_download_failed)
+        }
+        installFailure != null -> stringResource(installFailure.message)
+        else -> null
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         DetailHeader(
@@ -113,11 +138,35 @@ fun UpdateDetailsScreen(
                 NotesBlocks(notes)
             }
         }
+        if (failureSentence != null) {
+            Text(
+                text = failureSentence,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.screenHorizontal),
+            )
+        }
+        if (pendingShown && download is DownloadState.Running && download.total > 0) {
+            SetProgress(
+                progress = download.written.toFloat() / download.total.toFloat(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.screenHorizontal)
+                    .padding(top = Spacing.sm),
+            )
+        }
         UpdateAction(
             shown = shown,
-            releaseUrl = pending?.htmlUrl?.takeIf { it.isNotEmpty() },
+            download = download,
+            installFailure = installFailure,
+            canInstall = canInstall,
             checking = state == UpdateState.Checking,
             onCheck = onCheck,
+            onDownload = onDownload,
+            onCancelDownload = onCancelDownload,
+            onInstall = onInstall,
             modifier = Modifier.padding(
                 horizontal = Spacing.screenHorizontal,
                 vertical = Spacing.sm,
@@ -171,8 +220,9 @@ private fun stateVersionTile(shown: UpdateState, versionName: String?): UpdateTi
 
 /**
  * The row beneath the version tile: when the last check settled and how, and on a pending release
- * when it was published. The stamp tile needs a version tile above it, so a build with no version
- * name draws no stack; a release whose date did not parse has no day to state.
+ * when it was published beside the asset's size. The stamp tile needs a version tile above it, so
+ * a build with no version name draws no stack; a release whose date did not parse has no day to
+ * state, and an asset with no size has no size tile.
  */
 @Composable
 private fun stateDetailTiles(
@@ -192,14 +242,23 @@ private fun stateDetailTiles(
         emptyList()
     }
 
-    is UpdateState.Available -> listOfNotNull(
-        pending?.publishedAt?.let { publishedAt ->
-            UpdateTile(
-                label = stringResource(R.string.updates_detail_published),
-                value = releaseDate(publishedAt),
-            )
-        },
-    )
+    is UpdateState.Available -> {
+        val context = LocalContext.current
+        listOfNotNull(
+            pending?.publishedAt?.let { publishedAt ->
+                UpdateTile(
+                    label = stringResource(R.string.updates_detail_published),
+                    value = releaseDate(publishedAt),
+                )
+            },
+            pending?.assetSize?.takeIf { it > 0 }?.let { size ->
+                UpdateTile(
+                    label = stringResource(R.string.updates_detail_size),
+                    value = Formatter.formatShortFileSize(context, size),
+                )
+            },
+        )
+    }
 
     UpdateState.Checking, UpdateState.Failed -> emptyList()
 }
@@ -280,39 +339,69 @@ private fun DetailTile(
 }
 
 /**
- * The page's one control, pinned under the column so a long release body never scrolls it away. It
- * reads the last settled answer for its copy and the live state for whether it takes a tap, so a
- * check in flight leaves the control in place, disabled.
+ * The page's one control, pinned under the column so a long release body never scrolls it away. On
+ * a pending release it cancels a running download, retries a failed download or install, opens the
+ * unknown-sources settings while the gate is shut, installs a verified file or downloads; every
+ * other state keeps its check label. It reads the last settled answer for its copy and the live
+ * state for whether it takes a tap, so a check in flight leaves the control in place, disabled.
  */
 @Composable
 private fun UpdateAction(
     shown: UpdateState,
-    releaseUrl: String?,
+    download: DownloadState,
+    installFailure: InstallFailure?,
+    canInstall: Boolean,
     checking: Boolean,
     onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onInstall: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    Button(
-        onClick = {
-            if (shown is UpdateState.Available) {
-                releaseUrl?.let { openInBrowser(context, it) }
-            } else {
-                onCheck()
+    val pending = shown is UpdateState.Available
+    val downloadFailed = download is DownloadState.Failed
+    val label: Int
+    val action: () -> Unit
+    if (pending) {
+        when {
+            download is DownloadState.Running -> {
+                label = R.string.updates_detail_cancel
+                action = onCancelDownload
             }
-        },
+            downloadFailed || installFailure != null -> {
+                label = R.string.updates_detail_retry
+                action = if (downloadFailed) onDownload else onInstall
+            }
+            !canInstall -> {
+                label = R.string.updates_detail_allow_install
+                action = { openUnknownSourcesSettings(context) }
+            }
+            download is DownloadState.Ready -> {
+                label = R.string.updates_detail_install
+                action = onInstall
+            }
+            else -> {
+                label = R.string.updates_detail_download
+                action = onDownload
+            }
+        }
+    } else {
+        label = if (shown == UpdateState.Failed) {
+            R.string.updates_detail_retry
+        } else {
+            R.string.updates_detail_check
+        }
+        action = onCheck
+    }
+    Button(
+        onClick = action,
         enabled = !checking,
         modifier = modifier
             .fillMaxWidth()
             .height(Metrics.updateActionHeight),
     ) {
-        Text(
-            text = when (shown) {
-                is UpdateState.Available -> stringResource(R.string.updates_detail_open_release)
-                UpdateState.Failed -> stringResource(R.string.updates_detail_retry)
-                else -> stringResource(R.string.updates_detail_check)
-            },
-        )
+        Text(text = stringResource(label))
     }
 }
 
@@ -320,10 +409,15 @@ private fun UpdateAction(
 private fun lastCheckTime(epochMillis: Long): String =
     DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(epochMillis))
 
-/** The URL is handed to whatever app owns it; nothing here fetches it. */
-private fun openInBrowser(context: Context, url: String) {
+/** The system's unknown-sources screen for this package is where the install gate is opened. */
+private fun openUnknownSourcesSettings(context: Context) {
     try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        context.startActivity(
+            Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            ),
+        )
     } catch (_: ActivityNotFoundException) {
     }
 }
@@ -345,6 +439,9 @@ private fun PreviewPage(content: @Composable () -> Unit) {
 
 /** A settled moment, so the preview's last-check tile does not move with the clock. */
 private const val PREVIEW_LAST_CHECK = 1_765_440_000_000L
+
+/** The verified file a ready download pins in the previews; nothing here reads it. */
+private val previewReadyFile = File("cache/updates/liftinghub-dev.apk")
 
 /** The pending release the previews show, with notes, a date and its release page. */
 private fun previewRelease(now: Long) = Release(
@@ -617,6 +714,107 @@ private fun UpdateDetailsCheckingFirstPreview() {
                 lastCheck = PREVIEW_LAST_CHECK,
                 onCheck = {},
                 onBack = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details downloading light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsDownloadingLightPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+                download = DownloadState.Running(written = 5_400_000L, total = 13_550_413L),
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details downloading dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsDownloadingDarkPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+                download = DownloadState.Running(written = 5_400_000L, total = 13_550_413L),
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details ready gate open", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsReadyPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+                download = DownloadState.Ready(previewReadyFile),
+                canInstall = true,
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details gate shut", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsGateShutPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+                canInstall = false,
+            )
+        }
+    }
+}
+
+@Preview(name = "Update details download failed", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun UpdateDetailsDownloadFailedPreview() {
+    val now = remember { System.currentTimeMillis() }
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            UpdateDetailsScreen(
+                state = UpdateState.Available("Dev build", prerelease = true),
+                settledState = null,
+                versionName = "0.1.0",
+                releases = listOf(previewDevRelease(now)),
+                lastCheck = PREVIEW_LAST_CHECK,
+                onCheck = {},
+                onBack = {},
+                download = DownloadState.Failed(DownloadFailure.Mismatch),
             )
         }
     }
