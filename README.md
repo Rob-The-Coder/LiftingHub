@@ -33,8 +33,12 @@ against.
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section and its Theme mode row, whose menu switches the whole scheme. |
 | `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
 | `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that opens the App update details page, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
-| `ui/screens/UpdateDetailsScreen.kt` | The App update details page: the status headline, a two-tier tile stack — the installed or pending version over the last check's time or the release's day — the release's notes under their label, and one pinned control that checks, opens the release on GitHub or tries again. |
+| `ui/screens/UpdateDetailsScreen.kt` | The App update details page: the status headline, a two-tier tile stack — the installed or pending version over the last check's time or the release's day and asset size — the release's notes under their label, and one pinned control that checks, downloads, cancels, installs, asks for the install permission or retries the failed step, with the download's progress and any failure sentence above it. |
 | `ui/update/UpdateFeed.kt` | The update feed: GitHub's published releases, the framework-only fetch with a `User-Agent` and short timeouts, the payload parse that maps every failure to a state, the numeric newer-than rule for stable releases, and the installed APK's digest that decides a replaced pre-release. |
+| `ui/update/UpdateDownloader.kt` | The update download: the framework-only streaming fetch with the feed's `User-Agent` and short timeouts into `cacheDir/updates`, the pure bytes-to-file SHA-256 and length verification helper that deletes any mismatch, and the `DownloadState` it reports. |
+| `ui/update/UpdateInstaller.kt` | The install session: the app's leftover sessions abandoned first, a full-install `PackageInstaller` session for this package with the APK copied and fsynced, committed toward the receiver with a mutable broadcast `PendingIntent`. |
+| `ui/update/UpdateInstallReceiver.kt` | The non-exported install status receiver: relays the system's confirm intent, records success or a failure's status-to-sentence mapping in the shell-observed in-memory report. |
+| `update/UpdateInstallReceiver.kt` | The manifest's `.update.UpdateInstallReceiver`: a one-line subclass of the `ui/update` receiver so the authorized manifest entry resolves. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
 | `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and four keys, `theme_mode`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
 
@@ -64,8 +68,11 @@ an hour — and the dev-builds switch, and every published release opens its not
 details page states that answer at display scale over the release's tiles: the installed version and
 the last successful check when it is up to date, the pending release — a pre-release announced by
 its name — and its publication day when a release waits, and the release's notes under "What's new".
-Its one pinned control is what the state allows — check for updates, open the release on GitHub, or
-try again.
+Its one pinned control is what the state allows: it checks for updates or tries a failed check
+again, and on a pending release it downloads the APK — the wavy bar above it moves with the bytes
+— cancels a running download, asks for the install permission while unknown sources are shut for
+the app, installs the verified file once it is ready, or tries the failed download or install
+again, printing the failure's own sentence above it in the error colour.
 The Info row below it opens the Info screen: the hero with the app's name, its version and build chips
 and the mark, the GitHub link card, the Creator row with the creator's GitHub picture or its
 monogram, the About paragraph and the licence. Back pops one route at a time and the bar returns.
@@ -100,8 +107,10 @@ death restore. It is not written to disk: a cold start from the launcher begins 
 preferences are stored, in the private `preferences` store: `theme_mode`, the updates screen's
 `update_auto_check` and `update_dev_builds`, and `update_last_check`, the moment a check last
 settled with a release payload (0 when none has, and left alone by a failed check). The check
-itself is not: the loaded releases, the live state and the hour's timestamp live in the shell's
-plain `remember` for the life of the process.
+itself is not: the loaded releases, the live state, the hour's timestamp, the download's state,
+the install report and the unknown-sources gate live in the shell's plain `remember` for the life
+of the process. The downloaded APK under `cacheDir/updates` is the one file written, cleared
+before every attempt.
 
 ## Not there yet
 
