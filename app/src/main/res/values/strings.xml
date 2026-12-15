@@ -61,9 +61,22 @@
     <string name="updates_detail_up_to_date">You\'re up to date</string>
     <string name="updates_detail_last_check">Last successful check</string>
     <string name="updates_detail_published">Published</string>
+    <string name="updates_detail_size">Size</string>
     <string name="updates_detail_check">Check for updates</string>
-    <string name="updates_detail_open_release">Open release on GitHub</string>
+    <string name="updates_detail_download">Download</string>
+    <string name="updates_detail_cancel">Cancel</string>
+    <string name="updates_detail_install">Install</string>
+    <string name="updates_detail_allow_install">Allow installing updates</string>
     <string name="updates_detail_retry">Try again</string>
+    <string name="updates_detail_download_failed">Couldn\'t download the update</string>
+    <string name="updates_detail_download_mismatch">The download was incomplete or didn\'t match the release</string>
+    <string name="updates_detail_install_aborted">The update install was aborted</string>
+    <string name="updates_detail_install_blocked">The update install was blocked</string>
+    <string name="updates_detail_install_conflict">The update conflicts with the installed app</string>
+    <string name="updates_detail_install_incompatible">This build is signed differently from the installed one</string>
+    <string name="updates_detail_install_invalid">The update package is invalid</string>
+    <string name="updates_detail_install_storage">Not enough storage to install the update</string>
+    <string name="updates_detail_install_failed">Couldn\'t install the update</string>
     <string name="updates_detail_whats_new">What\'s new</string>
     <string name="back">Back</string>
 </resources>
