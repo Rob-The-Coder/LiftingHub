@@ -107,6 +107,7 @@ import com.liftinghub.ui.screens.UpdatesScreen
 import com.liftinghub.ui.screens.updateStatusDescription
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppSprings
+import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
@@ -204,6 +205,8 @@ fun LiftingShell(
     onThemeModeChange: (ThemeMode) -> Unit = {},
     materialYou: Boolean = true,
     onMaterialYouChange: (Boolean) -> Unit = {},
+    themeColour: Int = DefaultThemeColour,
+    onThemeColourChange: (Int) -> Unit = {},
     updateAutoCheck: Boolean = false,
     onUpdateAutoCheckChange: (Boolean) -> Unit = {},
     updateDevBuilds: Boolean = false,
@@ -453,6 +456,8 @@ fun LiftingShell(
                                 onThemeModeChange = onThemeModeChange,
                                 materialYou = materialYou,
                                 onMaterialYouChange = onMaterialYouChange,
+                                themeColour = themeColour,
+                                onThemeColourChange = onThemeColourChange,
                                 onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                 modifier = Modifier.fillMaxSize(),
                             )

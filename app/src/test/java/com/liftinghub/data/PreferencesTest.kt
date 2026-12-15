@@ -43,6 +43,28 @@ class PreferencesTest {
     }
 
     @Test
+    fun `a fresh instance reads the default Theme colour`() {
+        assertEquals(0xFF6750A4.toInt(), Preferences(context).themeColour)
+    }
+
+    @Test
+    fun `a written Theme colour reads back, stores one key and outlives the instance`() {
+        val preferences = Preferences(context)
+        preferences.setThemeColour(0xFF006A6A.toInt())
+
+        assertEquals(0xFF006A6A.toInt(), preferences.themeColour)
+        assertEquals(mapOf("theme_colour" to 0xFF006A6A.toInt()), store.all)
+        assertEquals(0xFF006A6A.toInt(), Preferences(context).themeColour)
+    }
+
+    @Test
+    fun `a wrongly typed Theme colour value reads the default and never throws`() {
+        store.edit().putString("theme_colour", "teal").commit()
+
+        assertEquals(0xFF6750A4.toInt(), Preferences(context).themeColour)
+    }
+
+    @Test
     fun `turning Material You off reads back, stores one key and outlives the instance`() {
         val preferences = Preferences(context)
         preferences.setMaterialYou(false)

@@ -1,8 +1,10 @@
 package com.liftinghub.ui.screens
 
-import android.os.Build
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -26,6 +30,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +41,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
 import com.liftinghub.ui.components.DetailHeader
@@ -49,18 +59,26 @@ import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.theme.AppCorners
 import com.liftinghub.ui.theme.AppShapes
+import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
+import com.liftinghub.ui.theme.ThemeColourPreset
 import com.liftinghub.ui.theme.ThemeMode
 import com.liftinghub.ui.theme.appColorScheme
+import com.liftinghub.ui.theme.generatedColorScheme
+import com.liftinghub.ui.theme.parseThemeColour
+import com.liftinghub.ui.theme.settingsRowShape
+import com.liftinghub.ui.theme.themeColourHex
 
 /**
  * DESIGN §11 and §10.1, the Appearance screen: the detail header, the Theme section, and its
- * Theme mode row, whose trailing edge opens the mode menu, with the Material You switch directly
- * under it on Android 12 and up. The mode and the switch are hoisted: the screen renders
- * [themeMode] and [materialYou] and reports through [onThemeModeChange] and [onMaterialYouChange],
- * so a new value shows the moment it is passed back.
+ * Theme mode row, whose trailing edge opens the mode menu, the Material You switch directly under
+ * it, and, while Material You is off, the Theme colour card under the switch with its preset
+ * swatches and hex field. The mode, the switch and the seed are hoisted: the screen renders
+ * [themeMode], [materialYou] and [themeColour] and reports through [onThemeModeChange],
+ * [onMaterialYouChange] and [onThemeColourChange], so a new value shows the moment it is passed
+ * back.
  */
 @Composable
 fun AppearanceScreen(
@@ -68,6 +86,8 @@ fun AppearanceScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     materialYou: Boolean,
     onMaterialYouChange: (Boolean) -> Unit,
+    themeColour: Int,
+    onThemeColourChange: (Int) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,7 +119,7 @@ fun AppearanceScreen(
                 SettingsRow(
                     title = stringResource(R.string.settings_theme_mode),
                     first = true,
-                    last = Build.VERSION.SDK_INT < Build.VERSION_CODES.S,
+                    last = false,
                     onClick = { expanded = true },
                     trailing = {
                         // The menu anchors to the row trailing edge it opens from.
@@ -122,6 +142,7 @@ fun AppearanceScreen(
                                 expanded = expanded,
                                 selected = themeMode,
                                 materialYou = materialYou,
+                                themeColour = themeColour,
                                 onDismissRequest = { expanded = false },
                                 onSelect = { mode ->
                                     haptics.perform(AppHaptic.Tap)
@@ -132,14 +153,18 @@ fun AppearanceScreen(
                         }
                     },
                 )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_material_you),
-                        description = stringResource(R.string.settings_material_you_detail),
-                        first = false,
-                        last = true,
-                        checked = materialYou,
-                        onCheckedChange = onMaterialYouChange,
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_material_you),
+                    description = stringResource(R.string.settings_material_you_detail),
+                    first = false,
+                    last = materialYou,
+                    checked = materialYou,
+                    onCheckedChange = onMaterialYouChange,
+                )
+                if (!materialYou) {
+                    ThemeColourCard(
+                        themeColour = themeColour,
+                        onThemeColourChange = onThemeColourChange,
                     )
                 }
             }
@@ -156,6 +181,7 @@ private fun ThemeModeMenu(
     onDismissRequest: () -> Unit,
     onSelect: (ThemeMode) -> Unit,
     materialYou: Boolean = true,
+    themeColour: Int = DefaultThemeColour,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -169,6 +195,7 @@ private fun ThemeModeMenu(
             selected = selected,
             onSelect = onSelect,
             materialYou = materialYou,
+            themeColour = themeColour,
         )
     }
 }
@@ -183,6 +210,7 @@ internal fun ThemeModeMenuContent(
     onSelect: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
     materialYou: Boolean = true,
+    themeColour: Int = DefaultThemeColour,
 ) {
     Column(
         modifier = modifier.padding(Spacing.xxs),
@@ -194,6 +222,7 @@ internal fun ThemeModeMenuContent(
                 selected = mode == selected,
                 onClick = { onSelect(mode) },
                 materialYou = materialYou,
+                themeColour = themeColour,
             )
         }
     }
@@ -211,6 +240,7 @@ private fun ThemeModeMenuItem(
     selected: Boolean,
     onClick: () -> Unit,
     materialYou: Boolean = true,
+    themeColour: Int = DefaultThemeColour,
 ) {
     Surface(
         shape = CircleShape,
@@ -248,7 +278,7 @@ private fun ThemeModeMenuItem(
                         modifier = Modifier
                             .size(Metrics.menuSwatchWidth, Metrics.menuSwatchHeight)
                             .background(
-                                mode.swatchColour(materialYou),
+                                mode.swatchColour(materialYou, themeColour),
                                 RoundedCornerShape(AppCorners.swatch),
                             ),
                     )
@@ -268,13 +298,149 @@ private fun ThemeModeMenuItem(
     }
 }
 
-/** The surface each mode paints under [materialYou]: the light and dark schemes for Light and
- * Dark, the page for System, which follows whatever the theme is now. */
+/** The surface each mode paints under [materialYou] and [themeColour]: the light and dark schemes
+ * for Light and Dark, the page for System, which follows whatever the theme is now. */
 @Composable
-private fun ThemeMode.swatchColour(materialYou: Boolean): Color = when (this) {
+private fun ThemeMode.swatchColour(
+    materialYou: Boolean,
+    themeColour: Int = DefaultThemeColour,
+): Color = when (this) {
     ThemeMode.System -> MaterialTheme.colorScheme.surface
-    ThemeMode.Light -> appColorScheme(dark = false, materialYou = materialYou).surface
-    ThemeMode.Dark -> appColorScheme(dark = true, materialYou = materialYou).surface
+    ThemeMode.Light -> appColorScheme(
+        dark = false,
+        materialYou = materialYou,
+        themeColour = themeColour,
+    ).surface
+    ThemeMode.Dark -> appColorScheme(
+        dark = true,
+        materialYou = materialYou,
+        themeColour = themeColour,
+    ).surface
+}
+
+/**
+ * DESIGN §2.1, §2.2, the Theme colour card: the Theme group's last row while Material You is off,
+ * on `surfaceContainer` and holding the title and description, the row of six preset swatches
+ * and the hex field. Every change reports its ARGB seed up; the swatches and the field follow the
+ * hoisted [themeColour] back down.
+ */
+@Composable
+private fun ThemeColourCard(
+    themeColour: Int,
+    onThemeColourChange: (Int) -> Unit,
+) {
+    val haptics = LocalAppHaptics.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    var hex by remember(themeColour) { mutableStateOf(themeColourHex(themeColour)) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = settingsRowShape(first = false, last = true),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Metrics.settingsRowHorizontal, vertical = Spacing.sm),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_theme_colour),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.settings_theme_colour_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(Spacing.sm))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                ThemeColourPreset.entries.forEach { preset ->
+                    ThemeColourSwatch(
+                        preset = preset,
+                        selected = preset.argb == themeColour,
+                        dark = dark,
+                        onClick = {
+                            haptics.perform(AppHaptic.Tap)
+                            onThemeColourChange(preset.argb)
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.sm))
+            OutlinedTextField(
+                value = hex,
+                onValueChange = { input ->
+                    val filtered = input
+                        .filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+                        .take(6)
+                        .uppercase()
+                    hex = filtered
+                    parseThemeColour(filtered)?.let(onThemeColourChange)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.theme_colour_hex)) },
+                prefix = { Text("#") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
+            )
+        }
+    }
+}
+
+/**
+ * One preset swatch: a 48dp circle painting a pie of the palette its seed generates over that
+ * palette's `surfaceContainerHighest`, ringed by selection. It is a radio whose accessible name
+ * is the colour's label; the card plays the tap's haptic once on its click.
+ */
+@Composable
+private fun ThemeColourSwatch(
+    preset: ThemeColourPreset,
+    selected: Boolean,
+    dark: Boolean,
+    onClick: () -> Unit,
+) {
+    val label = stringResource(preset.label)
+    val scheme = remember(preset.argb, dark) { generatedColorScheme(preset.argb, dark) }
+
+    Surface(
+        modifier = Modifier
+            .size(Metrics.themeSwatchSize)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            )
+            .semantics { contentDescription = label }
+            .border(
+                width = if (selected) Metrics.themeSwatchRingSelected else Metrics.themeSwatchRing,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+                shape = CircleShape,
+            ),
+        shape = CircleShape,
+        color = scheme.surfaceContainerHighest,
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    if (selected) Metrics.themeSwatchInsetSelected else Metrics.themeSwatchInset,
+                ),
+        ) {
+            drawArc(scheme.primary, startAngle = 180f, sweepAngle = 180f, useCenter = true)
+            drawArc(scheme.secondary, startAngle = 90f, sweepAngle = 90f, useCenter = true)
+            drawArc(scheme.tertiary, startAngle = 0f, sweepAngle = 90f, useCenter = true)
+        }
+    }
 }
 
 /** The screen on the scheme surface, so the preview is judged on the real page. */
@@ -299,6 +465,8 @@ private fun AppearanceScreenSystemPreview() {
                 onThemeModeChange = {},
                 materialYou = true,
                 onMaterialYouChange = {},
+                themeColour = DefaultThemeColour,
+                onThemeColourChange = {},
                 onBack = {},
             )
         }
@@ -315,22 +483,30 @@ private fun AppearanceScreenDarkPreview() {
                 onThemeModeChange = {},
                 materialYou = true,
                 onMaterialYouChange = {},
+                themeColour = DefaultThemeColour,
+                onThemeColourChange = {},
                 onBack = {},
             )
         }
     }
 }
 
-/** The screen with the Material You switch off, so the page paints the stock baseline palette. */
+/** The screen with the Material You switch off, so the page paints the generated seed palette. */
 @Composable
 private fun AppearanceMaterialYouOffPreview(darkTheme: Boolean, themeMode: ThemeMode) {
-    LiftingHubTheme(darkTheme = darkTheme, materialYou = false) {
+    LiftingHubTheme(
+        darkTheme = darkTheme,
+        materialYou = false,
+        themeColour = DefaultThemeColour,
+    ) {
         PreviewPage {
             AppearanceScreen(
                 themeMode = themeMode,
                 onThemeModeChange = {},
                 materialYou = false,
                 onMaterialYouChange = {},
+                themeColour = DefaultThemeColour,
+                onThemeColourChange = {},
                 onBack = {},
             )
         }
@@ -392,4 +568,3 @@ private fun MenuPreview(selected: ThemeMode) {
         }
     }
 }
-
