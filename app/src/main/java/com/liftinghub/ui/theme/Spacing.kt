@@ -185,6 +185,21 @@ object Metrics {
      */
     val appearanceTitleGap = 33.dp
 
+    /** The Theme colour preset swatch's diameter. */
+    val themeSwatchSize = 48.dp
+
+    /** The ring around the selected Theme colour swatch. */
+    val themeSwatchRingSelected = 3.dp
+
+    /** The ring around an unselected Theme colour swatch. */
+    val themeSwatchRing = 1.dp
+
+    /** The inset between a selected swatch's ring and its palette pie. */
+    val themeSwatchInsetSelected = 6.dp
+
+    /** The inset between an unselected swatch's ring and its palette pie. */
+    val themeSwatchInset = 4.dp
+
     // Updates screen
     /**
      * The gap between the page title's box and the status card, measured per screen as Appearance's

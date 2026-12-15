@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +21,8 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -30,14 +30,18 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import com.liftinghub.R
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.AppHapticsProvider
@@ -45,9 +49,13 @@ import com.liftinghub.ui.haptics.HapticPlayer
 import com.liftinghub.ui.screens.AppearanceScreen
 import com.liftinghub.ui.screens.ThemeModeMenuContent
 import com.liftinghub.ui.theme.AppShapes
+import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.ThemeMode
 import com.liftinghub.ui.theme.appColorScheme
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -62,8 +70,9 @@ import org.robolectric.annotation.GraphicsMode
  * Pins the Appearance screen: the mode menu opens on the row tap, reports the choice once, ticks
  * once per choice, closes itself, and the row shows the value it was handed back; the Material
  * You switch sits 4dp under it, reports once and ticks once, and the scheme and menu swatches
- * follow the switch. The mode and the switch are stateful, the way the shell and `MainActivity`
- * hoist them.
+ * follow the switch and the seed; the Theme colour card appears 4dp under the switch while
+ * Material You is off, with its preset swatches and hex field reporting their seed once. The
+ * mode, the switch and the seed are stateful, the way the shell and `MainActivity` hoist them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h915dp-xxhdpi")
@@ -77,6 +86,8 @@ class AppearanceScreenTest {
     private val mode = mutableStateOf(ThemeMode.System)
     private val materialYouEnabled = mutableStateOf(true)
     private val recordedMaterialYou = mutableListOf<Boolean>()
+    private val themeColour = mutableStateOf(DefaultThemeColour)
+    private val recordedThemeColours = mutableListOf<Int>()
     private val haptics = RecordingHaptics()
 
     private var density = 1f
@@ -132,6 +143,11 @@ class AppearanceScreenTest {
                             recordedMaterialYou += it
                             materialYouEnabled.value = it
                         },
+                        themeColour = themeColour.value,
+                        onThemeColourChange = {
+                            recordedThemeColours += it
+                            themeColour.value = it
+                        },
                         onBack = {},
                     )
                 }
@@ -147,12 +163,17 @@ class AppearanceScreenTest {
     private fun showMenu(
         selected: ThemeMode = ThemeMode.System,
         materialYou: Boolean = true,
+        themeColour: Int = DefaultThemeColour,
     ) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
                 density = LocalDensity.current.density
                 scheme = MaterialTheme.colorScheme
-                darkSwatch = appColorScheme(dark = true, materialYou = materialYou).surface
+                darkSwatch = appColorScheme(
+                    dark = true,
+                    materialYou = materialYou,
+                    themeColour = themeColour,
+                ).surface
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -168,6 +189,7 @@ class AppearanceScreenTest {
                             selected = selected,
                             onSelect = {},
                             materialYou = materialYou,
+                            themeColour = themeColour,
                         )
                     }
                 }
@@ -175,6 +197,32 @@ class AppearanceScreenTest {
         }
         compose.waitForIdle()
     }
+
+    /** The card's only text field: the hex field, found by its set-text action. */
+    private fun fieldText(): String =
+        compose.onNode(hasSetTextAction())
+            .fetchSemanticsNode()
+            .config[SemanticsProperties.EditableText]
+            .text
+
+    /** Replaces the field's text through its own semantics action, the way typing lands. */
+    private fun type(text: String) {
+        compose.onNode(hasSetTextAction())
+            .performSemanticsAction(SemanticsActions.SetText) { setText ->
+                setText(AnnotatedString(text))
+            }
+        compose.waitForIdle()
+    }
+
+    /** The generator the resolver must match: materialkolor at the app's fixed configuration. */
+    private fun generated(seed: Int, dark: Boolean): ColorScheme =
+        dynamicColorScheme(
+            seedColor = Color(seed),
+            isDark = dark,
+            style = PaletteStyle.TonalSpot,
+            contrastLevel = 0.0,
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+        )
 
     @Test
     fun `the Theme label sits 33dp under the page title`() {
@@ -249,30 +297,33 @@ class AppearanceScreenTest {
     }
 
     @Test
-    fun `with Material You off the scheme is the stock baseline`() {
+    fun `with Material You off the scheme is generated from the seed`() {
+        val seed = 0xFF006A6A.toInt()
         var lightComposed: ColorScheme? = null
         var darkComposed: ColorScheme? = null
         var lightOff: ColorScheme? = null
         var darkOff: ColorScheme? = null
         compose.setContent {
-            LiftingHubTheme(darkTheme = false, materialYou = false) {
+            LiftingHubTheme(darkTheme = false, materialYou = false, themeColour = seed) {
                 lightComposed = MaterialTheme.colorScheme
             }
-            LiftingHubTheme(darkTheme = true, materialYou = false) {
+            LiftingHubTheme(darkTheme = true, materialYou = false, themeColour = seed) {
                 darkComposed = MaterialTheme.colorScheme
             }
-            lightOff = appColorScheme(dark = false, materialYou = false)
-            darkOff = appColorScheme(dark = true, materialYou = false)
+            lightOff = appColorScheme(dark = false, materialYou = false, themeColour = seed)
+            darkOff = appColorScheme(dark = true, materialYou = false, themeColour = seed)
         }
         compose.waitForIdle()
 
+        val expectedLight = generated(seed, dark = false)
+        val expectedDark = generated(seed, dark = true)
         listOf(lightComposed!!, lightOff!!).forEach { scheme ->
-            assertEquals(lightColorScheme().primary, scheme.primary)
-            assertEquals(lightColorScheme().surface, scheme.surface)
+            assertEquals(expectedLight.primary, scheme.primary)
+            assertEquals(expectedLight.surface, scheme.surface)
         }
         listOf(darkComposed!!, darkOff!!).forEach { scheme ->
-            assertEquals(darkColorScheme().primary, scheme.primary)
-            assertEquals(darkColorScheme().surface, scheme.surface)
+            assertEquals(expectedDark.primary, scheme.primary)
+            assertEquals(expectedDark.surface, scheme.surface)
         }
     }
 
@@ -332,19 +383,130 @@ class AppearanceScreenTest {
     }
 
     @Test
-    fun `with Material You off the Dark swatch paints the baseline dark surface`() {
-        showMenu(materialYou = false)
+    fun `with Material You off the Dark swatch paints the generated dark surface`() {
+        val seed = 0xFF006A6A.toInt()
+        showMenu(materialYou = false, themeColour = seed)
         val shot = pixels()
 
-        assertEquals(darkColorScheme().surface, darkSwatch)
+        val expected = generated(seed, dark = true).surface
+        assertEquals(expected, darkSwatch)
         val dark = compose.onNode(hasText(label(R.string.theme_mode_dark)) and isSelectable())
             .fetchSemanticsNode().boundsInRoot
         val x = (dark.left + px(16f + 36f)).toInt()
         val y = (dark.top + px(6f + 16f)).toInt()
         assertEquals(
-            "the Dark swatch paints the baseline dark surface",
-            darkColorScheme().surface.toArgb(),
+            "the Dark swatch paints the generated dark surface",
+            expected.toArgb(),
             shot[x, y].toArgb(),
+        )
+    }
+
+    @Test
+    fun `the Theme colour card is absent while Material You is on`() {
+        show()
+
+        compose.onNodeWithText(label(R.string.settings_theme_colour)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.settings_theme_colour_detail), useUnmergedTree = true)
+            .assertDoesNotExist()
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the Theme colour card sits 4dp under the switch while Material You is off`() {
+        show()
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+
+        compose.onNodeWithText(label(R.string.settings_theme_colour)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.settings_theme_colour_detail), useUnmergedTree = true)
+            .assertIsDisplayed()
+        val switch = compose
+            .onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText(label(R.string.settings_theme_colour))
+            .fetchSemanticsNode().boundsInRoot
+        // The card pads its content Spacing.sm (16dp) vertically, so the title's top is 16dp
+        // below the card's top.
+        assertEquals(
+            "the card's top sits 4dp under the switch's bottom",
+            px(4f),
+            title.top - px(16f) - switch.bottom,
+            px(0.75f),
+        )
+
+        compose.runOnIdle { materialYouEnabled.value = true }
+        compose.waitForIdle()
+        compose.onNodeWithText(label(R.string.settings_theme_colour)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `tapping Teal reports its seed once, selects it and ticks once`() {
+        show()
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+
+        val names = listOf(
+            R.string.theme_colour_purple,
+            R.string.theme_colour_teal,
+            R.string.theme_colour_green,
+            R.string.theme_colour_rose,
+            R.string.theme_colour_red,
+            R.string.theme_colour_gold,
+        )
+        compose.onNodeWithContentDescription(label(R.string.theme_colour_purple))
+            .assertIsSelected()
+        names.drop(1).forEach { id ->
+            compose.onNodeWithContentDescription(label(id)).assertIsNotSelected()
+        }
+
+        compose.onNodeWithContentDescription(label(R.string.theme_colour_teal)).performClick()
+        compose.waitForIdle()
+
+        assertEquals("Teal reports its ARGB once", listOf(0xFF006A6A.toInt()), recordedThemeColours)
+        assertEquals("the tap ticks once", listOf(AppHaptic.Tap), haptics.performed)
+        compose.onNodeWithContentDescription(label(R.string.theme_colour_teal)).assertIsSelected()
+        (names - R.string.theme_colour_teal).forEach { id ->
+            compose.onNodeWithContentDescription(label(id)).assertIsNotSelected()
+        }
+        assertEquals("the hex field follows the selection", "006A6A", fieldText())
+    }
+
+    @Test
+    fun `a six-digit hex reports its colour while a short value reports nothing`() {
+        show()
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+        assertEquals("the field starts on the handed seed", "6750A4", fieldText())
+
+        type("006A6A")
+        assertEquals(
+            "a complete hex reports its colour once",
+            listOf(0xFF006A6A.toInt()),
+            recordedThemeColours,
+        )
+        assertEquals("the field keeps the six digits", "006A6A", fieldText())
+
+        type("006A")
+        assertEquals(
+            "a short value reports nothing",
+            listOf(0xFF006A6A.toInt()),
+            recordedThemeColours,
+        )
+        assertEquals("the short value stays in the field", "006A", fieldText())
+    }
+
+    @Test
+    fun `the hex field uppercases and filters to six hex digits`() {
+        show()
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+
+        type("00-6a6a9")
+        assertEquals("only the first six hex digits remain, uppercased", "006A6A", fieldText())
+        assertEquals(
+            "the filtered value reports its colour once",
+            listOf(0xFF006A6A.toInt()),
+            recordedThemeColours,
         )
     }
 

@@ -14,6 +14,7 @@ against.
 | `DESIGN.md` | The design system. |
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/theme/ThemeMode.kt` | The one setting's three values, `System`, `Light` and `Dark`, and the scheme each resolves to. |
+| `ui/theme/ThemeColour.kt` | The six preset seeds, the default `#6750A4`, and the six-digit hex parse the Theme colour card uses. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
 | `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it, which collapses into the 64dp bar and tints to `surfaceContainer` as the page scrolls. |
 | `ui/components/SettingsRow.kt` | The settings row: one 72dp card of a segmented group on `surfaceContainer`, its `first`/`last` slot rounding the group's ends and seaming where a neighbour follows, with an optional leading glyph, description and trailing slot; a tap ticks `AppHaptic.Tap`, and a held card rounds every corner and lifts one container step. |
@@ -30,7 +31,7 @@ against.
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
-| `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section with its Theme mode row, whose menu switches the whole scheme, and, on Android 12 and up, the Material You switch under it, which keeps the wallpaper-generated colours or drops to the stock baseline palette. |
+| `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section with its Theme mode row, whose menu switches the whole scheme, the Material You switch under it on every Android version, which keeps the wallpaper-generated colours or generates the scheme from the chosen seed, and, while Material You is off, the Theme colour card under the switch with its six preset swatches and hex field. |
 | `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
 | `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that opens the App update details page, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
 | `ui/screens/UpdateDetailsScreen.kt` | The App update details page: the status headline, a two-tier tile stack — the installed or pending version over the last check's time or the release's day and asset size — the release's notes under their label, and one pinned control that checks, downloads, cancels, installs, asks for the install permission or retries the failed step, with the download's progress and any failure sentence above it. |
@@ -40,12 +41,12 @@ against.
 | `ui/update/UpdateInstallReceiver.kt` | The non-exported install status receiver: relays the system's confirm intent, records success or a failure's status-to-sentence mapping in the shell-observed in-memory report. |
 | `update/UpdateInstallReceiver.kt` | The manifest's `.update.UpdateInstallReceiver`: a one-line subclass of the `ui/update` receiver so the authorized manifest entry resolves. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
-| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and five keys, `theme_mode`, `material_you`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
+| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and six keys, `theme_mode`, `material_you`, `theme_colour`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
 
-Colour is generated at runtime, from the wallpaper on Android 12 and up and from the baseline
-tonal scheme below that. The Appearance screen's Material You switch, shown on Android 12 and
-up and on by default, chooses between the wallpaper-generated scheme and the baseline palette.
-Swapping in `materialkolor` later replaces `ui/theme/Colour.kt` and nothing else.
+Colour is generated at runtime from a seed by `materialkolor` on every Android version — TonalSpot,
+SPEC_2025, contrast 0.0. The platform wallpaper scheme is read only while Material You is on at
+Android 12 and up; below 12 with Material You on, and everywhere with it off, the scheme is
+generated from a seed: the default `#6750A4` or the Theme colour chosen in Appearance.
 
 ## Flow
 
@@ -60,9 +61,11 @@ it: the card plays its entrance backwards, fading out and shrinking to 0.95, and
 only when that motion ends. Its Settings row pushes the Settings hub over the tabs, which hides the
 top bar and the bar; the hub's Appearance row opens Appearance, whose Theme mode row switches the
 scheme at once — Light, Dark or System — and the choice is stored, so the app comes back to it on
-the next launch; the Material You switch under it, on Android 12 and up, keeps the wallpaper's
-generated palette or, turned off, drops to the stock baseline, stored the same way. The hub's
-search field filters both sections by title and description as you type; when nothing matches,
+the next launch; the Material You switch under it, shown on every Android version, keeps the
+wallpaper's generated palette or, turned off, reveals the Theme colour card under the switch and
+generates the palette from the chosen seed at once — six preset swatches or a hex field — stored
+the same way. The hub's search field filters both sections by title and description as you type;
+when nothing matches,
 the page says "No settings match" in place of the labels and rows.
 Below Interface the hub's Application & about section leads with the App update row, which opens
 the Updates screen: the status row opens the App update details page and carries the answer in its
@@ -98,6 +101,9 @@ Needs JDK 17 or newer and the Android SDK with platform 37 installed.
   deliberately absent; AGP 9 refuses to apply it.
 - **material3 1.5.0**. First release where `MaterialExpressiveTheme` and
   `MotionScheme.expressive()` are public API. In 1.4.0 they are internal.
+- **materialkolor 4.0.5**. Generates the app's colour schemes from a seed on every Android
+  version; 4.0.5 is the newest line that compiles on the project's Kotlin 2.2 toolchain (6.1.0
+  requires Kotlin 2.4.21).
 - **Compose BOM 2026.09.00** (Compose 1.12.1), not the newest. material3 1.5.0 needs Compose
   1.12, and Compose 1.13 requires compileSdk 37.1 while this machine has 37.0.
 - **buildToolsVersion 36.0.0** because that is what is installed. Delete the line after an SDK
@@ -106,9 +112,10 @@ Needs JDK 17 or newer and the Android SDK with platform 37 installed.
 ## State
 
 The session lives in `rememberSaveable` with a list saver, so it survives rotation and process
-death restore. It is not written to disk: a cold start from the launcher begins empty. Five
+death restore. It is not written to disk: a cold start from the launcher begins empty. Six
 preferences are stored, in the private `preferences` store: `theme_mode`, `material_you` (on by
-default, and the Appearance switch that shows it on Android 12 and up), the updates screen's
+default, and the Appearance switch that shows it on every Android version), `theme_colour` (the
+ARGB seed used while Material You is off, default `#6750A4`), the updates screen's
 `update_auto_check` and `update_dev_builds`, and `update_last_check`, the moment a check last
 settled with a release payload (0 when none has, and left alone by a failed check). The check
 itself is not: the loaded releases, the live state, the hour's timestamp, the download's state,

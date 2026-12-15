@@ -3,18 +3,21 @@ package com.liftinghub.data
 import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.liftinghub.ui.appVersionName
+import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.ThemeMode
 
 /**
- * The app's stored preferences. One private store and five keys: the theme mode, whether the
- * scheme follows the wallpaper's generated colours, whether the Updates screen checks for a
- * release when it opens, whether that check follows pre-releases, and when the last check
- * settled with a release payload. Nothing else is written to disk.
+ * The app's stored preferences. One private store and six keys: the theme mode, whether the
+ * scheme follows the wallpaper's generated colours, the seed that generates the scheme while it
+ * does not, whether the Updates screen checks for a release when it opens, whether that check
+ * follows pre-releases, and when the last check settled with a release payload. Nothing else is
+ * written to disk.
  */
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     private val state = mutableStateOf(readThemeMode())
     private val materialYouState = mutableStateOf(readBoolean("material_you", true))
+    private val themeColourState = mutableStateOf(readInt("theme_colour", DefaultThemeColour))
     private val autoCheckState = mutableStateOf(readBoolean("update_auto_check", false))
     private val devBuildsState = mutableStateOf(
         readBoolean("update_dev_builds", devBuildsByDefault(context)),
@@ -39,6 +42,16 @@ class Preferences(context: Context) {
     fun setMaterialYou(enabled: Boolean) {
         materialYouState.value = enabled
         store.edit().putBoolean("material_you", enabled).apply()
+    }
+
+    /** The seed the scheme generates from while Material You is off, as state. */
+    val themeColour: Int
+        get() = themeColourState.value
+
+    /** Applies [colour] at once and remembers it. Every write comes through here. */
+    fun setThemeColour(colour: Int) {
+        themeColourState.value = colour
+        store.edit().putInt("theme_colour", colour).apply()
     }
 
     /** Whether the Updates screen checks as it opens, as state. */
@@ -86,6 +99,9 @@ class Preferences(context: Context) {
      */
     private fun readBoolean(key: String, default: Boolean): Boolean =
         store.all[key] as? Boolean ?: default
+
+    /** The same tolerance as [readBoolean]: a missing or wrongly typed seed reads as [default]. */
+    private fun readInt(key: String, default: Int): Int = store.all[key] as? Int ?: default
 
     /** The same tolerance as [readBoolean]: a missing or wrongly typed stamp reads as 0. */
     private fun readLong(key: String): Long = store.all[key] as? Long ?: 0L

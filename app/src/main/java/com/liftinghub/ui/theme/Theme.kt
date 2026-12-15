@@ -14,10 +14,11 @@ import androidx.compose.runtime.Composable
 fun LiftingHubTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     materialYou: Boolean = true,
+    themeColour: Int = DefaultThemeColour,
     content: @Composable () -> Unit,
 ) {
     MaterialExpressiveTheme(
-        colorScheme = appColorScheme(darkTheme, materialYou),
+        colorScheme = appColorScheme(darkTheme, materialYou, themeColour),
         motionScheme = AppMotion,
         shapes = AppShapes,
         typography = AppTypography,

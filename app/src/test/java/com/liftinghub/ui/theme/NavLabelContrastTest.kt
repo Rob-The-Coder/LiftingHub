@@ -1,8 +1,6 @@
 package com.liftinghub.ui.theme
 
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertTrue
@@ -11,18 +9,19 @@ import org.junit.Test
 /**
  * The selected nav label sits on the page, not inside the capsule, so DESIGN §2.3's
  * `onSecondaryContainer` / `secondaryContainer` row does not cover it. This pins the pair the
- * label actually paints on: `onSecondaryContainer` over `surface`.
+ * label actually paints on: `onSecondaryContainer` over `surface`, on the generated default-seed
+ * schemes the app now paints.
  */
 class NavLabelContrastTest {
 
     @Test
     fun `light label reads on the page`() {
-        assertLegible("light", lightColorScheme())
+        assertLegible("light", generatedColorScheme(DefaultThemeColour, dark = false))
     }
 
     @Test
     fun `dark label reads on the page`() {
-        assertLegible("dark", darkColorScheme())
+        assertLegible("dark", generatedColorScheme(DefaultThemeColour, dark = true))
     }
 
     private fun assertLegible(mode: String, scheme: ColorScheme) {
