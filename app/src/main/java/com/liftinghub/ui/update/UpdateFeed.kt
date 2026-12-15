@@ -16,11 +16,11 @@ private const val RELEASES_URL =
     "https://api.github.com/repos/Rob-The-Coder/LiftingHub/releases?per_page=50"
 
 /** The API refuses a request with no agent, so one is named explicitly. */
-private const val USER_AGENT = "LiftingHub"
+internal const val USER_AGENT = "LiftingHub"
 
 /** Short explicit socket limits: a fetch that cannot complete reports its failure, never a wait. */
-private const val CONNECT_TIMEOUT_MS = 3_000
-private const val READ_TIMEOUT_MS = 3_000
+internal const val CONNECT_TIMEOUT_MS = 3_000
+internal const val READ_TIMEOUT_MS = 3_000
 
 /**
  * One published release as the list renders it: the tag without its one leading `v`, the notes
