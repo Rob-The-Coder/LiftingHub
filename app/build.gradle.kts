@@ -59,6 +59,10 @@ dependencies {
     // DESIGN §1: material3 1.5.0 is the first release that ships Expressive as public API.
     implementation("androidx.compose.material3:material3:1.5.0")
 
+    // DESIGN §1: colour schemes are generated from a seed with materialkolor.
+    // 4.0.5 is the newest line that compiles on the project's Kotlin 2.2 toolchain.
+    implementation("com.materialkolor:material-kolor:4.0.5")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
