@@ -38,6 +38,28 @@ class PreferencesTest {
     }
 
     @Test
+    fun `a fresh instance reads Material You on`() {
+        assertTrue(Preferences(context).materialYou)
+    }
+
+    @Test
+    fun `turning Material You off reads back, stores one key and outlives the instance`() {
+        val preferences = Preferences(context)
+        preferences.setMaterialYou(false)
+
+        assertFalse(preferences.materialYou)
+        assertEquals(mapOf("material_you" to false), store.all)
+        assertFalse(Preferences(context).materialYou)
+    }
+
+    @Test
+    fun `a wrongly typed Material You value reads the default and never throws`() {
+        store.edit().putString("material_you", "yes").commit()
+
+        assertTrue(Preferences(context).materialYou)
+    }
+
+    @Test
     fun `a written mode reads back, stores one key and outlives the instance`() {
         val preferences = Preferences(context)
         preferences.setThemeMode(ThemeMode.Dark)

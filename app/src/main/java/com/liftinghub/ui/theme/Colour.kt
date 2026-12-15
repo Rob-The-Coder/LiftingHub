@@ -18,12 +18,18 @@ import androidx.compose.ui.platform.LocalContext
  * baseline tonal scheme stands in; swapping in materialkolor later replaces this function
  * and nothing else.
  *
+ * With [materialYou] off the baseline tonal scheme is used in both modes on every API level;
+ * it defaults on so every existing call site keeps today's selection.
+ *
  * Role usage is decided once in DESIGN §2.2 and read from the scheme at call sites.
  */
 @Composable
-internal fun appColorScheme(dark: Boolean = isSystemInDarkTheme()): ColorScheme {
+internal fun appColorScheme(
+    dark: Boolean = isSystemInDarkTheme(),
+    materialYou: Boolean = true,
+): ColorScheme {
     val context = LocalContext.current
-    val dynamic = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dynamic = materialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     return when {
         dynamic && dark -> dynamicDarkColorScheme(context)

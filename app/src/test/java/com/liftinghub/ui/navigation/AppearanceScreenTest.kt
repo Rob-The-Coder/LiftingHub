@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,11 +25,14 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -52,9 +59,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Pins the Appearance row menu: it opens on the row tap, reports the choice once, ticks once per
- * choice, closes itself, and the row shows the value it was handed back. The mode is stateful,
- * the way the shell and `MainActivity` hoist it.
+ * Pins the Appearance screen: the mode menu opens on the row tap, reports the choice once, ticks
+ * once per choice, closes itself, and the row shows the value it was handed back; the Material
+ * You switch sits 4dp under it, reports once and ticks once, and the scheme and menu swatches
+ * follow the switch. The mode and the switch are stateful, the way the shell and `MainActivity`
+ * hoist them.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h915dp-xxhdpi")
@@ -66,6 +75,8 @@ class AppearanceScreenTest {
 
     private val recorded = mutableListOf<ThemeMode>()
     private val mode = mutableStateOf(ThemeMode.System)
+    private val materialYouEnabled = mutableStateOf(true)
+    private val recordedMaterialYou = mutableListOf<Boolean>()
     private val haptics = RecordingHaptics()
 
     private var density = 1f
@@ -116,6 +127,11 @@ class AppearanceScreenTest {
                             recorded += it
                             mode.value = it
                         },
+                        materialYou = materialYouEnabled.value,
+                        onMaterialYouChange = {
+                            recordedMaterialYou += it
+                            materialYouEnabled.value = it
+                        },
                         onBack = {},
                     )
                 }
@@ -128,12 +144,15 @@ class AppearanceScreenTest {
      * The open menu's body on its own surface, the way the preview draws the state the popup
      * composes; the popup window itself is not where screen captures reach.
      */
-    private fun showMenu(selected: ThemeMode = ThemeMode.System) {
+    private fun showMenu(
+        selected: ThemeMode = ThemeMode.System,
+        materialYou: Boolean = true,
+    ) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
                 density = LocalDensity.current.density
                 scheme = MaterialTheme.colorScheme
-                darkSwatch = appColorScheme(dark = true).surface
+                darkSwatch = appColorScheme(dark = true, materialYou = materialYou).surface
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -145,7 +164,11 @@ class AppearanceScreenTest {
                         shape = AppShapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                     ) {
-                        ThemeModeMenuContent(selected = selected, onSelect = {})
+                        ThemeModeMenuContent(
+                            selected = selected,
+                            onSelect = {},
+                            materialYou = materialYou,
+                        )
                     }
                 }
             }
@@ -175,6 +198,113 @@ class AppearanceScreenTest {
     }
 
     @Test
+    fun `the Material You row sits 4dp under Theme mode`() {
+        show()
+
+        val themeMode = compose.onNode(hasText(label(R.string.settings_theme_mode)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        val materialYou = compose
+            .onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the two cards are 4dp apart",
+            px(4f),
+            materialYou.top - themeMode.bottom,
+            px(0.75f),
+        )
+        assertEquals("the Material You row keeps its 72dp", px(72f), materialYou.height, px(0.75f))
+        compose.onNodeWithText(label(R.string.settings_material_you_detail), useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping the Material You row reports once and ticks once`() {
+        show()
+
+        compose.onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .performClick()
+        compose.waitForIdle()
+
+        assertEquals("the flip is reported once", listOf(false), recordedMaterialYou)
+        assertEquals("the tap ticks once", listOf(AppHaptic.Tap), haptics.performed)
+        compose.onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .assertIsOff()
+    }
+
+    @Test
+    fun `the Material You row shows the state it was handed`() {
+        show()
+        compose.onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .assertIsOn()
+
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+        compose.onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .assertIsOff()
+
+        compose.runOnIdle { materialYouEnabled.value = true }
+        compose.waitForIdle()
+        compose.onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .assertIsOn()
+    }
+
+    @Test
+    fun `with Material You off the scheme is the stock baseline`() {
+        var lightComposed: ColorScheme? = null
+        var darkComposed: ColorScheme? = null
+        var lightOff: ColorScheme? = null
+        var darkOff: ColorScheme? = null
+        compose.setContent {
+            LiftingHubTheme(darkTheme = false, materialYou = false) {
+                lightComposed = MaterialTheme.colorScheme
+            }
+            LiftingHubTheme(darkTheme = true, materialYou = false) {
+                darkComposed = MaterialTheme.colorScheme
+            }
+            lightOff = appColorScheme(dark = false, materialYou = false)
+            darkOff = appColorScheme(dark = true, materialYou = false)
+        }
+        compose.waitForIdle()
+
+        listOf(lightComposed!!, lightOff!!).forEach { scheme ->
+            assertEquals(lightColorScheme().primary, scheme.primary)
+            assertEquals(lightColorScheme().surface, scheme.surface)
+        }
+        listOf(darkComposed!!, darkOff!!).forEach { scheme ->
+            assertEquals(darkColorScheme().primary, scheme.primary)
+            assertEquals(darkColorScheme().surface, scheme.surface)
+        }
+    }
+
+    @Test
+    fun `with Material You on the default scheme keeps the platform selection`() {
+        var lightComposed: ColorScheme? = null
+        var darkComposed: ColorScheme? = null
+        var lightDefault: ColorScheme? = null
+        var darkDefault: ColorScheme? = null
+        compose.setContent {
+            LiftingHubTheme(darkTheme = false) {
+                lightComposed = MaterialTheme.colorScheme
+            }
+            LiftingHubTheme(darkTheme = true) {
+                darkComposed = MaterialTheme.colorScheme
+            }
+            lightDefault = appColorScheme(dark = false)
+            darkDefault = appColorScheme(dark = true)
+        }
+        compose.waitForIdle()
+
+        listOf(dynamicLightColorScheme(compose.activity), lightDefault!!).forEach { expected ->
+            assertEquals(expected.primary, lightComposed!!.primary)
+            assertEquals(expected.surface, lightComposed!!.surface)
+        }
+        listOf(dynamicDarkColorScheme(compose.activity), darkDefault!!).forEach { expected ->
+            assertEquals(expected.primary, darkComposed!!.primary)
+            assertEquals(expected.surface, darkComposed!!.surface)
+        }
+    }
+
+    @Test
     fun `the menu swatch wears an 8dp corner`() {
         showMenu()
         val shot = pixels()
@@ -198,6 +328,23 @@ class AppearanceScreenTest {
             px(56f),
             (painted.last() - painted.first() + 1).toFloat(),
             px(1f),
+        )
+    }
+
+    @Test
+    fun `with Material You off the Dark swatch paints the baseline dark surface`() {
+        showMenu(materialYou = false)
+        val shot = pixels()
+
+        assertEquals(darkColorScheme().surface, darkSwatch)
+        val dark = compose.onNode(hasText(label(R.string.theme_mode_dark)) and isSelectable())
+            .fetchSemanticsNode().boundsInRoot
+        val x = (dark.left + px(16f + 36f)).toInt()
+        val y = (dark.top + px(6f + 16f)).toInt()
+        assertEquals(
+            "the Dark swatch paints the baseline dark surface",
+            darkColorScheme().surface.toArgb(),
+            shot[x, y].toArgb(),
         )
     }
 

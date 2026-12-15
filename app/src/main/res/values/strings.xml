@@ -39,6 +39,8 @@
     <string name="info_licence">Free software under the GNU General Public License v3.0.</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_mode">Theme mode</string>
+    <string name="settings_material_you">Material You</string>
+    <string name="settings_material_you_detail">Use a generated Material color scheme</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
