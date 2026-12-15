@@ -52,12 +52,21 @@ ui/screens/             // screens compose primitives; they never invent sizes
 | --- | --- |
 | Default seed | `#6750A4` |
 | Fallback seed (nothing usable) | `#4285F4` |
+| Material You | On by default: the palette follows the wallpaper on Android 12+; off generates from the Theme colour |
+| Theme colour | Seed used while Material You is off, chosen in Appearance from six presets or a hex value; default `#6750A4` |
 | Palette style default | `TonalSpot`, from 8: TonalSpot, Vibrant, Expressive, Rainbow, FruitSalad, Monochrome, Neutral, Content |
 | Spec | `SPEC_2025`, contrast level 0.0 default, `0..1` from system contrast |
 | Modes | light, dark, pure black (AMOLED) |
 
 The scheme is **generated, never hand-written**. If the seed comes from user content, generate per
 item and validate (§2.3).
+
+With Material You on, Android 12+ reads the platform wallpaper scheme when the palette style is
+`TonalSpot` and generates from the wallpaper's accent colour for every other style; below 12 it
+generates from the default seed. With Material You off, the scheme generates from the Theme colour at
+the chosen style on every API level. The Material You switch and the Palette style row sit in
+Appearance on every API level, and the Theme colour row appears directly under the switch only while
+Material You is off.
 
 ### 2.2 Role usage — decide once
 
