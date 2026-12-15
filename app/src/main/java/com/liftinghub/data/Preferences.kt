@@ -4,20 +4,22 @@ import android.content.Context
 import androidx.compose.runtime.mutableStateOf
 import com.liftinghub.ui.appVersionName
 import com.liftinghub.ui.theme.DefaultThemeColour
+import com.liftinghub.ui.theme.PaletteStyleOption
 import com.liftinghub.ui.theme.ThemeMode
 
 /**
- * The app's stored preferences. One private store and six keys: the theme mode, whether the
+ * The app's stored preferences. One private store and seven keys: the theme mode, whether the
  * scheme follows the wallpaper's generated colours, the seed that generates the scheme while it
- * does not, whether the Updates screen checks for a release when it opens, whether that check
- * follows pre-releases, and when the last check settled with a release payload. Nothing else is
- * written to disk.
+ * does not, the style the generated scheme is shaped by, whether the Updates screen checks for a
+ * release when it opens, whether that check follows pre-releases, and when the last check settled
+ * with a release payload. Nothing else is written to disk.
  */
 class Preferences(context: Context) {
     private val store = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     private val state = mutableStateOf(readThemeMode())
     private val materialYouState = mutableStateOf(readBoolean("material_you", true))
     private val themeColourState = mutableStateOf(readInt("theme_colour", DefaultThemeColour))
+    private val paletteStyleState = mutableStateOf(readPaletteStyle())
     private val autoCheckState = mutableStateOf(readBoolean("update_auto_check", false))
     private val devBuildsState = mutableStateOf(
         readBoolean("update_dev_builds", devBuildsByDefault(context)),
@@ -52,6 +54,16 @@ class Preferences(context: Context) {
     fun setThemeColour(colour: Int) {
         themeColourState.value = colour
         store.edit().putInt("theme_colour", colour).apply()
+    }
+
+    /** The style the generated scheme is shaped by, as state. */
+    val paletteStyle: PaletteStyleOption
+        get() = paletteStyleState.value
+
+    /** Applies [style] at once and remembers it. Every write comes through here. */
+    fun setPaletteStyle(style: PaletteStyleOption) {
+        paletteStyleState.value = style
+        store.edit().putString("palette_style", style.name).apply()
     }
 
     /** Whether the Updates screen checks as it opens, as state. */
@@ -91,6 +103,15 @@ class Preferences(context: Context) {
     private fun readThemeMode(): ThemeMode {
         val name = store.getString("theme_mode", null)
         return ThemeMode.entries.firstOrNull { it.name == name } ?: ThemeMode.System
+    }
+
+    /**
+     * A missing or unknown stored name reads as [PaletteStyleOption.TonalSpot] and never throws.
+     */
+    private fun readPaletteStyle(): PaletteStyleOption {
+        val name = store.getString("palette_style", null)
+        return PaletteStyleOption.entries.firstOrNull { it.name == name }
+            ?: PaletteStyleOption.TonalSpot
     }
 
     /**

@@ -19,13 +19,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             // The stored preferences. The whole scheme is built from the theme mode, the
-            // Material You choice and the theme colour seed at the root, so a change swaps it
-            // at once instead of interpolating it.
+            // Material You choice, the theme colour seed and the palette style at the root, so
+            // a change swaps it at once instead of interpolating it.
             val preferences = remember { Preferences(applicationContext) }
             LiftingHubTheme(
                 darkTheme = preferences.themeMode.isDark(isSystemInDarkTheme()),
                 materialYou = preferences.materialYou,
                 themeColour = preferences.themeColour,
+                paletteStyle = preferences.paletteStyle,
             ) {
                 AppHapticsProvider {
                     LiftingShell(
@@ -35,6 +36,8 @@ class MainActivity : ComponentActivity() {
                         onMaterialYouChange = preferences::setMaterialYou,
                         themeColour = preferences.themeColour,
                         onThemeColourChange = preferences::setThemeColour,
+                        paletteStyle = preferences.paletteStyle,
+                        onPaletteStyleChange = preferences::setPaletteStyle,
                         updateAutoCheck = preferences.updateAutoCheck,
                         onUpdateAutoCheckChange = preferences::setUpdateAutoCheck,
                         updateDevBuilds = preferences.updateDevBuilds,

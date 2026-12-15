@@ -2,6 +2,7 @@ package com.liftinghub.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.liftinghub.ui.theme.PaletteStyleOption
 import com.liftinghub.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +63,28 @@ class PreferencesTest {
         store.edit().putString("theme_colour", "teal").commit()
 
         assertEquals(0xFF6750A4.toInt(), Preferences(context).themeColour)
+    }
+
+    @Test
+    fun `a fresh instance reads Tonal spot`() {
+        assertEquals(PaletteStyleOption.TonalSpot, Preferences(context).paletteStyle)
+    }
+
+    @Test
+    fun `a written palette style reads back, stores one key and outlives the instance`() {
+        val preferences = Preferences(context)
+        preferences.setPaletteStyle(PaletteStyleOption.Expressive)
+
+        assertEquals(PaletteStyleOption.Expressive, preferences.paletteStyle)
+        assertEquals(mapOf("palette_style" to "Expressive"), store.all)
+        assertEquals(PaletteStyleOption.Expressive, Preferences(context).paletteStyle)
+    }
+
+    @Test
+    fun `an unknown stored palette style name reads Tonal spot`() {
+        store.edit().putString("palette_style", "Fidelity").commit()
+
+        assertEquals(PaletteStyleOption.TonalSpot, Preferences(context).paletteStyle)
     }
 
     @Test

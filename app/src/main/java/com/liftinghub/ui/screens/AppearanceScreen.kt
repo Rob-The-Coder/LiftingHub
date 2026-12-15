@@ -62,6 +62,7 @@ import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
+import com.liftinghub.ui.theme.PaletteStyleOption
 import com.liftinghub.ui.theme.Spacing
 import com.liftinghub.ui.theme.ThemeColourPreset
 import com.liftinghub.ui.theme.ThemeMode
@@ -74,11 +75,12 @@ import com.liftinghub.ui.theme.themeColourHex
 /**
  * DESIGN §11 and §10.1, the Appearance screen: the detail header, the Theme section, and its
  * Theme mode row, whose trailing edge opens the mode menu, the Material You switch directly under
- * it, and, while Material You is off, the Theme colour card under the switch with its preset
- * swatches and hex field. The mode, the switch and the seed are hoisted: the screen renders
- * [themeMode], [materialYou] and [themeColour] and reports through [onThemeModeChange],
- * [onMaterialYouChange] and [onThemeColourChange], so a new value shows the moment it is passed
- * back.
+ * it, the Theme colour card under the switch while Material You is off with its preset swatches
+ * and hex field, and the Palette style row closing the group with its menu of the eight styles.
+ * The mode, the switch, the seed and the style are hoisted: the screen renders [themeMode],
+ * [materialYou], [themeColour] and [paletteStyle] and reports through [onThemeModeChange],
+ * [onMaterialYouChange], [onThemeColourChange] and [onPaletteStyleChange], so a new value shows
+ * the moment it is passed back.
  */
 @Composable
 fun AppearanceScreen(
@@ -88,10 +90,13 @@ fun AppearanceScreen(
     onMaterialYouChange: (Boolean) -> Unit,
     themeColour: Int,
     onThemeColourChange: (Int) -> Unit,
+    paletteStyle: PaletteStyleOption,
+    onPaletteStyleChange: (PaletteStyleOption) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var styleExpanded by remember { mutableStateOf(false) }
     val haptics = LocalAppHaptics.current
 
     val scrollState = rememberScrollState()
@@ -143,6 +148,7 @@ fun AppearanceScreen(
                                 selected = themeMode,
                                 materialYou = materialYou,
                                 themeColour = themeColour,
+                                paletteStyle = paletteStyle,
                                 onDismissRequest = { expanded = false },
                                 onSelect = { mode ->
                                     haptics.perform(AppHaptic.Tap)
@@ -157,16 +163,53 @@ fun AppearanceScreen(
                     title = stringResource(R.string.settings_material_you),
                     description = stringResource(R.string.settings_material_you_detail),
                     first = false,
-                    last = materialYou,
+                    last = false,
                     checked = materialYou,
                     onCheckedChange = onMaterialYouChange,
                 )
                 if (!materialYou) {
                     ThemeColourCard(
                         themeColour = themeColour,
+                        paletteStyle = paletteStyle,
                         onThemeColourChange = onThemeColourChange,
                     )
                 }
+                SettingsRow(
+                    title = stringResource(R.string.settings_palette_style),
+                    description = stringResource(R.string.settings_palette_style_detail),
+                    first = false,
+                    last = true,
+                    onClick = { styleExpanded = true },
+                    trailing = {
+                        // The menu anchors to the row trailing edge it opens from.
+                        Box {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = stringResource(paletteStyle.label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.width(Spacing.xs))
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(Metrics.iconSize),
+                                )
+                            }
+                            PaletteStyleMenu(
+                                expanded = styleExpanded,
+                                selected = paletteStyle,
+                                onDismissRequest = { styleExpanded = false },
+                                onSelect = { style ->
+                                    haptics.perform(AppHaptic.Tap)
+                                    styleExpanded = false
+                                    onPaletteStyleChange(style)
+                                },
+                            )
+                        }
+                    },
+                )
             }
         }
     }
@@ -182,6 +225,7 @@ private fun ThemeModeMenu(
     onSelect: (ThemeMode) -> Unit,
     materialYou: Boolean = true,
     themeColour: Int = DefaultThemeColour,
+    paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -196,6 +240,7 @@ private fun ThemeModeMenu(
             onSelect = onSelect,
             materialYou = materialYou,
             themeColour = themeColour,
+            paletteStyle = paletteStyle,
         )
     }
 }
@@ -211,6 +256,7 @@ internal fun ThemeModeMenuContent(
     modifier: Modifier = Modifier,
     materialYou: Boolean = true,
     themeColour: Int = DefaultThemeColour,
+    paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
 ) {
     Column(
         modifier = modifier.padding(Spacing.xxs),
@@ -223,6 +269,7 @@ internal fun ThemeModeMenuContent(
                 onClick = { onSelect(mode) },
                 materialYou = materialYou,
                 themeColour = themeColour,
+                paletteStyle = paletteStyle,
             )
         }
     }
@@ -241,6 +288,7 @@ private fun ThemeModeMenuItem(
     onClick: () -> Unit,
     materialYou: Boolean = true,
     themeColour: Int = DefaultThemeColour,
+    paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
 ) {
     Surface(
         shape = CircleShape,
@@ -278,7 +326,7 @@ private fun ThemeModeMenuItem(
                         modifier = Modifier
                             .size(Metrics.menuSwatchWidth, Metrics.menuSwatchHeight)
                             .background(
-                                mode.swatchColour(materialYou, themeColour),
+                                mode.swatchColour(materialYou, themeColour, paletteStyle),
                                 RoundedCornerShape(AppCorners.swatch),
                             ),
                     )
@@ -298,35 +346,149 @@ private fun ThemeModeMenuItem(
     }
 }
 
-/** The surface each mode paints under [materialYou] and [themeColour]: the light and dark schemes
- * for Light and Dark, the page for System, which follows whatever the theme is now. */
+/**
+ * The surface each mode paints under [materialYou], [themeColour] and [paletteStyle]: the light
+ * and dark schemes for Light and Dark, the page for System, which follows whatever the theme is
+ * now.
+ */
 @Composable
 private fun ThemeMode.swatchColour(
     materialYou: Boolean,
     themeColour: Int = DefaultThemeColour,
+    paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
 ): Color = when (this) {
     ThemeMode.System -> MaterialTheme.colorScheme.surface
     ThemeMode.Light -> appColorScheme(
         dark = false,
         materialYou = materialYou,
         themeColour = themeColour,
+        paletteStyle = paletteStyle,
     ).surface
     ThemeMode.Dark -> appColorScheme(
         dark = true,
         materialYou = materialYou,
         themeColour = themeColour,
+        paletteStyle = paletteStyle,
     ).surface
 }
 
+/** DESIGN §10.1: the menu on its 8dp floating shadow, separating by tier and shape alone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaletteStyleMenu(
+    expanded: Boolean,
+    selected: PaletteStyleOption,
+    onDismissRequest: () -> Unit,
+    onSelect: (PaletteStyleOption) -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = AppShapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = Metrics.menuTonalElevation,
+        shadowElevation = Metrics.pillShadow,
+    ) {
+        PaletteStyleMenuContent(
+            selected = selected,
+            onSelect = onSelect,
+        )
+    }
+}
+
 /**
- * DESIGN §2.1, §2.2, the Theme colour card: the Theme group's last row while Material You is off,
- * on `surfaceContainer` and holding the title and description, the row of six preset swatches
- * and the hex field. Every change reports its ARGB seed up; the swatches and the field follow the
- * hoisted [themeColour] back down.
+ * The menu body, so a preview can show the open state without the popup window and the tests can
+ * measure the items it composes.
+ */
+@Composable
+internal fun PaletteStyleMenuContent(
+    selected: PaletteStyleOption,
+    onSelect: (PaletteStyleOption) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(Spacing.xxs),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+        PaletteStyleOption.entries.forEach { option ->
+            PaletteStyleMenuItem(
+                option = option,
+                selected = option == selected,
+                onClick = { onSelect(option) },
+            )
+        }
+    }
+}
+
+/**
+ * One style in the menu. The selection is the full-radius `secondaryContainer` fill, the tick
+ * and the `selected` state a screen reader announces; every item keeps the tick's leading slot in
+ * both states, so the labels sit on one line and the tick starts where Theme mode's does.
+ */
+@Composable
+private fun PaletteStyleMenuItem(
+    option: PaletteStyleOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(Metrics.menuItemHeight)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.width(Metrics.iconSize),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(Metrics.iconSize),
+                    )
+                }
+            }
+            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                text = stringResource(option.label),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+    }
+}
+
+/**
+ * DESIGN §2.1, §2.2, the Theme colour card: the Theme group's row while Material You is off,
+ * seaming into the switch above and the Palette style row below, on `surfaceContainer` and
+ * holding the title and description, the row of six preset swatches and the hex field. Every
+ * change reports its ARGB seed up; the swatches and the field follow the hoisted [themeColour]
+ * back down, and the swatch pies generate at [paletteStyle].
  */
 @Composable
 private fun ThemeColourCard(
     themeColour: Int,
+    paletteStyle: PaletteStyleOption,
     onThemeColourChange: (Int) -> Unit,
 ) {
     val haptics = LocalAppHaptics.current
@@ -336,7 +498,7 @@ private fun ThemeColourCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = settingsRowShape(first = false, last = true),
+        shape = settingsRowShape(first = false, last = false),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
@@ -364,6 +526,7 @@ private fun ThemeColourCard(
                         preset = preset,
                         selected = preset.argb == themeColour,
                         dark = dark,
+                        paletteStyle = paletteStyle,
                         onClick = {
                             haptics.perform(AppHaptic.Tap)
                             onThemeColourChange(preset.argb)
@@ -403,10 +566,13 @@ private fun ThemeColourSwatch(
     preset: ThemeColourPreset,
     selected: Boolean,
     dark: Boolean,
+    paletteStyle: PaletteStyleOption,
     onClick: () -> Unit,
 ) {
     val label = stringResource(preset.label)
-    val scheme = remember(preset.argb, dark) { generatedColorScheme(preset.argb, dark) }
+    val scheme = remember(preset.argb, dark, paletteStyle) {
+        generatedColorScheme(preset.argb, dark, paletteStyle)
+    }
 
     Surface(
         modifier = Modifier
@@ -467,6 +633,8 @@ private fun AppearanceScreenSystemPreview() {
                 onMaterialYouChange = {},
                 themeColour = DefaultThemeColour,
                 onThemeColourChange = {},
+                paletteStyle = PaletteStyleOption.TonalSpot,
+                onPaletteStyleChange = {},
                 onBack = {},
             )
         }
@@ -485,6 +653,8 @@ private fun AppearanceScreenDarkPreview() {
                 onMaterialYouChange = {},
                 themeColour = DefaultThemeColour,
                 onThemeColourChange = {},
+                paletteStyle = PaletteStyleOption.TonalSpot,
+                onPaletteStyleChange = {},
                 onBack = {},
             )
         }
@@ -498,6 +668,7 @@ private fun AppearanceMaterialYouOffPreview(darkTheme: Boolean, themeMode: Theme
         darkTheme = darkTheme,
         materialYou = false,
         themeColour = DefaultThemeColour,
+        paletteStyle = PaletteStyleOption.Expressive,
     ) {
         PreviewPage {
             AppearanceScreen(
@@ -507,6 +678,8 @@ private fun AppearanceMaterialYouOffPreview(darkTheme: Boolean, themeMode: Theme
                 onMaterialYouChange = {},
                 themeColour = DefaultThemeColour,
                 onThemeColourChange = {},
+                paletteStyle = PaletteStyleOption.Expressive,
+                onPaletteStyleChange = {},
                 onBack = {},
             )
         }
@@ -565,6 +738,45 @@ private fun MenuPreview(selected: ThemeMode) {
             shadowElevation = Metrics.pillShadow,
         ) {
             ThemeModeMenuContent(selected = selected, onSelect = {})
+        }
+    }
+}
+
+@Preview(name = "Palette style menu light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun PaletteStyleMenuLightPreview() {
+    LiftingHubTheme(darkTheme = false) {
+        PreviewPage {
+            PaletteStyleMenuPreview(selected = PaletteStyleOption.Expressive)
+        }
+    }
+}
+
+@Preview(name = "Palette style menu dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun PaletteStyleMenuDarkPreview() {
+    LiftingHubTheme(darkTheme = true) {
+        PreviewPage {
+            PaletteStyleMenuPreview(selected = PaletteStyleOption.Expressive)
+        }
+    }
+}
+
+/** The palette style menu surface, shadow and body, centred on the page. */
+@Composable
+private fun PaletteStyleMenuPreview(selected: PaletteStyleOption) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.width(IntrinsicSize.Max),
+            shape = AppShapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = Metrics.menuTonalElevation,
+            shadowElevation = Metrics.pillShadow,
+        ) {
+            PaletteStyleMenuContent(selected = selected, onSelect = {})
         }
     }
 }

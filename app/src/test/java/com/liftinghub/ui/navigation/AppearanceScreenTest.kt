@@ -47,13 +47,14 @@ import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.AppHapticsProvider
 import com.liftinghub.ui.haptics.HapticPlayer
 import com.liftinghub.ui.screens.AppearanceScreen
+import com.liftinghub.ui.screens.PaletteStyleMenuContent
 import com.liftinghub.ui.screens.ThemeModeMenuContent
 import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.LiftingHubTheme
+import com.liftinghub.ui.theme.PaletteStyleOption
 import com.liftinghub.ui.theme.ThemeMode
 import com.liftinghub.ui.theme.appColorScheme
-import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.materialkolor.dynamiccolor.ColorSpec
 import org.junit.Assert.assertEquals
@@ -88,6 +89,8 @@ class AppearanceScreenTest {
     private val recordedMaterialYou = mutableListOf<Boolean>()
     private val themeColour = mutableStateOf(DefaultThemeColour)
     private val recordedThemeColours = mutableListOf<Int>()
+    private val paletteStyle = mutableStateOf(PaletteStyleOption.TonalSpot)
+    private val recordedPaletteStyles = mutableListOf<PaletteStyleOption>()
     private val haptics = RecordingHaptics()
 
     private var density = 1f
@@ -128,7 +131,7 @@ class AppearanceScreenTest {
 
     private fun show() {
         compose.setContent {
-            LiftingHubTheme(darkTheme = false) {
+            LiftingHubTheme(darkTheme = false, paletteStyle = paletteStyle.value) {
                 density = LocalDensity.current.density
                 scheme = MaterialTheme.colorScheme
                 AppHapticsProvider(player = haptics) {
@@ -148,6 +151,11 @@ class AppearanceScreenTest {
                             recordedThemeColours += it
                             themeColour.value = it
                         },
+                        paletteStyle = paletteStyle.value,
+                        onPaletteStyleChange = {
+                            recordedPaletteStyles += it
+                            paletteStyle.value = it
+                        },
                         onBack = {},
                     )
                 }
@@ -164,6 +172,7 @@ class AppearanceScreenTest {
         selected: ThemeMode = ThemeMode.System,
         materialYou: Boolean = true,
         themeColour: Int = DefaultThemeColour,
+        paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
     ) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
@@ -173,6 +182,7 @@ class AppearanceScreenTest {
                     dark = true,
                     materialYou = materialYou,
                     themeColour = themeColour,
+                    paletteStyle = paletteStyle,
                 ).surface
                 Box(
                     modifier = Modifier
@@ -190,7 +200,36 @@ class AppearanceScreenTest {
                             onSelect = {},
                             materialYou = materialYou,
                             themeColour = themeColour,
+                            paletteStyle = paletteStyle,
                         )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    /**
+     * The palette style menu's body on its own surface, the way the preview draws it; the popup
+     * window itself is not where screen captures reach.
+     */
+    private fun showPaletteMenu(selected: PaletteStyleOption = PaletteStyleOption.TonalSpot) {
+        compose.setContent {
+            LiftingHubTheme(darkTheme = false) {
+                density = LocalDensity.current.density
+                scheme = MaterialTheme.colorScheme
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        modifier = Modifier.width(IntrinsicSize.Max),
+                        shape = AppShapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        PaletteStyleMenuContent(selected = selected, onSelect = {})
                     }
                 }
             }
@@ -215,11 +254,15 @@ class AppearanceScreenTest {
     }
 
     /** The generator the resolver must match: materialkolor at the app's fixed configuration. */
-    private fun generated(seed: Int, dark: Boolean): ColorScheme =
+    private fun generated(
+        seed: Int,
+        dark: Boolean,
+        style: PaletteStyleOption = PaletteStyleOption.TonalSpot,
+    ): ColorScheme =
         dynamicColorScheme(
             seedColor = Color(seed),
             isDark = dark,
-            style = PaletteStyle.TonalSpot,
+            style = style.style,
             contrastLevel = 0.0,
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
         )
@@ -588,5 +631,248 @@ class AppearanceScreenTest {
             compose.onNodeWithText(label(id)).assertDoesNotExist()
         }
         compose.onNodeWithText(label(R.string.theme_mode_dark)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the Palette style row is always present and shows the handed style`() {
+        show()
+
+        compose.onNodeWithText(label(R.string.settings_palette_style)).assertIsDisplayed()
+        compose.onNodeWithText(
+            label(R.string.settings_palette_style_detail),
+            useUnmergedTree = true,
+        ).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.palette_style_tonal_spot)).assertIsDisplayed()
+
+        compose.runOnIdle { paletteStyle.value = PaletteStyleOption.Expressive }
+        compose.waitForIdle()
+        compose.onNodeWithText(label(R.string.palette_style_expressive)).assertIsDisplayed()
+
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+        compose.onNodeWithText(label(R.string.settings_palette_style)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.palette_style_expressive)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the Palette style row sits 4dp under the switch with Material You on`() {
+        show()
+
+        val switch = compose
+            .onNode(hasText(label(R.string.settings_material_you)) and isToggleable())
+            .fetchSemanticsNode().boundsInRoot
+        val row = compose
+            .onNode(hasText(label(R.string.settings_palette_style)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the Palette style row sits 4dp under the switch's bottom",
+            px(4f),
+            row.top - switch.bottom,
+            px(0.75f),
+        )
+        assertEquals("the Palette style row keeps its 72dp", px(72f), row.height, px(0.75f))
+    }
+
+    @Test
+    fun `the Palette style row sits 4dp under the Theme colour card with Material You off`() {
+        show()
+        compose.runOnIdle { materialYouEnabled.value = false }
+        compose.waitForIdle()
+
+        val field = compose.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        val row = compose
+            .onNode(hasText(label(R.string.settings_palette_style)) and hasClickAction())
+            .fetchSemanticsNode().boundsInRoot
+        // The card pads its content Spacing.sm (16dp) vertically, so its bottom is 16dp below
+        // the hex field's bottom.
+        assertEquals(
+            "the Palette style row sits 4dp under the card's bottom",
+            px(4f),
+            row.top - (field.bottom + px(16f)),
+            px(0.75f),
+        )
+        assertEquals("the Palette style row keeps its 72dp", px(72f), row.height, px(0.75f))
+    }
+
+    @Test
+    fun `the palette style menu lists the eight styles with the current one selected`() {
+        showPaletteMenu(selected = PaletteStyleOption.Expressive)
+
+        PaletteStyleOption.entries.forEach { option ->
+            val item = compose
+                .onNode(hasText(label(option.label)) and isSelectable())
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                "every palette style item is 44dp tall",
+                px(44f),
+                item.height,
+                px(0.75f),
+            )
+        }
+        compose.onNode(hasText(label(R.string.palette_style_expressive)) and isSelectable())
+            .assertIsSelected()
+        PaletteStyleOption.entries
+            .filter { it != PaletteStyleOption.Expressive }
+            .forEach { option ->
+                compose.onNode(hasText(label(option.label)) and isSelectable())
+                    .assertIsNotSelected()
+            }
+    }
+
+    @Test
+    fun `the row opens the palette style menu and the choice lands on the row`() {
+        show()
+
+        compose.onNodeWithText(label(R.string.settings_palette_style)).performClick()
+        compose.waitForIdle()
+
+        // The row already prints "Tonal spot", so the menu item makes two.
+        assertEquals(
+            2,
+            compose.onAllNodesWithText(label(R.string.palette_style_tonal_spot))
+                .fetchSemanticsNodes().size,
+        )
+        PaletteStyleOption.entries.forEach { option ->
+            compose.onNode(hasText(label(option.label)) and isSelectable())
+                .assertIsDisplayed()
+        }
+        compose.onNode(hasText(label(R.string.palette_style_tonal_spot)) and isSelectable())
+            .assertIsSelected()
+        PaletteStyleOption.entries
+            .filter { it != PaletteStyleOption.TonalSpot }
+            .forEach { option ->
+                compose.onNode(hasText(label(option.label)) and isSelectable())
+                    .assertIsNotSelected()
+            }
+        assertEquals("opening the menu ticks once", listOf(AppHaptic.Tap), haptics.performed)
+
+        compose.onNodeWithText(label(R.string.palette_style_expressive)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(
+            "the choice is reported once",
+            listOf(PaletteStyleOption.Expressive),
+            recordedPaletteStyles,
+        )
+        assertEquals("choosing ticks once more", 2, haptics.performed.size)
+        assertEquals("the second tick is a Tap", AppHaptic.Tap, haptics.performed.last())
+        PaletteStyleOption.entries
+            .filter { it != PaletteStyleOption.Expressive }
+            .forEach { option ->
+                compose.onNodeWithText(label(option.label)).assertDoesNotExist()
+            }
+        compose.onNodeWithText(label(R.string.palette_style_expressive)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `with Material You off the scheme follows the palette style`() {
+        val seed = 0xFF006A6A.toInt()
+        var lightComposed: ColorScheme? = null
+        var darkComposed: ColorScheme? = null
+        var lightOff: ColorScheme? = null
+        var darkOff: ColorScheme? = null
+        compose.setContent {
+            LiftingHubTheme(
+                darkTheme = false,
+                materialYou = false,
+                themeColour = seed,
+                paletteStyle = PaletteStyleOption.Expressive,
+            ) {
+                lightComposed = MaterialTheme.colorScheme
+            }
+            LiftingHubTheme(
+                darkTheme = true,
+                materialYou = false,
+                themeColour = seed,
+                paletteStyle = PaletteStyleOption.Expressive,
+            ) {
+                darkComposed = MaterialTheme.colorScheme
+            }
+            lightOff = appColorScheme(
+                dark = false,
+                materialYou = false,
+                themeColour = seed,
+                paletteStyle = PaletteStyleOption.Expressive,
+            )
+            darkOff = appColorScheme(
+                dark = true,
+                materialYou = false,
+                themeColour = seed,
+                paletteStyle = PaletteStyleOption.Expressive,
+            )
+        }
+        compose.waitForIdle()
+
+        val expectedLight = generated(seed, dark = false, style = PaletteStyleOption.Expressive)
+        val expectedDark = generated(seed, dark = true, style = PaletteStyleOption.Expressive)
+        listOf(lightComposed!!, lightOff!!).forEach { scheme ->
+            assertEquals(expectedLight.primary, scheme.primary)
+            assertEquals(expectedLight.surface, scheme.surface)
+        }
+        listOf(darkComposed!!, darkOff!!).forEach { scheme ->
+            assertEquals(expectedDark.primary, scheme.primary)
+            assertEquals(expectedDark.surface, scheme.surface)
+        }
+    }
+
+    @Test
+    fun `with Material You on the scheme follows the palette style from the wallpaper accent`() {
+        var lightComposed: ColorScheme? = null
+        var darkComposed: ColorScheme? = null
+        var lightOn: ColorScheme? = null
+        var darkOn: ColorScheme? = null
+        compose.setContent {
+            LiftingHubTheme(
+                darkTheme = false,
+                paletteStyle = PaletteStyleOption.Expressive,
+            ) {
+                lightComposed = MaterialTheme.colorScheme
+            }
+            LiftingHubTheme(
+                darkTheme = true,
+                paletteStyle = PaletteStyleOption.Expressive,
+            ) {
+                darkComposed = MaterialTheme.colorScheme
+            }
+            lightOn = appColorScheme(dark = false, paletteStyle = PaletteStyleOption.Expressive)
+            darkOn = appColorScheme(dark = true, paletteStyle = PaletteStyleOption.Expressive)
+        }
+        compose.waitForIdle()
+
+        val accent = compose.activity.getColor(android.R.color.system_accent1_500)
+        val expectedLight = generated(accent, dark = false, style = PaletteStyleOption.Expressive)
+        val expectedDark = generated(accent, dark = true, style = PaletteStyleOption.Expressive)
+        listOf(lightComposed!!, lightOn!!).forEach { scheme ->
+            assertEquals(expectedLight.primary, scheme.primary)
+            assertEquals(expectedLight.surface, scheme.surface)
+        }
+        listOf(darkComposed!!, darkOn!!).forEach { scheme ->
+            assertEquals(expectedDark.primary, scheme.primary)
+            assertEquals(expectedDark.surface, scheme.surface)
+        }
+    }
+
+    @Test
+    fun `with Material You off the Dark swatch follows the palette style`() {
+        val seed = 0xFF006A6A.toInt()
+        showMenu(
+            materialYou = false,
+            themeColour = seed,
+            paletteStyle = PaletteStyleOption.Expressive,
+        )
+        val shot = pixels()
+
+        val expected = generated(seed, dark = true, style = PaletteStyleOption.Expressive).surface
+        assertEquals(expected, darkSwatch)
+        val dark = compose.onNode(hasText(label(R.string.theme_mode_dark)) and isSelectable())
+            .fetchSemanticsNode().boundsInRoot
+        val x = (dark.left + px(16f + 36f)).toInt()
+        val y = (dark.top + px(6f + 16f)).toInt()
+        assertEquals(
+            "the Dark swatch paints the generated dark surface at the chosen style",
+            expected.toArgb(),
+            shot[x, y].toArgb(),
+        )
     }
 }
