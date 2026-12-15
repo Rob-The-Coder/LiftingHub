@@ -70,6 +70,7 @@ internal suspend fun streamToFile(
                 digest.update(buffer, 0, read)
                 output.write(buffer, 0, read)
                 written += read
+                currentCoroutineContext().ensureActive()
                 onProgress(written)
             }
             output.flush()

@@ -229,6 +229,9 @@ fun LiftingShell(
     // its tiles and its control still while a new check runs over them.
     var settledUpdate by remember { mutableStateOf<UpdateState?>(null) }
     var updateReleases by remember { mutableStateOf<List<Release>>(emptyList()) }
+    // The release the check found waiting, so the shell starts the download on the same release
+    // the page announces without re-deriving it from the label.
+    var pendingRelease by remember { mutableStateOf<Release?>(null) }
     var lastUpdateCheck by remember { mutableLongStateOf(0L) }
 
     // The download, the install report and the unknown-sources gate live in the shell's own
@@ -268,6 +271,7 @@ fun LiftingShell(
                             versionName?.let { isNewer(release.version, it) } ?: false
                         }
                     }
+                    pendingRelease = pending
                     if (pending == null) {
                         UpdateState.UpToDate
                     } else {
@@ -290,28 +294,21 @@ fun LiftingShell(
         }
     }
 
-    // The pending release the page shows, found by the tag it was published under or the label
-    // it was announced with, so the shell starts the download on exactly what the page displays.
-    fun pendingRelease(): Release? {
-        val shown = if (updateState == UpdateState.Checking) settledUpdate ?: UpdateState.Idle else updateState
-        val available = shown as? UpdateState.Available ?: return null
-        return updateReleases.firstOrNull {
-            it.version == available.label || it.name == available.label
-        }
-    }
-
     // One download at a time: a tap while one runs does nothing, and a new attempt clears the
     // previous install report so its failure never shows over the new one.
     fun startDownload() {
-        val release = pendingRelease() ?: return
+        val release = pendingRelease ?: return
         if (downloadJob?.isActive == true) return
         InstallReports.clear()
         downloadState = DownloadState.Running(0L, release.assetSize)
         downloadJob = scope.launch {
+            val job = coroutineContext[Job]
             downloadState = downloadUpdate(context, release) { running ->
-                downloadState = running
+                // A chunk can land after Cancel already reset the page; only an active attempt
+                // may move the progress back onto the screen.
+                if (job?.isActive == true) downloadState = running
             }
-            downloadJob = null
+            if (job?.isActive == true) downloadJob = null
         }
     }
 
