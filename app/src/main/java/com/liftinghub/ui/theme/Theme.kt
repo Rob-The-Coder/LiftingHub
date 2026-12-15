@@ -15,10 +15,11 @@ fun LiftingHubTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     materialYou: Boolean = true,
     themeColour: Int = DefaultThemeColour,
+    paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
     content: @Composable () -> Unit,
 ) {
     MaterialExpressiveTheme(
-        colorScheme = appColorScheme(darkTheme, materialYou, themeColour),
+        colorScheme = appColorScheme(darkTheme, materialYou, themeColour, paletteStyle),
         motionScheme = AppMotion,
         shapes = AppShapes,
         typography = AppTypography,

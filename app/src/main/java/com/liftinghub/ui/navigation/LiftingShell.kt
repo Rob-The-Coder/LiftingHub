@@ -110,6 +110,7 @@ import com.liftinghub.ui.theme.AppSprings
 import com.liftinghub.ui.theme.DefaultThemeColour
 import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
+import com.liftinghub.ui.theme.PaletteStyleOption
 import com.liftinghub.ui.theme.Spacing
 import com.liftinghub.ui.theme.ThemeMode
 import com.liftinghub.ui.update.DownloadState
@@ -207,6 +208,8 @@ fun LiftingShell(
     onMaterialYouChange: (Boolean) -> Unit = {},
     themeColour: Int = DefaultThemeColour,
     onThemeColourChange: (Int) -> Unit = {},
+    paletteStyle: PaletteStyleOption = PaletteStyleOption.TonalSpot,
+    onPaletteStyleChange: (PaletteStyleOption) -> Unit = {},
     updateAutoCheck: Boolean = false,
     onUpdateAutoCheckChange: (Boolean) -> Unit = {},
     updateDevBuilds: Boolean = false,
@@ -458,6 +461,8 @@ fun LiftingShell(
                                 onMaterialYouChange = onMaterialYouChange,
                                 themeColour = themeColour,
                                 onThemeColourChange = onThemeColourChange,
+                                paletteStyle = paletteStyle,
+                                onPaletteStyleChange = onPaletteStyleChange,
                                 onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                 modifier = Modifier.fillMaxSize(),
                             )

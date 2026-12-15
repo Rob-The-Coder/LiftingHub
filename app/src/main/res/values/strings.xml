@@ -43,6 +43,8 @@
     <string name="settings_material_you_detail">Use a generated Material color scheme</string>
     <string name="settings_theme_colour">Theme colour</string>
     <string name="settings_theme_colour_detail">Choose the colour used to generate the app palette</string>
+    <string name="settings_palette_style">Palette style</string>
+    <string name="settings_palette_style_detail">Choose how the generated colours are shaped</string>
     <string name="theme_colour_hex">Hex colour</string>
     <string name="theme_colour_purple">Purple</string>
     <string name="theme_colour_teal">Teal</string>
@@ -50,6 +52,14 @@
     <string name="theme_colour_rose">Rose</string>
     <string name="theme_colour_red">Red</string>
     <string name="theme_colour_gold">Gold</string>
+    <string name="palette_style_tonal_spot">Tonal spot</string>
+    <string name="palette_style_vibrant">Vibrant</string>
+    <string name="palette_style_expressive">Expressive</string>
+    <string name="palette_style_rainbow">Rainbow</string>
+    <string name="palette_style_fruit_salad">Fruit salad</string>
+    <string name="palette_style_monochrome">Monochrome</string>
+    <string name="palette_style_neutral">Neutral</string>
+    <string name="palette_style_content">Content</string>
     <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
