@@ -15,6 +15,7 @@ against.
 | `ui/theme/` | Tokens: colour, shape, type, spacing, metrics, motion. The only place raw `dp`, `sp` and colour values live. |
 | `ui/theme/ThemeMode.kt` | The one setting's three values, `System`, `Light` and `Dark`, and the scheme each resolves to. |
 | `ui/theme/ThemeColour.kt` | The six preset seeds, the default `#6750A4`, and the six-digit hex parse the Theme colour card uses. |
+| `ui/theme/PaletteStyle.kt` | The eight palette styles the Appearance screen offers, `TonalSpot` to `Content`, and each one's materialkolor mapping. |
 | `ui/components/` | The five primitives plus `SectionLabel`: `LiftRow`, `LiftTile`, `ConnectedActionGroup`, `SetProgress`, `AppSheet`. |
 | `ui/components/DetailHeader.kt` | The detail header: a full-bleed `surface` that owns the status-bar inset, a 40dp back target, and the display-scale page title under it, which collapses into the 64dp bar and tints to `surfaceContainer` as the page scrolls. |
 | `ui/components/SettingsRow.kt` | The settings row: one 72dp card of a segmented group on `surfaceContainer`, its `first`/`last` slot rounding the group's ends and seaming where a neighbour follows, with an optional leading glyph, description and trailing slot; a tap ticks `AppHaptic.Tap`, and a held card rounds every corner and lifts one container step. |
@@ -31,7 +32,7 @@ against.
 | `ui/screens/LiftsScreen.kt` | The lift library: 128dp tiles, three columns, tap for a sheet. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
-| `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section with its Theme mode row, whose menu switches the whole scheme, the Material You switch under it on every Android version, which keeps the wallpaper-generated colours or generates the scheme from the chosen seed, and, while Material You is off, the Theme colour card under the switch with its six preset swatches and hex field. |
+| `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section with its Theme mode row, whose menu switches the whole scheme, the Material You switch under it on every Android version, which keeps the wallpaper-generated colours or generates the scheme from the chosen seed, the Theme colour card under the switch while Material You is off with its six preset swatches and hex field, and the Palette style row closing the group whose menu picks one of the eight DESIGN styles the generated palette is shaped by. |
 | `ui/screens/InfoScreen.kt` | The Info screen: the hero card with the mark, the app name and its version and build chips, the GitHub link card, the Creator section with the creator's fetched GitHub picture or its monogram, the About paragraph and the licence. |
 | `ui/screens/UpdatesScreen.kt` | The Updates screen: the status row that opens the App update details page, the General group's two switches, and the released versions, whose rows open their notes in the sheet. |
 | `ui/screens/UpdateDetailsScreen.kt` | The App update details page: the status headline, a two-tier tile stack — the installed or pending version over the last check's time or the release's day and asset size — the release's notes under their label, and one pinned control that checks, downloads, cancels, installs, asks for the install permission or retries the failed step, with the download's progress and any failure sentence above it. |
@@ -41,12 +42,14 @@ against.
 | `ui/update/UpdateInstallReceiver.kt` | The non-exported install status receiver: relays the system's confirm intent, records success or a failure's status-to-sentence mapping in the shell-observed in-memory report. |
 | `update/UpdateInstallReceiver.kt` | The manifest's `.update.UpdateInstallReceiver`: a one-line subclass of the `ui/update` receiver so the authorized manifest entry resolves. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
-| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and six keys, `theme_mode`, `material_you`, `theme_colour`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
+| `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and seven keys, `theme_mode`, `material_you`, `theme_colour`, `palette_style`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
 
-Colour is generated at runtime from a seed by `materialkolor` on every Android version — TonalSpot,
-SPEC_2025, contrast 0.0. The platform wallpaper scheme is read only while Material You is on at
-Android 12 and up; below 12 with Material You on, and everywhere with it off, the scheme is
-generated from a seed: the default `#6750A4` or the Theme colour chosen in Appearance.
+Colour is generated at runtime by `materialkolor` at the chosen Palette style — Tonal spot by
+default, one of the eight DESIGN styles — SPEC_2025, contrast 0.0. The platform wallpaper scheme is
+read only while Material You is on at Android 12 and up with Tonal spot selected; at Android 12
+and up with any other style the scheme generates from the wallpaper's accent colour at that style;
+below 12 with Material You on, and everywhere with it off, the scheme is generated from a seed:
+the default `#6750A4` or the Theme colour chosen in Appearance.
 
 ## Flow
 
@@ -64,7 +67,11 @@ scheme at once — Light, Dark or System — and the choice is stored, so the ap
 the next launch; the Material You switch under it, shown on every Android version, keeps the
 wallpaper's generated palette or, turned off, reveals the Theme colour card under the switch and
 generates the palette from the chosen seed at once — six preset swatches or a hex field — stored
-the same way. The hub's search field filters both sections by title and description as you type;
+the same way. The Palette style row ends the group on every Android version: its menu lists the
+eight DESIGN styles with the current one ticked, Tonal spot keeping the platform scheme while
+Material You is on at Android 12 and up and every other style recolouring the app from the
+wallpaper's accent or the seed at once, stored the same way. The hub's search field filters both
+sections by title and description as you type;
 when nothing matches,
 the page says "No settings match" in place of the labels and rows.
 Below Interface the hub's Application & about section leads with the App update row, which opens
@@ -112,16 +119,17 @@ Needs JDK 17 or newer and the Android SDK with platform 37 installed.
 ## State
 
 The session lives in `rememberSaveable` with a list saver, so it survives rotation and process
-death restore. It is not written to disk: a cold start from the launcher begins empty. Six
+death restore. It is not written to disk: a cold start from the launcher begins empty. Seven
 preferences are stored, in the private `preferences` store: `theme_mode`, `material_you` (on by
 default, and the Appearance switch that shows it on every Android version), `theme_colour` (the
-ARGB seed used while Material You is off, default `#6750A4`), the updates screen's
-`update_auto_check` and `update_dev_builds`, and `update_last_check`, the moment a check last
-settled with a release payload (0 when none has, and left alone by a failed check). The check
-itself is not: the loaded releases, the live state, the hour's timestamp, the download's state,
-the install report and the unknown-sources gate live in the shell's plain `remember` for the life
-of the process. The downloaded APK under `cacheDir/updates` is the one file written, cleared
-before every attempt.
+ARGB seed used while Material You is off, default `#6750A4`), `palette_style` (the generated
+palette's style stored by name, default Tonal spot, unknown names reading the default), the
+updates screen's `update_auto_check` and `update_dev_builds`, and `update_last_check`, the moment
+a check last settled with a release payload (0 when none has, and left alone by a failed check).
+The check itself is not: the loaded releases, the live state, the hour's timestamp, the download's
+state, the install report and the unknown-sources gate live in the shell's plain `remember` for
+the life of the process. The downloaded APK under `cacheDir/updates` is the one file written,
+cleared before every attempt.
 
 ## Not there yet
 
