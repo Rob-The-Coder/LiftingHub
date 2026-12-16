@@ -5,6 +5,25 @@
     <string name="nav_plan">Plan</string>
     <string name="nav_comp">Comp</string>
     <string name="nav_exercises">Exercises</string>
+    <string name="exercises_categories">Categories</string>
+    <string name="exercises_sort_name">Name</string>
+    <string name="exercises_sort_category">Category</string>
+    <string name="exercises_sort_count">Exercise count</string>
+    <string name="exercises_sort_ascending">Sort direction: ascending</string>
+    <string name="exercises_sort_descending">Sort direction: descending</string>
+    <string name="exercises_search">Search</string>
+    <string name="exercises_close_search">Close search</string>
+    <string name="exercises_clear_search">Clear search</string>
+    <string name="exercises_search_exercises">Search exercises</string>
+    <string name="exercises_search_categories">Search categories</string>
+    <string name="exercises_view_grid">Grid view</string>
+    <string name="exercises_view_list">List view</string>
+    <string name="exercises_no_matches">No matches. Try another search.</string>
+    <string name="exercises_more_options">More options</string>
+    <plurals name="exercise_count">
+        <item quantity="one">%d exercise</item>
+        <item quantity="other">%d exercises</item>
+    </plurals>
     <string name="comp_title">Competitions</string>
     <string name="plan_not_built">Training plans are not built yet.</string>
     <string name="comp_not_built">Competitions are not built yet.</string>

@@ -1,95 +1,1057 @@
 package com.liftinghub.ui.screens
 
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor as CursorSolid
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import com.liftinghub.R
-import com.liftinghub.data.Lift
-import com.liftinghub.data.Lifts
-import com.liftinghub.ui.components.AppSheet
-import com.liftinghub.ui.components.LiftTile
+import com.liftinghub.data.CategorySummary
+import com.liftinghub.data.Exercise
+import com.liftinghub.data.Exercises
+import com.liftinghub.ui.haptics.AppHaptic
+import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.theme.AppCorners
+import com.liftinghub.ui.theme.AppMotion
+import com.liftinghub.ui.theme.AppShapes
+import com.liftinghub.ui.theme.AppText
+import com.liftinghub.ui.theme.LiftingHubTheme
 import com.liftinghub.ui.theme.Metrics
 import com.liftinghub.ui.theme.Spacing
 
 /**
- * DESIGN §11, the library: grid tiles with a caption stack, a sheet on tap. The catalog is
- * the sport's own set of lifts, so nothing here is sample content.
+ * DESIGN §11, the library: one scrolling 3-column grid whose full-span header holds the
+ * Exercises/Categories pill shelf and the controls row (a tonal sort split button and a circular
+ * search button on the left, List/Grid segments on the right), with the 48dp search field under
+ * them while search is open. Categories is selected on open. Grid tiles and list rows are flat
+ * placeholders that do nothing when tapped in this entry; the screen takes no navigation callback.
+ *
+ * The catalogue is injected through [exercises] for previews and tests; when it is absent the
+ * packaged asset is read once per screen instance inside remember.
+ */
+@Composable
+fun LiftsScreen(
+    exercises: List<Exercise>? = null,
+    modifier: Modifier = Modifier,
+) {
+    val catalogue = if (exercises != null) {
+        exercises
+    } else {
+        val context = LocalContext.current
+        remember { Exercises.load(context) }
+    }
+    var pill by rememberSaveable { mutableStateOf(LibraryPill.Categories) }
+    var sortKey by rememberSaveable { mutableStateOf(LibrarySortKey.Name) }
+    var ascending by rememberSaveable { mutableStateOf(true) }
+    var grid by rememberSaveable { mutableStateOf(true) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+
+    LiftsLibrary(
+        exercises = catalogue,
+        state = LibraryState(pill, sortKey, ascending, grid, searchOpen, query),
+        onStateChange = { next ->
+            pill = next.pill
+            sortKey = next.sortKey
+            ascending = next.ascending
+            grid = next.grid
+            searchOpen = next.searchOpen
+            query = next.query
+        },
+        modifier = modifier,
+    )
+}
+
+/** The library's two pills. */
+private enum class LibraryPill(@StringRes val label: Int) {
+    Exercises(R.string.nav_exercises),
+    Categories(R.string.exercises_categories),
+}
+
+/** The sort keys the two pills offer. */
+private enum class LibrarySortKey(@StringRes val label: Int) {
+    Name(R.string.exercises_sort_name),
+    Category(R.string.exercises_sort_category),
+    Count(R.string.exercises_sort_count),
+}
+
+/** The keys each pill offers, in menu order. */
+private val LibraryPill.sortKeys: List<LibrarySortKey>
+    get() = when (this) {
+        LibraryPill.Exercises -> listOf(LibrarySortKey.Name, LibrarySortKey.Category)
+        LibraryPill.Categories -> listOf(LibrarySortKey.Name, LibrarySortKey.Count)
+    }
+
+/** Everything the screen remembers between recompositions; all of it is transient. */
+private data class LibraryState(
+    val pill: LibraryPill = LibraryPill.Categories,
+    val sortKey: LibrarySortKey = LibrarySortKey.Name,
+    val ascending: Boolean = true,
+    val grid: Boolean = true,
+    val searchOpen: Boolean = false,
+    val query: String = "",
+)
+
+/**
+ * The screen's controls and its one grid, with every accepted change reported through
+ * [onStateChange] and every accepted tap ticking once. Previews seed [state] directly.
+ */
+@Composable
+private fun LiftsLibrary(
+    exercises: List<Exercise>,
+    state: LibraryState,
+    onStateChange: (LibraryState) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalAppHaptics.current
+    val categories = remember(exercises) { Exercises.categories(exercises) }
+    val exerciseItems = remember(exercises, state.query, state.sortKey, state.ascending) {
+        exercises.filteredExercises(state.query).orderedExercises(state.sortKey, state.ascending)
+    }
+    val categoryItems = remember(categories, state.query, state.sortKey, state.ascending) {
+        categories.filteredCategories(state.query).orderedCategories(state.sortKey, state.ascending)
+    }
+    val contentGap = if (state.grid) Metrics.gridGap else Metrics.listGap
+
+    val onPillChange: (LibraryPill) -> Unit = { target ->
+        if (target != state.pill) {
+            haptics.perform(AppHaptic.Tap)
+            val sortKey = state.sortKey.takeIf { it in target.sortKeys } ?: LibrarySortKey.Name
+            onStateChange(state.copy(pill = target, sortKey = sortKey))
+        }
+    }
+    val onSortMenuOpen = { haptics.perform(AppHaptic.Tap) }
+    val onSortKeyChange: (LibrarySortKey) -> Unit = { key ->
+        haptics.perform(AppHaptic.Tap)
+        onStateChange(state.copy(sortKey = key))
+    }
+    val onDirectionFlip = {
+        haptics.perform(AppHaptic.Tap)
+        onStateChange(state.copy(ascending = !state.ascending))
+    }
+    val onSearchToggle = {
+        haptics.perform(AppHaptic.Tap)
+        onStateChange(
+            if (state.searchOpen) {
+                state.copy(searchOpen = false, query = "")
+            } else {
+                state.copy(searchOpen = true)
+            },
+        )
+    }
+    val onClearQuery = {
+        haptics.perform(AppHaptic.Tap)
+        onStateChange(state.copy(query = ""))
+    }
+    val onGridChange: (Boolean) -> Unit = { target ->
+        if (target != state.grid) {
+            haptics.perform(AppHaptic.Tap)
+            onStateChange(state.copy(grid = target))
+        }
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = modifier.fillMaxSize(),
+        horizontalArrangement = Arrangement.spacedBy(contentGap),
+        verticalArrangement = Arrangement.spacedBy(contentGap),
+    ) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+            LibraryHeader(
+                pill = state.pill,
+                sortKey = state.sortKey,
+                ascending = state.ascending,
+                searchOpen = state.searchOpen,
+                grid = state.grid,
+                onPillChange = onPillChange,
+                onSortMenuOpen = onSortMenuOpen,
+                onSortKeyChange = onSortKeyChange,
+                onDirectionFlip = onDirectionFlip,
+                onSearchToggle = onSearchToggle,
+                onGridChange = onGridChange,
+            )
+        }
+        if (state.searchOpen) {
+            item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                LibrarySearchField(
+                    query = state.query,
+                    hint = stringResource(
+                        if (state.pill == LibraryPill.Exercises) {
+                            R.string.exercises_search_exercises
+                        } else {
+                            R.string.exercises_search_categories
+                        },
+                    ),
+                    onQueryChange = { onStateChange(state.copy(query = it)) },
+                    onClear = onClearQuery,
+                )
+            }
+        }
+        if (state.pill == LibraryPill.Exercises) {
+            if (exerciseItems.isEmpty()) {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { LibraryEmptyState() }
+            } else {
+                items(
+                    items = exerciseItems,
+                    key = { it.ordinal },
+                    span = { GridItemSpan(if (state.grid) 1 else maxLineSpan) },
+                ) { exercise ->
+                    if (state.grid) {
+                        LibraryTile(title = exercise.name, supporting = exercise.category)
+                    } else {
+                        LibraryRow(title = exercise.name, supporting = exercise.category)
+                    }
+                }
+            }
+        } else {
+            if (categoryItems.isEmpty()) {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { LibraryEmptyState() }
+            } else {
+                items(
+                    items = categoryItems,
+                    key = { it.name },
+                    span = { GridItemSpan(if (state.grid) 1 else maxLineSpan) },
+                ) { category ->
+                    val supporting = pluralStringResource(
+                        R.plurals.exercise_count,
+                        category.exerciseCount,
+                        category.exerciseCount,
+                    )
+                    if (state.grid) {
+                        LibraryTile(title = category.name, supporting = supporting)
+                    } else {
+                        LibraryRow(title = category.name, supporting = supporting)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The header's full-span column: the pill shelf and the controls row 8dp apart. The header
+ * scrolls with the grid; nothing here is pinned.
+ */
+@Composable
+private fun LibraryHeader(
+    pill: LibraryPill,
+    sortKey: LibrarySortKey,
+    ascending: Boolean,
+    searchOpen: Boolean,
+    grid: Boolean,
+    onPillChange: (LibraryPill) -> Unit,
+    onSortMenuOpen: () -> Unit,
+    onSortKeyChange: (LibrarySortKey) -> Unit,
+    onDirectionFlip: () -> Unit,
+    onSearchToggle: () -> Unit,
+    onGridChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        LibraryPills(selected = pill, onSelect = onPillChange)
+        LibraryControls(
+            pill = pill,
+            sortKey = sortKey,
+            ascending = ascending,
+            searchOpen = searchOpen,
+            grid = grid,
+            onSortMenuOpen = onSortMenuOpen,
+            onSortKeyChange = onSortKeyChange,
+            onDirectionFlip = onDirectionFlip,
+            onSearchToggle = onSearchToggle,
+            onGridChange = onGridChange,
+        )
+    }
+}
+
+/**
+ * DESIGN §10.1: single-select pills eight dp apart. Tapping the selected pill changes nothing
+ * and ticks nothing; the selected pill exposes its selection to accessibility.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LibraryPills(
+    selected: LibraryPill,
+    onSelect: (LibraryPill) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        LibraryPill.entries.forEach { pill ->
+            val isSelected = pill == selected
+            val label = stringResource(pill.label)
+            ToggleButton(
+                checked = isSelected,
+                onCheckedChange = { if (!isSelected) onSelect(pill) },
+                modifier = Modifier
+                    .height(Metrics.controlHeight)
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        role = Role.Button
+                        this.selected = isSelected
+                        onClick {
+                            if (!isSelected) onSelect(pill)
+                            true
+                        }
+                    },
+                shapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight),
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The controls row: the sort split button and the circular search button at the left, the
+ * List/Grid segments at the far right.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LibraryControls(
+    pill: LibraryPill,
+    sortKey: LibrarySortKey,
+    ascending: Boolean,
+    searchOpen: Boolean,
+    grid: Boolean,
+    onSortMenuOpen: () -> Unit,
+    onSortKeyChange: (LibrarySortKey) -> Unit,
+    onDirectionFlip: () -> Unit,
+    onSearchToggle: () -> Unit,
+    onGridChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        SortSplitButton(
+            label = stringResource(sortKey.label),
+            options = pill.sortKeys,
+            selectedKey = sortKey,
+            ascending = ascending,
+            menuExpanded = menuExpanded,
+            onLeadingClick = {
+                onSortMenuOpen()
+                menuExpanded = true
+            },
+            onDismissMenu = { menuExpanded = false },
+            onSelectKey = { key ->
+                menuExpanded = false
+                onSortKeyChange(key)
+            },
+            onDirectionClick = onDirectionFlip,
+        )
+        SearchToggleButton(open = searchOpen, onClick = onSearchToggle)
+        Spacer(Modifier.weight(1f))
+        ViewSegments(grid = grid, onGridChange = onGridChange)
+    }
+}
+
+/**
+ * DESIGN §10.3: the tonal sort split button on the connected recipe. The leading half shows the
+ * current sort key and opens the anchored menu from itself; the trailing half reverses the
+ * ordering and carries the direction the chevron points.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SortSplitButton(
+    label: String,
+    options: List<LibrarySortKey>,
+    selectedKey: LibrarySortKey,
+    ascending: Boolean,
+    menuExpanded: Boolean,
+    onLeadingClick: () -> Unit,
+    onDismissMenu: () -> Unit,
+    onSelectKey: (LibrarySortKey) -> Unit,
+    onDirectionClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (ascending) 180f else 0f,
+        animationSpec = AppMotion.defaultSpatialSpec<Float>(),
+        label = "sortDirection",
+    )
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.connectedSeam),
+    ) {
+        Box {
+            Button(
+                onClick = onLeadingClick,
+                modifier = Modifier
+                    .width(Metrics.sortSplitLeadingWidth)
+                    .height(Metrics.controlHeight),
+                shape = splitButtonShape(leading = true),
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            SortMenu(
+                expanded = menuExpanded,
+                options = options,
+                selectedKey = selectedKey,
+                onDismissRequest = onDismissMenu,
+                onSelect = onSelectKey,
+            )
+        }
+        Button(
+            onClick = onDirectionClick,
+            modifier = Modifier
+                .width(Metrics.controlHeight)
+                .height(Metrics.controlHeight),
+            shape = splitButtonShape(leading = false),
+            colors = ButtonDefaults.filledTonalButtonColors(),
+            contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = stringResource(
+                    if (ascending) {
+                        R.string.exercises_sort_ascending
+                    } else {
+                        R.string.exercises_sort_descending
+                    },
+                ),
+                modifier = Modifier
+                    .size(Metrics.denseIconSize)
+                    .graphicsLayer { rotationZ = rotation },
+            )
+        }
+    }
+}
+
+/** The split button's two outer 20dp corners, seamed flat at the 2dp join. */
+private fun splitButtonShape(leading: Boolean): RoundedCornerShape = if (leading) {
+    RoundedCornerShape(
+        topStart = AppCorners.small,
+        bottomStart = AppCorners.small,
+        topEnd = Metrics.connectedInnerRadius,
+        bottomEnd = Metrics.connectedInnerRadius,
+    )
+} else {
+    RoundedCornerShape(
+        topStart = Metrics.connectedInnerRadius,
+        bottomStart = Metrics.connectedInnerRadius,
+        topEnd = AppCorners.small,
+        bottomEnd = AppCorners.small,
+    )
+}
+
+/**
+ * DESIGN §10.1, the sort menu on the Appearance menu's precedent: an exterior 28dp surface on
+ * `surfaceContainer` with no tonal elevation and the 8dp floating shadow, its items 44dp tall,
+ * full-radius, on `secondaryContainer` when selected with the tick at the leading slot.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LiftsScreen(
-    onAddToSession: (Lift) -> Unit,
-    modifier: Modifier = Modifier,
+private fun SortMenu(
+    expanded: Boolean,
+    options: List<LibrarySortKey>,
+    selectedKey: LibrarySortKey,
+    onDismissRequest: () -> Unit,
+    onSelect: (LibrarySortKey) -> Unit,
 ) {
-    var selectedIndex by rememberSaveable { mutableIntStateOf(-1) }
-
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Metrics.listGap),
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        shape = AppShapes.large,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = Metrics.menuTonalElevation,
+        shadowElevation = Metrics.pillShadow,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text(
-                "${Lifts.catalog.size} lifts, tap one for what it is.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(
+            modifier = Modifier.padding(Spacing.xxs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+        ) {
+            options.forEach { key ->
+                SortMenuItem(
+                    label = stringResource(key.label),
+                    selected = key == selectedKey,
+                    onClick = { onSelect(key) },
+                )
+            }
         }
+    }
+}
 
-        Lifts.catalog.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Metrics.gridGap)) {
-                row.forEach { lift ->
-                    LiftTile(
-                        title = lift.name,
-                        supporting = lift.kind,
-                        monogram = lift.monogram,
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedIndex = Lifts.catalog.indexOf(lift) },
+/** One sort key in the menu: a radio item with the tick holding the leading slot. */
+@Composable
+private fun SortMenuItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(Metrics.menuItemHeight)
+            .selectable(
+                selected = selected,
+                onClick = onClick,
+                role = Role.RadioButton,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.width(Metrics.iconSize),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(Metrics.iconSize),
                     )
                 }
-                repeat(3 - row.size) {
-                    Spacer(Modifier.weight(1f))
-                }
             }
+            Spacer(Modifier.width(Spacing.xs))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The circular tonal search button: a Search glyph on `secondaryContainer` while closed, a Close
+ * glyph on `primaryContainer` while search is open. Its tap toggles search and ticks once.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SearchToggleButton(
+    open: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier.size(Metrics.touchTarget),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = if (open) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.secondaryContainer
+            },
+            contentColor = if (open) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            },
+        ),
+        shapes = IconButtonDefaults.shapes(),
+    ) {
+        Icon(
+            imageVector = if (open) Icons.Filled.Close else Icons.Filled.Search,
+            contentDescription = stringResource(
+                if (open) R.string.exercises_close_search else R.string.exercises_search,
+            ),
+            modifier = Modifier.size(Metrics.iconSize),
+        )
+    }
+}
+
+/**
+ * The List/Grid connected segments: unselected outlined, selected filled, 20dp glyphs on the
+ * stock ToggleButton colours. Tapping the selected segment changes nothing and ticks nothing.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ViewSegments(
+    grid: Boolean,
+    onGridChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.connectedSeam),
+    ) {
+        ViewSegment(
+            selected = !grid,
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            onClick = { onGridChange(false) },
+        ) { selected ->
+            Icon(
+                imageVector = if (selected) Icons.AutoMirrored.Filled.List else Icons.AutoMirrored.Outlined.List,
+                contentDescription = stringResource(R.string.exercises_view_list),
+                modifier = Modifier.size(Metrics.denseIconSize),
+            )
+        }
+        ViewSegment(
+            selected = grid,
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            onClick = { onGridChange(true) },
+        ) { selected ->
+            Icon(
+                painter = painterResource(
+                    if (selected) R.drawable.ic_grid_filled else R.drawable.ic_grid_outlined,
+                ),
+                contentDescription = stringResource(R.string.exercises_view_grid),
+                modifier = Modifier.size(Metrics.denseIconSize),
+            )
+        }
+    }
+}
+
+/** One segment of the List/Grid control, its glyph tinted by the stock ToggleButton colours. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ViewSegment(
+    selected: Boolean,
+    shapes: ToggleButtonShapes,
+    onClick: () -> Unit,
+    icon: @Composable (Boolean) -> Unit,
+) {
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = { if (!selected) onClick() },
+        modifier = Modifier
+            .size(Metrics.controlHeight)
+            .semantics { this.selected = selected },
+        shapes = shapes,
+        contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+    ) {
+        icon(selected)
+    }
+}
+
+/**
+ * DESIGN §11, the search-open field: full width, full radius, `surfaceContainerHigh`, 48dp
+ * tall. The hint doubles as the field's accessible name; the trailing Clear affordance is
+ * present only while a query is typed and keeps search open.
+ */
+@Composable
+private fun LibrarySearchField(
+    query: String,
+    hint: String,
+    onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(Metrics.controlHeight),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+            ),
+            cursorBrush = CursorSolid(MaterialTheme.colorScheme.primary),
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = hint },
+            decorationBox = { innerTextField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = Metrics.settingsRowHorizontal),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(Metrics.iconSize),
+                    )
+                    Spacer(Modifier.width(Spacing.sm))
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.clearAndSetSemantics {},
+                            )
+                        }
+                        innerTextField()
+                    }
+                    if (query.isNotEmpty()) {
+                        IconButton(
+                            onClick = onClear,
+                            modifier = Modifier.size(Metrics.touchTarget),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Clear,
+                                contentDescription = stringResource(R.string.exercises_clear_search),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(Metrics.iconSize),
+                            )
+                        }
+                    }
+                }
+            },
+        )
+    }
+}
+
+/**
+ * DESIGN §10.2: the flat square placeholder at 24dp corners on `surfaceContainerHigh`, with the
+ * caption stack 6dp under it and 8dp of safe space beneath. No click handler: it does nothing.
+ */
+@Composable
+private fun LibraryTile(
+    title: String,
+    supporting: String,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+            shape = RoundedCornerShape(Metrics.tileRadius),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {}
+
+        Column(
+            modifier = Modifier.padding(top = Metrics.tileCaptionGap),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+        ) {
+            Text(
+                text = title,
+                style = AppText.tileTitle,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Box(modifier = Modifier.height(Metrics.tileSafeBottom))
+    }
+}
+
+/**
+ * DESIGN §10.1: the card row, 64dp tall on `surfaceContainer` with a 20dp corner, a 48dp flat
+ * `surfaceContainerHigh` thumbnail at 12dp radius, 12dp gaps, and a dead three-dot at the end.
+ * The row itself has no click handler.
+ */
+@Composable
+private fun LibraryRow(
+    title: String,
+    supporting: String,
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(Metrics.rowHeight),
+        shape = RoundedCornerShape(AppCorners.small),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(Metrics.rowThumbnail)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(Metrics.thumbnailRadius),
+                    ),
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+            ) {
+                Text(
+                    text = title,
+                    style = AppText.rowTitle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            IconButton(
+                onClick = {},
+                modifier = Modifier.size(Metrics.touchTarget),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.exercises_more_options),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(Metrics.iconSize),
+                )
+            }
+        }
+    }
+}
+
+/** DESIGN §11, the empty state: the sentence in `onSurfaceVariant` with 48dp padding. */
+@Composable
+private fun LibraryEmptyState() {
+    Text(
+        text = stringResource(R.string.exercises_no_matches),
+        modifier = Modifier.padding(Spacing.xl),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The exercises a query leaves, matching name and category case-insensitively. */
+private fun List<Exercise>.filteredExercises(query: String): List<Exercise> =
+    if (query.isEmpty()) {
+        this
+    } else {
+        filter {
+            it.name.contains(query, ignoreCase = true) ||
+                it.category.contains(query, ignoreCase = true)
         }
     }
 
-    val selected = Lifts.catalog.getOrNull(selectedIndex)
-    if (selected != null) {
-        AppSheet(onDismiss = { selectedIndex = -1 }) {
-            Text(selected.name, style = MaterialTheme.typography.headlineSmall)
-            Text(
-                selected.summary,
-                modifier = Modifier.padding(top = Spacing.xs),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+/** The exercises in the active comparison's order, flipped when [ascending] is false. */
+private fun List<Exercise>.orderedExercises(
+    sortKey: LibrarySortKey,
+    ascending: Boolean,
+): List<Exercise> {
+    val comparison = when (sortKey) {
+        LibrarySortKey.Category -> compareBy<Exercise> { it.category }.thenBy { it.name }
+        else -> compareBy { it.name }
+    }
+    return sortedWith(if (ascending) comparison else comparison.reversed())
+}
+
+/** The categories a query leaves, matching the category name case-insensitively. */
+private fun List<CategorySummary>.filteredCategories(query: String): List<CategorySummary> =
+    if (query.isEmpty()) {
+        this
+    } else {
+        filter { it.name.contains(query, ignoreCase = true) }
+    }
+
+/** The categories in the active comparison's order, flipped when [ascending] is false. */
+private fun List<CategorySummary>.orderedCategories(
+    sortKey: LibrarySortKey,
+    ascending: Boolean,
+): List<CategorySummary> {
+    val comparison = when (sortKey) {
+        LibrarySortKey.Count -> compareBy<CategorySummary> { it.exerciseCount }.thenBy { it.name }
+        else -> compareBy { it.name }
+    }
+    return sortedWith(if (ascending) comparison else comparison.reversed())
+}
+
+/**
+ * A small in-memory catalogue for the previews, so no preview reads the packaged asset. Five
+ * categories of two exercises each, in first-seen order.
+ */
+private val PreviewExercises = listOf(
+    Exercise("Muscle Snatch", "Snatch", "https://example.com/muscle-snatch", "https://example.com/muscle-snatch", "A snatch pulled from the floor.", 0),
+    Exercise("Power Snatch", "Snatch", "https://example.com/power-snatch", "https://example.com/power-snatch", "A snatch caught above parallel.", 1),
+    Exercise("Clean", "Clean", "https://example.com/clean", "https://example.com/clean", "A full clean from the floor.", 2),
+    Exercise("Power Clean", "Clean", "https://example.com/power-clean", "https://example.com/power-clean", "A clean caught above parallel.", 3),
+    Exercise("Push Jerk", "Jerk", "https://example.com/push-jerk", "https://example.com/push-jerk", "A jerk driven by a dip and drive.", 4),
+    Exercise("Split Jerk", "Jerk", "https://example.com/split-jerk", "https://example.com/split-jerk", "A jerk received in a split.", 5),
+    Exercise("Back Squat", "Squat", "https://example.com/back-squat", "https://example.com/back-squat", "A squat with the bar on the back.", 6),
+    Exercise("Front Squat", "Squat", "https://example.com/front-squat", "https://example.com/front-squat", "A squat with the bar racked in front.", 7),
+    Exercise("Snatch Pull", "Pull", "https://example.com/snatch-pull", "https://example.com/snatch-pull", "A pull in the snatch grip.", 8),
+    Exercise("Clean Pull", "Pull", "https://example.com/clean-pull", "https://example.com/clean-pull", "A pull in the clean grip.", 9),
+)
+
+/** The screen on the scheme surface under the shell's page margins, so the preview is the page. */
+@Composable
+private fun LibraryPreview(darkTheme: Boolean, state: LibraryState) {
+    LiftingHubTheme(darkTheme = darkTheme) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(
+                    start = Spacing.screenHorizontal,
+                    top = Spacing.xs,
+                    end = Spacing.screenHorizontal,
+                ),
+        ) {
+            LiftsLibrary(
+                exercises = PreviewExercises,
+                state = state,
+                onStateChange = {},
             )
-            Button(
-                onClick = {
-                    onAddToSession(selected)
-                    selectedIndex = -1
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Spacing.md),
-            ) {
-                Text("Add to today")
-            }
         }
     }
+}
+
+@Preview(name = "Library categories light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryCategoriesLightPreview() {
+    LibraryPreview(darkTheme = false, state = LibraryState())
+}
+
+@Preview(name = "Library categories dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryCategoriesDarkPreview() {
+    LibraryPreview(darkTheme = true, state = LibraryState())
+}
+
+@Preview(name = "Library exercises light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryExercisesLightPreview() {
+    LibraryPreview(darkTheme = false, state = LibraryState(pill = LibraryPill.Exercises))
+}
+
+@Preview(name = "Library exercises dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryExercisesDarkPreview() {
+    LibraryPreview(darkTheme = true, state = LibraryState(pill = LibraryPill.Exercises))
+}
+
+@Preview(name = "Library list light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryListLightPreview() {
+    LibraryPreview(darkTheme = false, state = LibraryState(grid = false))
+}
+
+@Preview(name = "Library list dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryListDarkPreview() {
+    LibraryPreview(darkTheme = true, state = LibraryState(grid = false))
+}
+
+@Preview(name = "Library search no matches light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibrarySearchLightPreview() {
+    LibraryPreview(
+        darkTheme = false,
+        state = LibraryState(searchOpen = true, query = "zzz"),
+    )
+}
+
+@Preview(name = "Library search no matches dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibrarySearchDarkPreview() {
+    LibraryPreview(
+        darkTheme = true,
+        state = LibraryState(searchOpen = true, query = "zzz"),
+    )
 }

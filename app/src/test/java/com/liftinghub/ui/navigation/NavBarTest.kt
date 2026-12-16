@@ -277,7 +277,7 @@ class NavBarTest {
             if (marker != null) {
                 compose.onNodeWithText(label(marker)).assertExists()
             } else {
-                // The Exercises screen lists the catalogue; "Snatch" is its first lift.
+                // The Exercises screen is the library; "Snatch" labels its Snatch category tile.
                 compose.onNodeWithText("Snatch").assertExists()
             }
             compose.onNodeWithText("Nothing logged yet.").assertDoesNotExist()
@@ -568,7 +568,7 @@ class NavBarTest {
             if (marker != null) {
                 compose.onNodeWithText(label(marker)).assertExists()
             } else {
-                // The Exercises screen lists the catalogue; "Snatch" is its first lift.
+                // The Exercises screen is the library; "Snatch" labels its Snatch category tile.
                 compose.onNodeWithText("Snatch").assertExists()
             }
         }

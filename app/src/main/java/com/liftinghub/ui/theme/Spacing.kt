@@ -149,6 +149,12 @@ object Metrics {
     /** The menu separates by tier and shape, so it carries no tonal elevation. */
     val menuTonalElevation = 0.dp
 
+    /**
+     * The library's sort split button leading half. Pinned so changing the sort key never shifts
+     * the controls row beside it.
+     */
+    val sortSplitLeadingWidth = 136.dp
+
     // Info screen
     /** The hero's placeholder mark, one 112dp square the real mark can replace. */
     val infoMarkSize = 112.dp

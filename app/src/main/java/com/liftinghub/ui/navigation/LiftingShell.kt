@@ -425,10 +425,6 @@ fun LiftingShell(
                                 )
 
                                 Destination.Exercises -> LiftsScreen(
-                                    onAddToSession = { lift ->
-                                        session.add(lift)
-                                        selectedOrdinal = Destination.Home.ordinal
-                                    },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -629,15 +625,6 @@ private val SessionSaver = listSaver<MutableList<SessionLift>, Any>(
         }
     },
 )
-
-private fun MutableList<SessionLift>.add(lift: Lift) {
-    val index = indexOfFirst { it.lift.name == lift.name }
-    if (index >= 0) {
-        this[index] = this[index].copy(plannedSets = this[index].plannedSets + 5)
-    } else {
-        add(SessionLift(lift))
-    }
-}
 
 private fun MutableList<SessionLift>.logSet(lift: Lift) {
     val index = indexOfFirst { it.lift.name == lift.name }
