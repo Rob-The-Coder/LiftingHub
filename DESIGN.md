@@ -296,7 +296,9 @@ the provider plays it. Nothing calls the platform directly.
   (the trophy): same 24dp, same outline/filled pairing, tinted by `Icon`.
 - Icon buttons are 40–48dp targets even when the glyph is 20.
 - Images are 1:1 unless the content says otherwise, `ContentScale.Crop`, radius 12 (thumbnail) or
-  20–28 (hero). An image never borrows the container's radius and is never a chip.
+  20–28 (hero). An image never borrows the container's radius and is never a chip. An image slot
+  with no artwork yet is a flat `surfaceContainerHigh` placeholder at the slot's shape and size,
+  empty inside; no borrowed or invented image stands in.
 - If an image seeds the palette, sample at ≤128px, discard alpha <128, take the dominant via `Score`,
   and validate the result (§2.3).
 
@@ -317,8 +319,7 @@ the provider plays it. Nothing calls the platform directly.
   filled on that same spec: the outgoing one shrinks to 0.8 as it fades, the incoming one grows back
   from 0.8. The icon's and the label's colour ride that spec too, so the tint lands with the capsule
   rather than ahead of it. Nothing travels between tabs.
-- **Adding a lift lives on the Exercises screen**, not in the bar: its tile → sheet → "Add to today"
-  path. The shell has no separate circular action.
+- **The shell has no separate circular action:** the Exercises tab is the exercise library (§11).
 - **Wide: rail** at 96dp collapsed / 220dp expanded, width animated `spring(0.82, 380)`, selected
   indicator `secondaryContainer`, icons above labels when collapsed.
 - **The bar hides on detail routes** (`routeStack.isNotEmpty()`), and content reflows by its height.
@@ -378,14 +379,20 @@ Section header: `headlineSmall` (or `headlineMedium` on wide) + optional 40×32 
 Carousels 115dp items / 5dp gaps; grids 6dp/12dp with 16dp page padding.
 
 **List / library.** Filter chips → controls row (split sort button, circular search, list/grid
-segmented toggle) → rows or grid. Empty state: 48dp padding, `onSurfaceVariant`, says what to do
+segmented toggle) → rows or grid. Chips are single-select; opening search turns the circle to
+Close and inserts a full-width `surfaceContainerHigh` search field under the controls row, and
+closing it clears the query. Empty state: 48dp padding, `onSurfaceVariant`, says what to do
 next. Loading: skeletons matching real geometry, never a bare spinner.
 
 **Detail.** Two variants, chosen by entity type: *hero* (full-bleed image ~320dp, 48dp translucent
 circular back/overflow over it, display-scale title, metadata lines, one action row, then a
-`surfaceContainer` "latest" card) or *card* (art inside the grid at 16dp padding, 24–28dp radius,
-then a rounded info card). An entity that is a place gets a hero; an entity that is an object gets
-a card.
+`surfaceContainer` "latest" card) or *card* (a 64dp top row holding only the back target at the
+16dp margin, no title in the bar; then 1:1 art at the 16dp page margin on the 28dp large corner;
+then a `surfaceContainerHigh` info card with 20dp corners and 16dp padding holding the
+`headlineMedium` title, a `bodyMedium` `onSurfaceVariant` metadata line and a description 8dp
+under it in the same style; then, for a collection, the library's sort and search controls and
+its rows). An entity that is a place gets a hero; an entity that is an object gets a card. A
+card with no actions carries no overflow.
 
 **Primary action surface.** The one screen the app exists for: the accent region may live here (and
 only here), one `primary` control inside it, one display figure, everything else calm. No new motion

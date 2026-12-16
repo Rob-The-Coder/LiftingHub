@@ -784,7 +784,7 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   word for the third. Adding a mode or renaming a string is a product decision and neither belongs
   here. If the approver would rather not touch DESIGN §3 at all, drop the swatch exception on its own
   and ship the other four items: nothing else depends on it.
-- [ ] Make the detail header collapse as its page scrolls, the second thing job 017's intake rescoped
+- [x] Make the detail header collapse as its page scrolls, the second thing job 017's intake rescoped → 023-detail-header-collapse
   out. `DetailHeader` is today a fixed block — `Metrics.topBarHeight` (64dp) holding the back target
   plus `displaySmall`'s own 44dp title box, 108dp in all — so DESIGN §11's "The title is
   display-scale at rest and collapses into the bar as the list scrolls: 36sp/44 in a 108dp header,
@@ -829,6 +829,462 @@ Keep one feature per line as `- [ ]`, small enough for one pass through the loop
   **On the device**: a two-row hub still will not scroll, so the previews and the short-viewport test
   are the evidence; once the hub grows, scroll it and check the bar settles at 64dp with the title at
   56dp, against `settings-more.png`.
+- [x] Add the Updates screen behind a new row in the settings hub's Application group: an "App update" → 024-updates-screen
+  row that asks GitHub whether a newer release exists and opens its notes, a General group holding
+  the automatic check and the dev-build channel, and the list of published releases at the bottom.
+  **Where it lives.** The reference puts its `Updates` row first in the "Application & about" group
+  and pushes a page from it. Ours goes in `SettingsScreen`'s Application group, above the Info row,
+  with `Icons.Outlined.Refresh` and the description "Release notes and update checks". The reference
+  goes one step further and appends the live state to that description — "… · Metrolist is up to
+  date" — which this app can do too, because the check state already has to live in the shell for the
+  screen's own row. `Route` gains `Updates`, the saver restoring by name so it needs nothing, and
+  `LiftingShell` gains the branch that pushes it. **Files**: the screen in
+  `ui/screens/UpdatesScreen.kt`, the feed and its parsing in `ui/update/UpdateFeed.kt`, the switch row
+  beside `SettingsRow` in `ui/components/SettingsSwitchRow.kt`, copy in `strings.xml`.
+  **The captures are 14.1.0, and the older ones are not.** The izzy build shipped with
+  `BuildConfig.UPDATER_ENABLED` false, which is why `settings-more.png` shows an "Application & about"
+  group of three rows with no Updates in it: that group is right, the build was the wrong one. A
+  14.1.0 build turns the flag on, and the row, the screen, the release list and the notes sheet were
+  captured from it on the shared emulator: `settings-app-about.png`, `updates.png`, `updates-more.png`
+  and `updates-notes.png` in `design/reference/`. Every number below is a pixel from those 1080px
+  captures at 2.625, and the source in `.scratch/metrolist-repo/` agrees with every one of them. Read
+  the images before writing the screen; where this text and an image disagree, the image wins.
+  **The screen's shape, measured.** The title is "Updates" in the large header, its box 310..426 —
+  116px, 44dp, which is `displaySmall`'s line box — then the status card at 499..733: 996px wide on
+  the 16dp margins, 234px = 89dp tall because its description wraps to two lines. The card's top
+  sits 73px = 28dp below the title's box, and that number is this screen's own. It is **not** the
+  Info screen's 37dp: in the same 14.1.0 build that hero card starts at 520px, 94px = 36dp under its
+  title, so the two sub-pages differ by 8dp, visible when the two are put beside each other — which
+  is what DESIGN §11's per-screen gap rule looks like in practice. Take it as
+  `Metrics.updatesCardTop` = 28dp and pad
+  `Metrics.updatesCardTop + detailHeaderPageInset(scrollState)`, the way `InfoScreen` and
+  `AppearanceScreen` pad theirs.
+  **The rhythm around it.** The status card's bottom at 733 to the "General" label's ink at 775 is
+  42px = 16dp; the label to the first row's card at 850 is 32px = 12dp, which is
+  `Metrics.settingsHeaderGap`; rows are 11px = 4dp apart, which is `Arrangement.spacedBy(Spacing.xxs)`.
+  Row heights in the capture are 168px = 64dp for a title alone, 181px = 69dp for a title and one
+  line of description, 234px = 89dp for two. Ours stay taller, because `Metrics.settingsRowMinHeight`
+  is 72dp and every settings row in this app is that height: do not shrink the primitive here, and do
+  not add a second row component, because the difference belongs to the app rather than this screen.
+  **The status row.** A `SettingsRow` with a leading glyph, no trailing chevron, and it is the
+  screen's one action: a tap runs a check now, and the row is not clickable while one runs. Title
+  "App update"; the description joins two parts with the reference's separator — ` · `, U+00B7 with a
+  space either side — so `strings.xml` gains one format string, `%1$s · %2$s`, and the parts are the
+  overview "Release notes and update checks" and the state, in this app's own words: "Up to date,
+  version %1$s", "Checking…", "Version %1$s is available", "Couldn't reach GitHub". The glyph is a
+  circled check when settled, which is what the reference draws and what `Icons.Filled.CheckCircle`
+  already is: `CheckCircle` up to date, `Refresh` while checking, `Warning` on failure, `AddCircle`
+  when a release waits. Tint `onSurfaceVariant` for the neutral states, `primary` only when a release
+  waits, `error` on failure. The reference tints its pending state `tertiary`, a role DESIGN §2.2 does
+  not have; if the approver reads `primary` as the accent control alone, leave every glyph
+  `onSurfaceVariant` and let the sentence carry the state. `NewReleases`, the reference's pending
+  glyph, is in `material-icons-extended`, which is not a dependency: stay inside the core set.
+  **General.** Two switch rows and nothing else. `SettingsSwitchRow` is new beside `SettingsRow`: the
+  same `surfaceContainer` card on `MaterialTheme.shapes.small` and `Metrics.settingsRowMinHeight`,
+  `bodyLarge` title and `bodyMedium` description, but the card is `toggleable(role = Role.Switch)`
+  with a stock `Switch(checked, onCheckedChange = null)` in the trailing slot, thumb content Check and
+  Close at `SwitchDefaults.IconSize` — DESIGN §10.1's recipe, and exactly what the capture shows: the
+  on switch carries a tick in its thumb, the off ones a cross. It reports the tap haptic the way
+  `SettingsRow` does. Copy, ours and not the reference's: "Automatic checks" with "Runs when this
+  screen opens, at most once an hour." and "Dev builds" with "Follows pre-releases as well as stable
+  releases". The reference's install-method chooser, disabled auto-install, update-notifications and
+  Android-notification-settings rows are deliberately absent: they need REQUEST_INSTALL_PACKAGES, a
+  notification channel and POST_NOTIFICATIONS, all manifest changes, and none of them can be
+  exercised while no release exists.
+  **The check.** `GET https://api.github.com/repos/Rob-The-Coder/LiftingHub/releases?per_page=50` over
+  `HttpURLConnection`, parsed with the framework's `org.json` — the way `ui/CreatorAvatar.kt` already
+  fetches the creator's picture, so no dependency and no new permission, INTERNET being declared. A
+  `User-Agent` header is mandatory or GitHub answers 403. Set connect and read timeouts, read
+  `responseCode` before the body, and map a non-200, a parse failure and an `IOException` to the
+  failure state rather than throwing. Dev builds off keeps `prerelease == false`; on keeps every
+  non-draft release. Drafts never appear either way.
+  **No background work.** No WorkManager, no service, no boot receiver, no notification. The check
+  runs when the screen opens with the switch on, and only if the last check is more than an hour old,
+  the timestamp and the loaded releases held in memory beside the screen's state. That is a
+  deliberate ceiling: the reference's hourly sweep, its auto-install and its notifications all want
+  machinery this app has no dependency for, and the switch's description promises exactly what
+  happens, so the app never claims a check it does not run.
+  **Is it newer?** Compare numerically, never as strings: strip one leading `v` from `tag_name`, split
+  on `.`, compare part by part as integers, and treat a tag that does not parse as not newer — a
+  malformed upstream tag must never offer an update, and `0.10.0` must beat `0.9.0`. The current
+  version comes from `appVersionName(context)`, the same call the Info hero reads, so there is one
+  answer to what the app is running. A version carrying a `+` suffix marks a dev build, and that alone
+  turns the dev-builds switch on by default.
+  **The release list.** The label is "Changelogs" in the reference and "Released versions" here, then
+  one `SettingsRow` per release, newest first — the API orders them, so do not sort. **No leading
+  glyph**: the capture settles it, the version's ink starting at x 84 = 32dp, the 16dp margin plus the
+  card's own 16dp, with no icon box between them. Title is the version without its leading `v`; the
+  description joins two parts with the same ` · `: "Published %1$s" and
+  `DateUtils.getRelativeTimeSpanString`, the framework's localized answer where the reference uses
+  `RelativeDateTimeFormatter`. The reference also repeats its overview in front of every release row;
+  ours does not, and that repetition is the one place this screen should read better than the source.
+  Row pitch in the capture is 245px = 93dp. The whole row opens the notes. With no releases — the case
+  today — the group keeps its label and shows one quiet line instead of vanishing as the reference's
+  `if (releases.isNotEmpty())` does: the screen should show the shape it will have. Copy "No releases
+  yet.", `Spacing.md` under the label, `bodyMedium` in `onSurfaceVariant`, which is §10's
+  empty-state rule.
+  **The sheet.** `AppSheet` — 32dp top corners, 24dp padding, drag handle, dismissed by drag, scrim or
+  back, no close button — holding the version title and the body. The reference lays its sheet out at
+  20dp sides and titles it `headlineMedium`, 69dp over the two lines its own app name forces where
+  ours fits one; it sets an `h2` block at `headlineSmall`, an `h3` at `titleLarge`, and draws every
+  bullet as a "• " marker beside its text. Its sheet is `surfaceContainerHigh` and ours is
+  `surfaceContainerLow` by DESIGN §10.5: the design authority wins, and that is the one visible
+  difference to leave alone. Markdown rendering comes from `com.mikepenz.markdown` in the reference,
+  which is a dependency, so it is out — but a bounded block pass is not a parser and earns its thirty
+  lines: split the body on blank lines, render a block starting `#` as `titleLarge`, a block whose
+  lines all start `- ` as bullet rows with a "• " marker, everything else as `bodyMedium` paragraphs,
+  and strip `**`, backticks and link syntax down to their text. No inline styling, no nested lists,
+  no images, no tables; anything else renders as its literal text. If that pass starts growing, cut
+  it back to plain paragraphs.
+  **Tests**, Robolectric beside the existing suites, at `w412dp-h915dp`. In `UpdatesScreenTest`: each
+  of the four states renders its sentence with the version in it, joined by the separator
+  `strings.xml` defines; the status row runs the check exactly once per tap and not while one runs;
+  each switch reports the opposite of what it was tapped with; the status card's top sits 28dp under
+  the title's box bottom within 0.75dp, read from `boundsInRoot` at rest where the page inset is zero;
+  a release renders one row with no leading icon and the version as its title, two render in the order
+  handed in, and none renders the empty line; a release row opens the sheet with that version in its
+  title; a body of a heading, two bullets and a paragraph renders those three blocks, and a body of
+  nonsense renders as text without throwing. In `SettingsSearchTest`, "update" and "release notes"
+  both find the new row. In `UpdateFeedTest`, as plain JVM tests: a two-release payload parses version,
+  body, date and the pre-release flag; `[]` parses empty; a broken payload and a 403 both land in the
+  failure state; `0.10.0` beats `0.9.0`, `v1.2.3` equals `1.2.3`, `nightly` is not newer, and `0.2.0`
+  beats `0.1.0+abc1234`.
+  **Previews**: up to date, checking, failed and update-available, plus the empty release list, light
+  and dark, and the sheet with a heading, two bullets and a paragraph. The screen takes its state and
+  its callbacks as parameters, so every one of those renders with no network at all.
+  **On the device**, with an emulator attached: build, install, open Settings and find "Updates" in the
+  Application group above Info, then check the status card starts 28dp under the title and the group
+  labels sit 12dp above their first row. Open the screen: the emulator either reaches GitHub and reads
+  "Up to date, version 0.1.0" or has no route and reads "Couldn't reach GitHub" — both are a pass, and
+  which one it was belongs in the report. Flip both switches, leave the screen, come back, and confirm
+  they held; then kill the process, relaunch, and confirm they survived that too. With no release to
+  open, the sheet is preview-only this round. Force-stop com.liftinghub when done.
+  **DESIGN.** §11 gains an "Updates" paragraph beside the About one: the status row first with its
+  four sentences and its glyph tints, the General group's two switches, the release list and its empty
+  line, the sheet's block rendering, this screen's own 28dp under the header, and the ` · ` convention
+  now that two of this app's descriptions join parts. §2.2 gains no role — the tints are `primary`,
+  `onSurfaceVariant` and `error`, and no surface changes colour.
+  **What it writes.** `data/Preferences.kt` grows two keys in its existing single store,
+  `update_auto_check` and `update_dev_builds`, read the way `theme_mode` is read, a missing or unknown
+  value meaning false, so the class comment promising the theme mode is the only thing this app writes
+  to disk stops being true and is rewritten in the same commit. `MainActivity` already builds
+  `Preferences`; carry the two values and their setters down `LiftingShell` and `SettingsScreen` the
+  way `themeMode` already travels, or hand the object down if four more parameters read worse — the
+  shape is the job's choice, the persistence is not. `PreferencesTest` gains the pair: a missing key
+  reads false, a set value survives a second instance over the same store, and an unknown stored
+  string never throws.
+  **Not this pass.** Installing the download: `REQUEST_INSTALL_PACKAGES`, a FileProvider, the
+  obtaining-a-URL dance and the APK hand-off to the package installer, all of which need a real
+  release to test and a manifest change to ship. Also out: notifications and auto-install, the
+  install-method chooser, the row that shares the installed APK, the reference's separate
+  release-details page, and the notes sheet it opens by itself on the first launch after the version
+  changed — that is how `updates-notes.png` was captured. The mechanism is small and worth copying if
+  it is ever asked for: the app stores `lastRunAppVersion`, and on start compares it with its own
+  version name, looks up the release for the version now installed and shows its notes, clearing the
+  stored pending release when they are dismissed (`MetrolistApp.kt` around the launch effect,
+  `AppUpdateManager.pendingReleaseForInstalledVersion`). It needs that one preference written to
+  disk, so it waits for whoever asks for it. No new dependency, no manifest change, no new permission,
+  and no string, asset or code copied from the reference.
+- [x] Give the settings rows the reference's group shape and its 4dp rhythm, and give the App update → 025-settings-row-group-shape
+  row the reference's update glyph. Job 024 gave the hub's Application group its second row, and the
+  hub has never spaced its rows nor shaped them as a group, so the two cards draw as one fused slab.
+  **The defect, measured.** In a 1080px capture of the shipped build at 2.625, a scan down the cards'
+  flat middle (x 880, clear of the corner arcs) reads one continuous run, 1101..1478: 378px, exactly
+  two 189px = 72dp cards with no page between them. The seam is 0px. The few px the eye catches at the
+  sides are the two 20dp corners curving away from each other. The second half shows up as a corner
+  probe: our cards are 20dp on all four corners, where the reference segments them.
+  **The reference's own rule.** `ShapeUtils.kt:36`, `segmentedGroupShape(isFirst, isLast, pressed,
+  outer = 20.dp, inner = 5.dp)` — the top corners are 20dp only on a group's first row, the bottom only
+  on its last. Its hub rows call it at `SharedSettingsScreen.kt:1037`, its sub-screen groups at
+  `Material3SettingsGroup.kt:135`, whose column is `Arrangement.spacedBy(4.dp)` at line 103. The same
+  rule therefore covers the hub and the Updates screen job 024 shipped, and the gap is the same 4dp.
+  **The shape rule.** Four dp between a group's rows. Its first row is 20dp on the top corners and 5dp
+  on the bottom, a middle row 5dp all round, the last 5dp on top and 20dp underneath, and a one-row
+  group 20dp everywhere. Pixels from `settings-app-about.png`, its 4-row Application group, left inset
+  2px inside each card's top and bottom edge: Updates 31 / 6, Android Auto 6 / 6, Open supported links
+  6 / 6, About Metrolist 7 / 24 — 20dp arcs against 5dp seams.
+  **DESIGN changes first, and the human approved it on 2026-12-12.** §3 gains `AppCorners.rowSeam =
+  5.dp`, named in the table the way `AppCorners.swatch` is, and the "no 4, 6, 8 or 12dp corner" comment
+  above `AppShapes` in `Shape.kt` is reworded to point at the table instead of listing radii. §3's
+  "Shape morphs, in exactly two places" becomes three, the settings row's seam joining the primary
+  action control and the sheet. §11's "rows as individual 20dp cards ... 4dp apart inside a group"
+  becomes the rule above, plus the press. The standing rule here is that where the reference and
+  DESIGN disagree the human decides, and DESIGN is then edited to say so — so none of this is the
+  approver's to refuse. DESIGN is a protected path: record in `build.md` that these three amendments
+  are the human's decision of 2026-12-12, so an escalation finds the answer already given.
+  **The change.**
+  1. `AppCorners.rowSeam = 5.dp` in `ui/theme/Shape.kt`.
+  2. A pure `settingsRowShape(first: Boolean, last: Boolean, pressed: Boolean = false):
+     RoundedCornerShape` beside it: top corners `AppCorners.small` when `first || pressed` else
+     `rowSeam`, bottom corners the same on `last || pressed`.
+  3. `SettingsRow` and `SettingsSwitchRow` take **required** `first`/`last` — no defaults, so no call
+     site can forget which slot of its group it paints. The 024 bug was a rhythm forgotten at a call
+     site; do not reintroduce it as a default.
+  4. Wrap the hub's `group.rows.forEach { ... }` in `Column(verticalArrangement =
+     Arrangement.spacedBy(Spacing.xxs))`, the arrangement `UpdatesScreen` already uses at two places.
+  5. Pass the position everywhere: the hub's rows by `index == 0` / `index == lastIndex`, the Updates
+     screen's two switches first and last, its release rows by index, and the two one-row cases —
+     `AppearanceScreen`'s row and the Updates status row — as `first = true, last = true`.
+  **The press.** A held row takes `AppCorners.small` on both corners and returns to its slot's radius
+  on release, so a pressed row is a rounded card wherever it sits. The reference animates the two
+  corners with `animateDpAsState` on `MaterialTheme.motionScheme.fastSpatialSpec()`; here that is
+  `AppMotion.fastSpatialSpec<Dp>()`, taken from the scheme rather than from a new spring. While held
+  the container also lifts from `surfaceContainer` to `surfaceContainerHighest` — DESIGN §2.2's
+  contrast table already names that role, and every scheme `appColorScheme` can return carries it. Ship
+  the pair: the morph alone reads as the card tearing, where the lift plus the radius is what the
+  reference ships. Keep the ripple the rows already have, over the same interaction source. If the
+  approver would rather not have the colour lift, dropping that half alone leaves a legible press and
+  is the one clause here that may go.
+  **The glyph.** `material-icons-core` 1.7.8 carries no `Update`, `SystemUpdate`, `Sync`, `Download` or
+  `Autorenew`; listing the artifact leaves `Refresh`, which is what ships today — an open C, where the
+  reference draws a closed clock face inside a circular arrow whose head sits at the top right. Add
+  `res/drawable/ic_update_outlined.xml`, a 24dp viewport drawn for this app: a clock rim with two
+  hands, wrapped by an open circular arrow. Copy no path data and no file from the reference — the repo
+  already carries five hand-drawn vectors, `ic_appearance_outlined` among them, and this is the sixth.
+  Leave the row's leading slot alone: the 32dp box, 24dp glyph, 16dp inset and `onSurfaceVariant` tint
+  already match the reference to the pixel, both glyph centres landing on x 126. Target ink is about
+  47px = 18dp at 2.625, where `Refresh` inks 43px.
+  **Tests.** A new `ui/theme/AppShapesTest.kt` beside `ThemeModeTest`: `settingsRowShape` returns
+  20/20/5/5 for (true,false), 5/5/5/5 for (false,false), 5/5/20/20 for (false,true), 20dp on all four
+  for (true,true), and 20dp on all four for any of the four slots with `pressed = true` — read off the
+  returned shape's corner sizes rather than compared as objects. In `SettingsSearchTest`: the
+  Application group's two cards are 4dp apart within 0.75dp, taken from the clickable nodes the
+  existing `update finds the App update row` test already targets — that assertion fails today by
+  exactly 4dp.
+  **Previews.** The hub's existing light and dark pair already shows a first and a last row; add one
+  preview beside `SettingsRow` with three cards 4dp apart in the three positions, because a middle row
+  is unreachable in this app today.
+  **On the device**, with an emulator attached: Profile -> Settings, capture at 1080px and redo both
+  probes — the run must break for 11px = 4dp between App update and Info the way `settings-more.png`
+  breaks 986..996, and the corner insets must read about 31px then 6px on the first card, 6px then 31px
+  on the last, against 31 / 31 and 31 / 31 today. For the press, hold the row with `adb shell input
+  motionevent DOWN 540 1195`, capture while it is down, then `input motionevent UP 540 1195`: the held
+  card must read 31px at all four corners and its fill one step lighter than its neighbour's, and the
+  card must settle back to its slot's corners once released. Force-stop com.liftinghub when done.
+  **Not this brief**: the hub's other gaps (the search field's 24dp above the
+  first label, `Metrics.settingsHeaderGap` between a label and its card), any copy change on either
+  row, and anything on the Updates screen beyond its groups' shape. No new dependency, no manifest
+  change, no string, and no asset taken from the reference.
+- [x] Give the Updates screen's "App update" status row the reference's state glyphs, and make tapping → 026-app-update-details-page
+  it open an "App update" details page instead of re-running the check. Two faults on one row.
+  **The glyph.** Ours (`UpdatesScreen.kt`, `StatusRow`) draws `Icons.Filled.CheckCircle` in
+  `onSurfaceVariant` when up to date, `Refresh` for idle and checking, `AddCircle` in `primary` for a
+  pending release and `Warning` in `error` on failure. The reference's own status item — its
+  `UpdatesScreen.kt:405-437`, `statusItem(state, onOpenDetails)` at line 219 — draws a filled
+  **Verified** badge in `primary` when nothing is pending, a filled **NewReleases** badge in
+  `tertiary` when a release waits, a filled **Error** circle in `error` on failure, and keeps Verified
+  in `onSurfaceVariant` while the check runs. So the difference is both the glyph and the tint: its
+  up-to-date row is the page's one accent, ours is grey. Every reference source path in this brief is
+  relative to the main checkout's `.scratch/metrolist-repo/`, which no worktree contains — read it by
+  absolute path.
+  **The tap.** Ours passes `onCheckNow`, so the row is a second way to press the check. The reference
+  navigates to `UpdateDetailsScreen` (`UpdatesScreen.kt:455+`), reached only from that row.
+  **The page it opens, as the reference builds it.** Title "App update" at display scale, then a
+  state headline in `headlineLarge` — "Metrolist is up to date" / "Update available" / "Checking" /
+  "No updates" — then `UpdateInfo` (`shared/…/ui/update/UpdateInfo.kt:26-63`): a version tile on
+  `primaryContainer`/`onPrimaryContainer` with 24dp top corners and 4dp bottom, then a row of further
+  `secondaryContainer`/`onSecondaryContainer` tiles with 4dp top and 24dp bottom, 2dp seams and 2dp
+  between the two rows, the columns 16dp apart in a 16dp-padded scrolling column. When a release is
+  pending the page adds a `headlineLarge` "Changelog" and the notes body under the tiles. A bottom bar
+  pins one full-width 56dp button: Check, Download, Install, Cancel or Retry depending on the state,
+  and a pull-to-refresh runs a check.
+  **What this app can show.** There is no downloader, no APK size in the payload and no install path —
+  shipping those needs `REQUEST_INSTALL_PACKAGES`, a FileProvider, a download service and a real
+  release to test, all excluded again here. So the page is the same skeleton with the actions this app
+  actually has:
+  - up to date: headline "You're up to date", version tile on `primaryContainer`, a
+    `secondaryContainer` tile "Last successful check" / the time, button "Check for updates".
+  - pending: headline "Version X is available", version tile for X, a `secondaryContainer` tile
+    "Published" / the release's date, the notes body under a "What's new" label rendered by the
+    existing `notesBlocks`, and the button becomes "Open release on GitHub" — an `ACTION_VIEW` at the
+    release's HTML URL, the way the Info screen already opens its GitHub card. Add `htmlUrl` to
+    `Release` and parse it; the payload already carries it.
+  - failed: headline "Couldn't reach GitHub" in `error`, no tiles, button "Try again".
+  - checking: headline "Checking…", the button disabled, the tiles from the last settled state.
+  **The timestamp the second tile needs.** Add `update_last_check` to `Preferences` (epoch millis,
+  `0` when never) and write it when a check settles **successfully** — the label says successful. The
+  hour throttle keeps its own in-memory stamp written when the check starts (`LiftingShell.kt:212-219`)
+  and must stay separate: it counts failed checks too, and it must not need the disk to hold.
+  Format the tile's value with `DateFormat.getTimeInstance(DateFormat.SHORT)` in the device locale and
+  draw no tile at all while the stamp is 0.
+  **The route.** `Route.UpdateDetails` in `Route.kt` (the saver restores by name, so nothing else
+  changes), a branch in `LiftingShell` beside `Route.Updates`, and `UpdatesScreen`'s status row takes
+  `onOpenDetails` instead of `onCheckNow` — the screen stops owning the check, which is the point.
+  **The glyphs.** `material-icons-core` carries none of the three, so three more drawables join
+  `ic_update_outlined` from job 025: `ic_verified_filled`, `ic_new_releases_filled`,
+  `ic_error_filled`. 24dp viewports, drawn for this app — a scalloped badge with a check, a starburst
+  badge, a filled circle with an exclamation — tinted at the call site. No path data and no file from
+  the reference. Map the reference's `tertiary` on a pending release to `primary`: DESIGN §2.2 has no
+  tertiary role, and inventing one for a single glyph is a bigger decision than this row. If the
+  approver wants the reference's second accent instead, it belongs in §2.2 as a named role and can be
+  dropped from this pass.
+  **DESIGN debt job 025 left.** That job shipped `AppCorners.rowSeam`, `settingsRowShape` and the
+  segmented rows but no DESIGN edit, so §3 and §11 still describe the old uniform cards. Land the whole
+  amendment here: §3's table gains `rowSeam = 5` and, for this page's tile stack, `tileSeam = 4`; the
+  floor sentence stops naming 4dp and 6dp as impossible and instead points at the table, since 4dp is
+  now a named seam; §3's "shape morphs, in exactly two places" becomes three; §11's "rows as individual
+  20dp cards ... 4dp apart inside a group" becomes the segmented rule plus the held morph, and gains
+  one sentence for the details page's tile stack. All of it was approved by the human on 2026-12-12 and
+  again on 2026-12-14, so it is not the approver's to refuse; DESIGN is a protected path, so record
+  that in `build.md`. If a reviewer would rather not have a 4dp seam, the tile stack can reuse
+  `Metrics.connectedInnerRadius` (0dp, the app's connected-button seam) and lose the reference's rounded
+  inner corners — say so rather than inventing a third number.
+  **Tests**, beside the status-row case in `UpdatesScreenTest`: tapping the row reports `onOpenDetails`
+  and does not report a check; the details screen renders the four states from data alone; the tile
+  stack's outer corners are 24dp and its seams 4dp, 2dp apart, off a pure shape helper the way
+  `AppShapesTest` reads `settingsRowShape`; `PreferencesTest` gains `update_last_check` — missing reads
+  0, a stored value survives a second instance, and a failed check leaves it alone.
+  **Previews**: the details page in up-to-date light and dark, pending with notes, and failed — four
+  states — plus the status row's four glyph states in one column, because the pending glyph is
+  otherwise unreachable without a newer release.
+  **On the device**, with an emulator attached: the reference is installed as `com.metrolist.music` —
+  Profile -> Settings -> Application & about -> Updates -> tap the status card, and compare its
+  "App update" page (title, headline, two tinted tiles with their seam corners, the pinned button)
+  against ours at 1080px. Turn the dev-builds switch on to make a nightly the pending release and check
+  the pending glyph, the notes body and the GitHub button, then turn it off. Force-stop both apps when
+  done.
+  **Not this brief**: downloading, installing, sharing the APK, the install-method row, auto-install and
+  notifications — every one needs a permission, a real release or a filesystem this app does not touch.
+  Also out: pull-to-refresh (the pinned button is this app's one way to ask), the reference's second
+  accent on a pending release, its mini-player inset, any copy taken from the reference, and any change
+  to the hub's App update row, which job 025 already redrew.
+- [x] Make a replaced dev build count as a newer one. The dev release is one rolling prerelease whose → 027-dev-build-digest
+  tag never changes, so nothing in it is newer today and the dev switch can never fire.
+  **The defect.** `isNewer` (`UpdateFeed.kt:119`) walks numeric version parts; the dev tag is
+  `dev-latest`, `versionParts` returns null, and the function answers false forever. `UpdateFeedTest`
+  pins that today as `nightly is not newer`. `.github/workflows/dev-apk.yml` force-moves the single
+  `dev-latest` tag on every merge, keeps `prerelease: true`, and replaces `liftinghub-dev.apk` in
+  place; the APK's own `versionName` stays `0.1.0`, and `app/build.gradle.kts` is not this job's to
+  touch. Read off the API today: `tag_name` `dev-latest`, `published_at` stuck at 2026-12-02,
+  `created_at` 2026-12-14, one asset `liftinghub-dev.apk`, 13,550,413 bytes,
+  `digest: sha256:e8be84c…`, `updated_at` 2026-12-14T15:42. So the only honest "did it change" signal
+  is the asset's digest — not the tag, not `published_at`, not the version name.
+  **The rule.** A prerelease is newer when its asset's SHA-256 differs from the SHA-256 of the APK this
+  build was installed from: hash `applicationInfo.sourceDir` once per process on `Dispatchers.IO` and
+  compare. Nothing is written to disk, no clock is trusted, and a rebuild that produces identical bytes
+  correctly reports up to date. If `sourceDir` cannot be read, fall back to `assetUpdatedAt` against
+  `packageInfo.lastUpdateTime`; say in a comment which rule answered, not in the UI.
+  **The payload.** Parse the first asset into `Release`: `assetName`, `assetSize`, `assetSha256`
+  (`sha256:` stripped), `assetUpdatedAt` as epoch millis and `assetUrl`. Also parse the release `name`
+  ("Dev build"), so a prerelease is labelled by its name rather than by its unparseable tag — that
+  label is what the hub row and the status sentences print.
+  **Stable releases are unchanged**: numeric tags still go through `isNewer`, and `parse` keeps
+  dropping prereleases unless the dev switch is on, which is what makes this rule reachable only when
+  the switch is.
+  **Tests**, in `UpdateFeedTest` beside `nightly is not newer`: a payload carrying the asset fields
+  parses them onto `Release`; equal digests mean not newer; different digests mean newer; a payload
+  with no asset is never newer; the `updatedAt`/`lastUpdateTime` ordering decides only when the digest
+  is missing. Leave the existing version tests alone.
+  **Previews**: nothing new to draw — the hub row and the status row print the new label, and their
+  previews already exist. **On the device**, with an emulator attached and the dev switch on: the row
+  must offer the dev build while the installed APK differs from the published one, and go quiet once
+  that same APK is installed. A locally built APK counts as different from the published bytes, which
+  is the right answer and not a bug. Force-stop com.liftinghub when done.
+  **Not this brief**: downloading, installing, any BuildConfig field, any version-name change, and
+  `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, which is system-only and not ours to request.
+- [x] Download a pending update inside the app and hand it to the system installer, so a dev build → 028-update-download-install
+  updates without a browser or a terminal. This is the one job allowed to change `AndroidManifest.xml`;
+  the human approved that on 2026-12-14.
+  **What the manifest gains, and nothing else.** `<uses-permission
+  android:name="android.permission.REQUEST_INSTALL_PACKAGES" />` and `<receiver
+  android:name=".update.UpdateInstallReceiver" android:exported="false" />`. No FileProvider and no
+  `file_paths` xml: nothing here shares or exposes a file — the APK is streamed straight into an
+  installer session, so the provider the reference carries for sharing is out of scope. AGENTS.md puts
+  manifest permissions out of bounds for agents, so record this authorisation in `build.md` with its
+  date; it is the human's, not the approver's.
+  **Download.** `UpdateDownloader` in `ui/update/`, framework only: `HttpURLConnection` to
+  `Release.assetUrl` in the shape `fetchReleases` already uses, streamed to
+  `cacheDir/updates/liftinghub-dev.apk` while a SHA-256 is fed as the bytes arrive, `User-Agent` set,
+  the same short timeouts, cancellation through `ensureActive()`, and progress as `(written, total)`
+  from the asset's size. Compare length and digest against the asset on completion and delete the file
+  on any mismatch; clear that directory before each attempt so a half file never installs. Surface
+  `DownloadState`: `Idle`, `Running(written, total)`, `Ready(file)`, `Failed(reason)`.
+  **Install.** A `PackageInstaller` session the way the reference does it: abandon our leftover
+  sessions first, `MODE_FULL_INSTALL`, `setAppPackageName(context.packageName)`, `setSize`,
+  `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` on S and above, then `openWrite("base.apk")`, copy,
+  `fsync`, and `commit` with a `PendingIntent.getBroadcast(..., FLAG_MUTABLE)` aimed at
+  `UpdateInstallReceiver`. The receiver reads `PackageInstaller.EXTRA_STATUS` and reports success or a
+  failure reason to the shell. Know what success costs: installing over the running app restarts it, so
+  the receiver is reliably seen only for failures — the page must not render a "done" it will never
+  get, and the next launch's up-to-date state is the confirmation.
+  **The gate.** `packageManager.canRequestPackageInstalls()` decides whether the button may install.
+  While it is false the primary action reads "Allow installing updates" and opens
+  `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` for this package, re-checked on resume. No dialog: this
+  app has none, and the system already shows its own when the session commits.
+  **The page.** `UpdateDetailsScreen` already pins its one control in `UpdateAction` — a `Button` at
+  `Metrics.updateActionHeight` that opens `pending.htmlUrl` in a browser when a release waits.
+  That hand-off is what this job replaces: on a pending release the button downloads, then installs,
+  and the browser path goes away, because the point is not to leave the app. The tiles gain the asset's
+  size beside "Published". One pinned button follows the state: "Download" → "Cancel" while running →
+  "Install" once ready → "Allow installing updates" while the gate is shut. A digest or install failure
+  prints its own sentence above the button in `error` with "Try again". Progress is a
+  `LinearProgressIndicator` in the body above the button, never a dialog or a blocking sheet, and the
+  notes render through the existing `NotesBlocks` unchanged.
+  **Signing, and why a device test can lie.** The workflow builds `assembleDebug` against one cached
+  `.android-home/debug.keystore`, so CI builds install over each other; a locally built APK carries this
+  checkout's own keystore and fails over a CI build with `STATUS_FAILURE_INCOMPATIBLE`. Install a CI
+  build first, or uninstall once, before judging the installer, and expect that specific failure rather
+  than chasing it.
+  **Tests**, beside the pure parse tests: known bytes with their digest verify; a truncated stream and a
+  wrong digest each fail and leave no file; a session failure maps to its sentence. No live network and
+  no device in the suite.
+  **Previews**: the details page in five action states — pending, downloading, ready with the gate open,
+  gate shut, and failed — with the downloading one in light and dark.
+  **On the device**, with an emulator attached: dev switch on, open the page, tap Download, watch the
+  progress move, tap Install, accept the system prompt, and confirm the app returns on the new build
+  with the page reading up to date. Force-stop com.liftinghub when done.
+  **Not this brief**: silent install without the system prompt (needs root, a Shizuku-style helper or a
+  platform signature — `UPDATE_PACKAGES_WITHOUT_USER_ACTION` is system-only), the install-method row,
+  auto-install, notifications, sharing the APK, any FileProvider, and any stable-release path: there is
+  one release and it is a prerelease.
+- [x] Add the Material You switch to the Appearance screen so the wallpaper-generated scheme can be switched off for the default palette, the way the reference's Appearance screen does it. On the 14.1.0 reference on the emulator the Theme group reads Theme mode, then Material You with its switch on and the description "Use a generated Material color scheme"; tapping it off recolours the whole app to the default purple palette, reveals a Theme color row (seed swatches and a hex field) and greys out Colors from song artwork, and tapping it on restores the wallpaper colours. The source puts the switch directly after Theme mode in the "theme" group with no leading icon (`/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt:128-134`), defaults `materialYouEnabled` to true (`/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt:373`), and feeds `dynamicColor = materialYouEnabled && hasDynamicColorSdk && artworkSeedColor == null` into the theme (`/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/androidApp/src/main/kotlin/com/metrolist/android/ui/MetrolistApp.kt:471`); with it on, the system dynamic scheme is used when the resolved palette style is TonalSpot and otherwise the scheme is generated from the wallpaper accent (`/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/androidApp/src/main/kotlin/com/metrolist/android/ui/theme/Theme.kt:79-97`, `/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt:199-216`). → 029-material-you-switch
+  **Ours.** LiftingHub already generates from the wallpaper and only lacks the switch: `appColorScheme` (`ui/theme/Colour.kt:24`) returns `dynamicLightColorScheme`/`dynamicDarkColorScheme` on API 31+ and the baseline `lightColorScheme()`/`darkColorScheme()` below. Make Material You gate that platform path. On: today's wallpaper scheme. Off: the existing baseline scheme, the default seed #6750A4 in TonalSpot — still generated, never hand-written. Below Android 12 the platform has no wallpaper generator, so the row is not composed there rather than sitting dead on API 26–30; it is hidden and Theme mode stays the group's only row. No new dependency, no `materialkolor`, no `app/build.gradle.kts` or manifest change.
+  **Preference and wiring.** `Preferences` (`data/Preferences.kt`) gains an observable `material_you` boolean defaulting to true, read through the existing `readBoolean`, with `val materialYou: Boolean` and `fun setMaterialYou(enabled: Boolean)` updating state first and writing `store.edit().putBoolean("material_you", enabled).apply()`; update the class comment's key count from four to five. `MainActivity` passes `materialYou = preferences.materialYou` into `LiftingHubTheme` and both `materialYou = preferences.materialYou` and `onMaterialYouChange = preferences::setMaterialYou` into `LiftingShell`; `LiftingShell` gains `materialYou: Boolean = true` and `onMaterialYouChange: (Boolean) -> Unit = {}` after its theme-mode pair and passes them to `AppearanceScreen`; `AppearanceScreen` takes required `materialYou: Boolean` and `onMaterialYouChange: (Boolean) -> Unit` after `onThemeModeChange`. `LiftingHubTheme` gains `materialYou: Boolean = true` and calls `appColorScheme(darkTheme, materialYou)`. `appColorScheme(dark: Boolean = isSystemInDarkTheme(), materialYou: Boolean = true)` uses the dynamic pair only when `materialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S`, otherwise the baseline pair. Because the preference is state at the activity root, flipping the switch recolours the app at once without a restart. Pass the setting into the Theme mode menu's `ThemeMode.swatchColour` so its Light and Dark swatches stay `appColorScheme(dark = …, materialYou = materialYou).surface`.
+  **The row.** In `ui/screens/AppearanceScreen.kt`, under the existing Theme label and `Metrics.settingsHeaderGap`, wrap the rows in `Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs))`: Theme mode becomes `first = true, last = Build.VERSION.SDK_INT < Build.VERSION_CODES.S` (so it is still the only row and rounds its own group end below 12), and on 12+ compose a `SettingsSwitchRow` after it with `first = false, last = true`, `title = stringResource(R.string.settings_material_you)`, `description = stringResource(R.string.settings_material_you_detail)`, `checked = materialYou`, `onCheckedChange = onMaterialYouChange`, no leading icon. Reuse `SettingsSwitchRow` unchanged for the switch, the checked tick, the `Tap` haptic and the held morph and segment corners; the 4dp seam is the group's existing `spacedBy(Spacing.xxs)`. Leave `Metrics.appearanceTitleGap` (33dp) and everything above the Theme label alone. Add to `app/src/main/res/values/strings.xml`: `settings_material_you` = "Material You" and `settings_material_you_detail` = "Use colours generated from your wallpaper" (our copy, not the reference's description).
+  **DESIGN.md §2.1** (protected path): add a Material You row to the Model table after Modes — on by default, Android 12+ uses the platform scheme generated from the wallpaper, off paints the default seed's scheme, hidden below 12. The "generated, never hand-written" sentence stays true, because the off scheme is the default seed's scheme. Make that edit in the same pass and expect the protected-path escalation.
+  **Tests.** In `PreferencesTest`: a fresh instance reads `materialYou` true; `setMaterialYou(false)` writes `material_you` and reads back through a second instance; a wrongly typed stored `material_you` reads true and never throws. In `AppearanceScreenTest`, update the screen call for the new required parameters and hoist a `materialYou` state and recorded callback as the mode is hoisted today; pin that the Material You row sits 4dp under the Theme mode row (their bounds) and that clicking it reports `false` once, flips the switch, and performs exactly one `AppHaptic.Tap`; keep the existing 33dp gap and 72dp row assertions passing.
+  **Previews.** Update the existing Appearance light and dark previews for the new parameters (`materialYou = true`). Add a light and a dark preview with Material You off, using `LiftingHubTheme(darkTheme = …, materialYou = false)` so the page paints the baseline scheme; `SettingsSwitchRow`'s own previews already cover its checked and unchecked states.
+  **On the device**, with the emulator attached: open Settings → Appearance, see the row on with the wallpaper scheme, turn it off and watch the whole app switch to the baseline palette at once, check the Theme mode menu swatches follow, force-stop and relaunch to confirm the choice persisted, then turn it back on and see the wallpaper scheme return. Force-stop com.liftinghub when done. The API 26–30 hidden case has no emulator here; the guard is a plain SDK check.
+  **Not this brief**: the reference's Theme color seed picker that its off state reveals, Palette style, Colors from song artwork, UI enhancements, App icon, fonts, pure black, `materialkolor` or any generated-from-seed scheme beyond the platform path, any new dependency, and any build-file or manifest change.
+- [x] Add the reference's Theme colour row: while Material You is off, show a card under the switch for choosing the seed the palette is generated from, and generate the scheme from that seed on every Android version. → 030-theme-colour-seed
+  **What the reference does.** On the 14.1.0 Appearance screen turning Material You off inserts the card immediately under the switch: title "Theme color", description "Choose the color used to generate the app palette", six round preset swatches — Purple `#6750A4`, Teal `#006A6A`, Green `#386A20`, Rose `#8C4A60`, Red `#9C4146`, Gold `#765A00` — and a hex field labelled "Hex color" with a `#` prefix. Tapping a preset or entering a valid six-digit hex recolours the app at once and is remembered; the chosen swatch carries a selected ring. Reference source paths are under `/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/`: the card is composed only while `settings.materialYouEnabled` is false (`shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt:141-157`); the card is `ThemeSeedColorSetting` (`shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/SettingsFeatureControls.kt:640-780`); its seed is `settings.selectedThemeColor`, default `0`, which `parseThemeSeedColor` maps to the default `#6750A4` (`shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt:378`), and `resolveThemeSeedColor` (`shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt:71-81`) uses that seed exactly while Material You is off. Off does not fall back to a baseline scheme: the reference generates from this seed with materialkolor at `SPEC_2025` (`shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt:130-144`). We checked source and emulator: Material You off shows the six swatches and the hex field, and switching it on removes the card and restores the wallpaper colours.
+  **The generator dependency.** Today `appColorScheme` (`ui/theme/Colour.kt`) has only the platform wallpaper pair on Android 12+ and the baseline pair otherwise, and no seed can drive it. DESIGN §1 already names the generator, so add `com.materialkolor:material-kolor-material3` at the version the reference pins for `materialKolor` (`/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/gradle/libs.versions.toml`) and use `com.materialkolor.material3.dynamicColorScheme`, `com.materialkolor.dynamiccolor.ColorSpec` (`SPEC_2025`) and `com.materialkolor.PaletteStyle`. This is a new runtime dependency and `app/build.gradle.kts` is a protected path: the spec must say so and the approver escalates it for the human's approval; no other dependency and no other build-file change.
+  **Generation.** Extend the colour resolver in `ui/theme/Colour.kt` with the seed: when Material You is on and Android 12+, keep the platform `dynamicLightColorScheme`/`dynamicDarkColorScheme`; in every other case generate with `dynamicColorScheme(seedColor, isDark, PaletteStyle.TonalSpot, contrastLevel = 0.0, specVersion = ColorSpec.SpecVersion.SPEC_2025)`. When Material You is off the seed is the chosen Theme colour; when it is on below 12 the seed is the default `#6750A4`, as the reference does. Material You now has a generator on every API level, so lift job 029's Android-12 gate on its row: the switch is composed everywhere, and Theme mode's `last = Build.VERSION.SDK_INT < Build.VERSION_CODES.S` becomes `false` because the switch follows it on every level. The next entry adds the Palette style row and its argument; keep this job's fixed TonalSpot. Generate inside a `remember` keyed on the inputs rather than per recomposition.
+  **Preference and wiring.** `Preferences` (`data/Preferences.kt`) gains `themeColour: Int` (ARGB, default `0xFF6750A4.toInt()`) backed by a `mutableStateOf` and a tolerant `readInt` like `readBoolean` (missing, wrongly typed or unknown reads the default), with `setThemeColour(Int)` updating state and writing `store.edit().putInt("theme_colour", colour).apply()`. Its class comment currently says five keys; it becomes six. `MainActivity` passes `themeColour = preferences.themeColour` to `LiftingHubTheme` (new `themeColour: Int = 0xFF6750A4.toInt()` parameter forwarded to the resolver) and `themeColour = preferences.themeColour, onThemeColourChange = preferences::setThemeColour` to `LiftingShell`; the shell adds `themeColour: Int = 0xFF6750A4.toInt()` and `onThemeColourChange: (Int) -> Unit = {}` after its material You pair and passes them to `AppearanceScreen`, which takes required `themeColour: Int` and `onThemeColourChange: (Int) -> Unit` after `onMaterialYouChange`. Thread the seed into the Theme mode menu's Light and Dark swatches (`ThemeModeMenu`, `ThemeModeMenuContent`, `ThemeModeMenuItem` and `ThemeMode.swatchColour`) so what they paint matches what each mode would use.
+  **The card.** Render it as the Theme group's next row only while `materialYou` is false, between the Material You switch and the future Palette style row: a `Surface` on `surfaceContainer` with `settingsRowShape(first = false, last = true)` (it is the group's last row until the next entry adds Palette style), `Metrics.settingsRowHorizontal` horizontal padding and `Spacing.sm` vertical padding. Inside: title and description in the same `bodyLarge` / `bodyMedium` `onSurfaceVariant` styles as a settings row; a `Spacing.sm` gap; a `FlowRow` of six 48dp circular preset swatches separated by `Spacing.xs`; another `Spacing.sm` gap; and an `OutlinedTextField` labelled "Hex colour" with a `#` prefix. Each swatch paints a miniature of the palette that seed would generate — the reference draws primary, secondary and tertiary arcs over the generated `surfaceContainerHighest` — computed once per swatch with `remember`. Each is a `selectable` radio item whose content description is the colour's name, with the selected state announced; the selected swatch carries a 3dp `onSurface` ring and the others a 1dp `outlineVariant` ring (the 48dp size and ring widths go in `Metrics`, not raw dp in the screen). Tapping a preset reports its ARGB once and performs one `AppHaptic.Tap` through `LocalAppHaptics`. The hex field uppercases and filters input to six hex digits; a valid six-digit value reports its colour, an incomplete or invalid one changes nothing, and the field syncs when `themeColour` comes back from the caller. IME Done hides the keyboard. There is no chevron and no menu.
+  **Strings.** Add to `app/src/main/res/values/strings.xml`: `settings_theme_colour` = "Theme colour"; `settings_theme_colour_detail` = "Choose the colour used to generate the app palette"; `theme_colour_hex` = "Hex colour"; and the six preset names `theme_colour_purple` = "Purple", `theme_colour_teal` = "Teal", `theme_colour_green` = "Green", `theme_colour_rose` = "Rose", `theme_colour_red` = "Red", `theme_colour_gold` = "Gold". Our copy, not the reference's.
+  **Tests.** In `PreferencesTest`: a fresh instance reads `themeColour` as #6750A4; a written `setThemeColour(0xFF006A6A.toInt())` reads back through a second instance and writes only `theme_colour`; a wrongly typed `theme_colour` reads the default and never throws. In `AppearanceScreenTest`: update the harness for the new required parameters and hoist a `themeColour` state plus recorded callback like the mode; pin that the Theme colour card is present with Material You off and absent with it on, that tapping Teal reports `0xFF006A6A` once, marks Teal selected and ticks once, and that a six-digit hex reports its colour while a short value reports nothing. Existing menu and layout tests keep passing; a test that pinned the switch's absence below 12 goes, because the switch is now on every SDK.
+  **Previews.** Update the Appearance light and dark previews for the new required parameters; the Material You off pair now shows the Theme colour card with a selected preset and a filled hex field (add that pair if it is not already there). The on previews show no card.
+  **On the device**, with the emulator: turn Material You off; the Theme colour card appears below the switch; tap Teal and watch the whole app — including the Theme mode menu swatches — recolour at once; type a hex colour and see it apply; force-stop and relaunch and confirm the choice and the card persist; turn Material You on, confirm the wallpaper scheme returns and the card disappears, then off again and confirm the chosen seed returns. Force-stop com.liftinghub when done. The switch now showing on API 26–30 is a plain SDK deletion with no old-API emulator here; say so rather than claim a device check.
+  **Not this brief**: the Palette style row (the next entry), Colors from song artwork, Matugen and desktop, system contrast, the legibility guard in DESIGN §2.3, pure black, any second dependency or build/manifest change beyond adding materialkolor. DESIGN §2.1's colour model was updated for this feature in the main working tree; no protected edit is expected in this job.
+- [x] Add the reference's Palette style row to the Appearance Theme group so the generated palette follows the chosen style (the eight DESIGN styles, Expressive included), both with Material You on and off. This job needs the Theme colour/generator entry above merged first. → 031-palette-style-row
+  **What the reference does.** The Appearance Theme group has a choice row titled "Palette style" (description "Change how the app combines generated theme colors") that shows its current value and a chevron; on the 14.1.0 emulator it read "Expressive". Reference paths are under `/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/`: the choices are built at `shared/src/commonMain/kotlin/com/metrolist/shared/ui/settings/AppearanceSettingsRegistration.kt:77-88` (Dynamic, TonalSpot, Vibrant, Expressive, Rainbow, FruitSalad, Monochrome, Neutral, Content), the row is at 165-173 and uses the `paletteStyle` choice, and `themePaletteStyle` defaults to `DYNAMIC` (`shared/src/commonMain/kotlin/com/metrolist/shared/settings/Settings.kt:379`). `resolvePaletteStyle` and `shouldUseSystemDynamicColors` (`shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/CommonTheme.kt:146-202`) read the platform wallpaper scheme only while the resolved style is TonalSpot; every other style is generated from the wallpaper accent colour (`android.R.color.system_accent1_500`) at the chosen style (`shared/src/commonMain/kotlin/com/metrolist/shared/ui/theme/Theme.kt` — the Android theme is `androidApp/src/main/kotlin/com/metrolist/android/ui/theme/Theme.kt:79-97`), and with Material You off the style shapes the scheme generated from `selectedThemeColor`. When Material You is on below 12 the generated seed is the default one.
+  **Ours and DESIGN.** The reference's ninth style, Dynamic, only adds behaviour with its song-artwork colours; DESIGN §2.1 fixes this app at eight — TonalSpot, Vibrant, Expressive, Rainbow, FruitSalad, Monochrome, Neutral, Content — with default TonalSpot. Keep that list and order and implement all eight, Expressive included; don't add Dynamic. `PaletteStyle` is a new enum in `ui/theme/` carrying an `@StringRes` label like `ThemeMode`, and it maps the eight styles to `com.materialkolor.PaletteStyle`. Extend the seed resolver with a `paletteStyle` argument: Material You on + Android 12+ + TonalSpot keeps `dynamicLightColorScheme`/`dynamicDarkColorScheme`; Material You on + 12+ + another style generates from the wallpaper accent seed at that style; Material You on below 12 generates from the default `#6750A4`; Material You off generates from the chosen Theme colour at the chosen style. Read the wallpaper accent once per configuration with `colorResource(android.R.color.system_accent1_500)` and cache the generated scheme in `remember` keyed on the inputs. Contrast stays 0.0; system contrast, the DESIGN §2.3 legibility guard and pure black are out.
+  **Preference and wiring.** `Preferences` gains `paletteStyle: PaletteStyle` backed by state, stored under `palette_style` as its name, default `TonalSpot`; missing or unknown stored names read TonalSpot, mirroring `readThemeMode`; `setPaletteStyle` updates state then writes; the class comment's key count goes from six to seven. `MainActivity` passes `paletteStyle = preferences.paletteStyle` to `LiftingHubTheme` (new parameter defaulting to TonalSpot) and both value and setter through `LiftingShell` (new `paletteStyle`/`onPaletteStyleChange` with defaults beside the Theme colour pair) and `AppearanceScreen` (required after the Theme colour pair). The colour resolver, the Theme mode menu swatches and the Theme colour card's swatch previews all take the current style.
+  **The row and menu.** Put a `SettingsRow` after the Theme colour card in the same segmented group; ours ends the Theme group (we don't have the reference's Colors from song artwork row). It is always composed, Material You on or off, on every API level. Give it the title, a description of our own, the current style label in `primary` `bodyLarge` and the same `KeyboardArrowDown` as Theme mode; its tap opens a `DropdownMenu` anchored at the row precisely as Theme mode's. Update the slots: Theme mode `first = true, last = false`; Material You `first = false, last = false`; the Theme colour card while shown `first = false, last = false`; Palette style `first = false, last = true` (when the card is absent the switch seams into it through the existing shape helper). Build the menu like `ThemeModeMenu`: `AppShapes.large`, `surfaceContainer`, `Metrics.menuTonalElevation` and `pillShadow`, a Column padded `Spacing.xxs` and spaced by `Spacing.xxs`, one item per style in DESIGN's order, `Metrics.menuItemHeight` tall, full-radius `secondaryContainer` fill with `onSecondaryContainer` label and a tick for the selected one, transparent with `onSurface` for the rest, `Role.RadioButton` with the selected state, and a tick of `AppHaptic.Tap`, one report of the new style and menu close on selection. Expose an internal `PaletteStyleMenuContent(selected, onSelect)` so previews and the Robolectric test can compose it without the popup window, as `ThemeModeMenuContent` is exposed today.
+  **Strings.** Add `settings_palette_style` = "Palette style", `settings_palette_style_detail` = "Choose how the generated colours are shaped" (our copy) and the eight labels `palette_style_tonal_spot` = "Tonal spot", `palette_style_vibrant` = "Vibrant", `palette_style_expressive` = "Expressive", `palette_style_rainbow` = "Rainbow", `palette_style_fruit_salad` = "Fruit salad", `palette_style_monochrome` = "Monochrome", `palette_style_neutral` = "Neutral", `palette_style_content` = "Content". `PaletteStyle` carries its label resource as `ThemeMode` does.
+  **Tests.** In `PreferencesTest`: a fresh instance reads TonalSpot; writing Expressive persists and reads back through a second instance; an unknown stored name reads TonalSpot. In `AppearanceScreenTest`: update the harness for the new required parameters and add a stateful palette style; pin that the row is present and its trailing label is the current style both with Material You on and off, that opening it shows all eight styles with the current one selected, and that choosing Expressive reports once, closes the menu and ticks once; keep the Theme mode menu tests and the group spacing assertions passing, updating any row count/slot expectations.
+  **Previews.** Update the Appearance light and dark previews for the new required parameters and add a light and a dark `PaletteStyleMenuContent` preview with Expressive selected (the open state drawn on the menu surface as the Theme mode previews are); the Appearance previews now show the Palette style row with its value.
+  **On the device**, on the emulator: with Material You on and palette style TonalSpot (the default) confirm the platform wallpaper scheme is unchanged; choose Expressive and see the palette change (now generated from the wallpaper accent in that style); switch back to Tonal spot and see the platform scheme return; turn Material You off, choose Expressive and then another style and watch the scheme follow the chosen seed's style; restart and confirm the style persists; toggle Material You on again to see the style still applies. Force-stop com.liftinghub when done.
+  **Not this brief**: the reference's Dynamic style (DESIGN fixes eight; it equals TonalSpot here without song-artwork colours), Colors from song artwork, Matugen and desktop, contrast from the system, the DESIGN §2.3 legibility guard, pure black, any dependency beyond the materialkolor entry above, and any build-file or manifest change.
+- [ ] Refactor the Exercises tab into the exercise library: a single-select pill shelf with Exercises and Categories (Categories selected by default), a controls row with a working sort split button and circular search on the left and a List/Grid segmented toggle on the right, and below it the 10 category tiles or all 624 exercises from the attached CSV depending on the pill, in grid or list view. Category and exercise covers are flat placeholders for now.
+  **What the reference does.** The 14.1.0 Library screen is one scrolling lazy grid whose first full-span items are a 48dp pill shelf (Tracks, Playlists, Artists, Albums, Podcasts, 8dp apart), then a controls row: on the left a tonal split sort button ("Date added" plus a direction chevron whose rotation follows the sort), a circular search button, and on the right a two-segment List/Grid control. Pills are single-select ToggleButtons (`surfaceContainer` to `primaryContainer`); the sort split opens an anchored menu from its leading half; the search button turns into a filled Close X while the query is open, and a full-width rounded search field appears under the controls without moving the sort or view controls. The grid is 3 columns of square tiles with caption stacks; the list swaps to full-width rows with a thumbnail, two lines and a trailing three-dot. The header (pills, controls, search) scrolls with the content as the grid's first items. Source paths are under `/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/`: `shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/LibraryContent.kt:480-513` (grid padding, full-span header/search items), `:686-914` (pills, sort split, search toggle, List/Grid segments), `:941-1117` (items), `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/ChipShelf.kt:38-98` and `:133-161` (pills), `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/MediaHeaderActions.kt:189-235` and `:248-356` (search field), and `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/LibraryItemContainer.kt:29` (list item). We checked source and the 14.1.0 reference on the emulator: the 3-column square grid, the list rows with trailing dots, the sort/search controls and the search-open state all match this.
+  **Ours and DESIGN.** Build on DESIGN.md §11's List/library, the single-select chip rule and the search-open field rule added there, the §10.1 chip recipe (ToggleButton with `ToggleButtonDefaults.shapesFor(ExtraSmallContainerHeight)` and `ButtonDefaults.ExtraSmallContentPadding`, 48dp tall, `surfaceContainer` unselected and `primaryContainer` selected), the §10.2 grid tile (square placeholder with 24dp corners, 6dp caption gap, title `AppText.tileTitle`, supporting `labelSmall`, 8dp safe bottom), the §10.3 connected-button recipe for the split sort button and the List/Grid segments (48dp high, 2dp seams, 20dp outer corners from `AppCorners.small`, no new radius), and the §10.1 card row for list rows (64dp, 20dp container, 48dp thumbnail at 12dp radius, `AppText.rowTitle`). The shell already wraps tab content in `Spacing.screenHorizontal`; the shelf, controls and content take no extra horizontal padding and sit on that 16dp margin. The tab title stays the shell's "Exercises". New metrics (chip height and padding, search field height if not `Metrics.controlHeight`, split-button and segment widths) go in `Metrics`/`Spacing.kt`; no raw dp, sp or Color in the screen or components. DESIGN.md was updated by this handoff and needs no further edit in this job.
+  **Data and wiring.** Copy the attached CSV verbatim to `app/src/main/assets/exercises.csv` (162,141 bytes; sha256 cecb36515c587ad287080b83602d9ea25cd119a062466a2a3deb292d805a2318; source `/home/roberto/.dsh/attachments/v1/files/ce/cecb36515c587ad287080b83602d9ea25cd119a062466a2a3deb292d805a2318/exercises_merged.csv`). Add `data/Exercises.kt` with an `Exercise` model (name, category, youtubeUrl, catalystUrl, description, plus a stable row ordinal) and a small Kotlin stdlib CSV reader that handles quoted fields with commas (241 descriptions are quoted; there are no embedded quotes or newlines, but handle `""`); no new dependency. Parse once from assets, not per recomposition, and do not hardcode categories, rows or counts. Keep all 624 rows in file order, including the two duplicate names in the same category (`Dumbbell Press In Squat` and `Clean-Jerk` are each present twice), keyed by row ordinal, not by name. Derive the 10 categories in first-seen file order with their counts (General Exercises 39, Trunk (Ab & Back) 81, Accessory - Lower/Whole Body 49, Accessory - Prep & Prehab 52, Snatch 96, Carries 13, Jumping & Plyometrics 19, Jerk 53, Accessory - Upper Body 132, Clean 90). Leave `data/Lifts.kt`, `LiftsTest` and the 8-lift session catalog untouched. Rewrite `LiftsScreen` in place: drop its `onAddToSession` parameter and the old tile grid and AppSheet "Add to today" sheet, remove the shell's `onAddToSession` argument, and keep `LiftTile` and `AppSheet` for the kitchen sink and other screens. The screen takes the parsed exercises (defaulting to the packaged asset, injectable for previews and tests) and no navigation callback yet: category tiles/rows and exercise tiles/rows do nothing when tapped in this entry, and the next entry wires the category detail. State is transient `rememberSaveable` (no `Preferences` or disk key): Categories selected by default, sort key Name ascending, Grid view, search closed and empty. Use one `LazyVerticalGrid` with 3 columns, 6dp grid gap, 12dp list gap and full-span header items for the pill shelf, controls row and search field so they scroll with the content like the reference. Pills are Exercises then Categories, single-select (tapping the selected one does nothing; selection is never empty); use `nav_exercises` for Exercises and a new string for Categories. The sort split button's leading half opens a menu anchored to it; its options are Name and Category on the Exercises pill and Name and Exercise count on Categories, with the current key shown on the leading half (switching pills falls back to Name if the old key is unavailable). The trailing half is a direction toggle with a `KeyboardArrowDown` glyph rotated 180 degrees in ascending order and a content description for the current direction; it reverses the current ordering. Sort comparisons: Name compares exercise names (or category names), Category groups by category then exercise name, Exercise count orders categories by item count then name. The search circle toggles search open; open, it shows a Close glyph in `primaryContainer`/`onPrimaryContainer` and inserts a 48dp full-radius `surfaceContainerHigh` search field under the controls (leading search glyph, hint `Search exercises` on the Exercises pill and `Search categories` on Categories, trailing Clear when the query is non-empty). Search filters live by exercise name and category on Exercises, by category name on Categories; closing clears the query. No results shows the DESIGN empty state (`No matches. Try another search.`, 48dp padding, `onSurfaceVariant`). The List/Grid segmented control sits at the right of the controls row: two connected ToggleButtons with List and Grid glyphs, content descriptions "List view" and "Grid view", Grid selected by default; Grid renders 3-column square placeholder tiles (24dp corner, flat `surfaceContainerHigh`, nothing inside) with caption title and supporting (category name plus plural count for categories, exercise name plus category for exercises); List renders card rows with a 48dp flat `surfaceContainerHigh` 12dp-corner thumbnail, title, supporting and a dead More options three-dot on the right. The dead three-dot is an `IconButton` with no action and no haptic; exercise rows are not clickable. New interactive controls perform one `AppHaptic.Tap` on an accepted change through `LocalAppHaptics` (as the settings rows do); dead dots and dead rows perform none. No new dependency, build-file or manifest change.
+  **Strings.** Add to `app/src/main/res/values/strings.xml` (English only): `exercises_categories` = "Categories"; the sort labels `exercises_sort_name` = "Name", `exercises_sort_category` = "Category", `exercises_sort_count` = "Exercise count"; the direction descriptions `exercises_sort_ascending` = "Sort direction: ascending" and `exercises_sort_descending` = "Sort direction: descending"; `exercises_search` = "Search", `exercises_close_search` = "Close search", `exercises_clear_search` = "Clear search"; the field hints `exercises_search_exercises` = "Search exercises" and `exercises_search_categories` = "Search categories"; the view descriptions `exercises_view_grid` = "Grid view" and `exercises_view_list` = "List view"; `exercises_no_matches` = "No matches. Try another search."; `exercises_more_options` = "More options"; and a plural `exercise_count` with one "%d exercise" and other "%d exercises". Reuse `nav_exercises` ("Exercises") for the Exercises pill and the tab title. Add no loading or error copy; the screen has neither state.
+  **Tests.** Add a JVM test beside `LiftsTest` for the CSV parser and data: a quoted description containing commas parses intact, a `""` escape parses, the checked-in asset parses to 624 rows in file order with the 10 categories and the counts above, the two duplicate names are both kept with distinct ordinals, and no field is blank. Add a Robolectric screen test in the style of `AppearanceScreenTest`/`SettingsRouteTest` with an injected small catalogue: Categories is selected on open and the pill selection is single; the Exercises pill shows all exercises and its sort menu offers Name and Category; Categories offers Name and Exercise count; selecting a sort and flipping direction reorders the visible labels; Grid is the default and List swaps tiles for rows; opening search shows the 48dp field, typing filters, a no-match query shows the empty sentence, and clearing or closing restores the full list; dead row taps and dead More options do nothing and tick nothing; accepted taps tick `AppHaptic.Tap` once. Keep to the existing `createAndroidComposeRule<ComponentActivity>()` and `@GraphicsMode(NATIVE)` style; no emulator-only tests.
+  **Previews.** Add `@Preview` composables at `widthDp = 412, heightDp = 915`, light and dark, beside the screen: the default Categories grid, the Exercises grid, list mode, and search open with a query showing the no-matches empty state. Feed a small in-memory sample catalogue so previews never read assets; no error or loading previews, since the screen has neither state.
+  **On the device**, with the emulator attached: install the debug build, open Exercises, and verify the shell title, the pill row with Categories selected, the 10 category placeholders and counts, then the Exercises pill showing the whole catalogue in grid and list; open the sort menu and flip direction; open search, type "snatch" and watch the list filter, try a nonsense query for the empty sentence, clear and close; tap a category and an exercise and confirm nothing happens in this entry; force-stop com.liftinghub when done.
+  **Not this brief**: the category detail screen and its route (the next entry) and any category navigation, exercise tap or add-to-today, the contents of the dead three-dot menus, grid/list, sort or search persistence in `Preferences` or on disk, actual artwork or category descriptions, loading skeletons or error states (the data is a packaged asset), pills beyond these two, drag reorder, selection or hidden items, wide/rail layouts, the Today screen's add-lift links and session catalog, deleting `LiftTile`/`AppSheet`, and any new dependency, build-file or manifest change. DESIGN.md is already updated; no protected edit is expected.
+- [ ] Add the category detail screen that the category tiles open, after the library entry above has merged: a back arrow, a giant placeholder image, the category title, count and placeholder description, working sort and search, and every exercise in that category as a row with its name, a placeholder thumbnail and a dead three-dot. Exercise taps are dead. This entry extends the same files; run it after the library job, not beside it.
+  **What the reference does.** A playlist detail in the 14.1.0 reference is a route over the tabs with the bottom bar gone. A 64dp top strip below the status bar carries a back target at the start (and an overflow at the end when the object has actions) and no title. Below it, 1:1 cover art at the 16dp page margin with 28dp corners, then a 16dp gap to a `surfaceContainerHigh` info card with 20dp corners and 16dp padding holding a display-scale title, author, metadata and description (8dp above the description); then the playlist action buttons; then a controls row with the split sort button and a 40dp search circle (no grid/list toggle); then rows with a square thumbnail, title/subtitle and a trailing three-dot. Source paths are under `/home/roberto/Android/LiftingHub/.scratch/metrolist-repo/`: `shared/src/commonMain/kotlin/com/metrolist/shared/ui/screens/PlaylistContent.kt:128` (screen), `:243` (back closes search), `:468-477` (sort and search row), `:513` and `:714` (rows), `:931` (row layout), `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionHeader.kt:37-104` (16dp margin, 1:1 art, 28dp corner, 8dp vertical padding, `surfaceContainerHigh` 20dp info card with 16dp padding, 16dp gap) and `:127-165` (64dp top strip with back/overflow), `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/PlaylistComponents.kt:142-228` (title, metadata, 8dp gap before description), `shared/src/commonMain/kotlin/com/metrolist/shared/ui/components/CollectionFilterBar.kt:89-219` (split sort and direction), and `shared/src/commonMain/kotlin/com/metrolist/shared/ui/mobile/MobileLibrary.kt:906-921` (trailing More options button). We checked source and the 14.1.0 reference on the emulator: the playlist detail shows the back arrow top-left, the large rounded 1:1 cover, the info card, action buttons, then the sort/search controls and rows with trailing dots.
+  **Ours and DESIGN.** Use DESIGN.md §11's card detail as updated by this handoff: the category detail is a pushed shell route, so the top and bottom bars leave by the existing route rule; the screen applies `Spacing.screenHorizontal` itself and starts under the status bar with a 64dp row holding only a 40dp back target at the 16dp margin (icon `ArrowBack`, content description "Back", no title, no overflow). The 1:1 art slot sits at the 16dp page margin on the 28dp `AppCorners.large` corner as a flat `surfaceContainerHigh` placeholder with nothing inside (DESIGN §8), 8dp (`Spacing.xs`) below the top row. A 16dp gap leads to the `surfaceContainerHigh` info card (`AppCorners.small` 20dp, 16dp padding): category name in `headlineMedium`, the plural "N exercises" in `bodyMedium` `onSurfaceVariant`, and 8dp under it "Category description coming soon." in `bodyMedium` `onSurfaceVariant`; no Shuffle, Play, heart, top-right overflow, add-song or grid/list toggle. Under the card, a 16dp gap to the sort split button and 40dp search circle only: sort key Name, its leading half opens a menu with just Name (the CSV gives no other useful sort key) and the trailing half flips A-Z/Z-A; search opens the same 48dp field under the controls, hint "Search exercises", filters by exercise name and closes with Clear/Close. A 12dp gap then lists every exercise in the category as a §10.1 card row (64dp, 20dp corner, `surfaceContainer`, 16dp horizontal padding, 12dp gap): a 48dp flat `surfaceContainerHigh` thumbnail at 12dp radius, the exercise name in `AppText.rowTitle` (one line, ellipsis) and a trailing 40dp `IconButton` with a 24dp `MoreVert` and content description "More options" that is a dead no-op; the row itself has no click handler, so tapping either does nothing. These rows carry no supporting line, selection state or chevron. Back arrow and system back pop; the page uses the shell's existing route transition. Detail sort, direction, search-open and query are local to the open category and reset on each open; the library's pill, sort, view, search-open and query must survive the push and pop unchanged and across process death.
+  **Wiring and navigation.** `Route` in `ui/navigation/Route.kt` becomes a sealed interface or class with the five existing entries as data objects and a new `ExerciseCategory(val category: String)`; `RouteStackSaver` saves the existing names unchanged and saves/restores the category route as its category name, dropping unknown or malformed entries as it does now. Add the route to `LiftingShell`'s `when` so it composes `ExerciseCategoryScreen(category, exercises, onBack = pop)` and reuse the existing bar hide, back handler and page transition. `LiftsScreen` gains `onOpenCategory: (String) -> Unit`; the shell pushes `Route.ExerciseCategory(category)` from it, and the category tiles and rows call it. Keep the library state across this push and pop: hoist the pill, sort key and direction, Grid/List view, search-open flag and query above the page `AnimatedContent` as `rememberSaveable` state (or keep them in a `SaveableStateHolder` keyed to the tab) so returning to the library shows the same pill, order, view and search as left and rotation/process death restores them; the detail state is local and keyed to the category. Load the CSV once per process, not once per screen, and pass the same catalogue to both screens. Exercise row click stays dead in both screens; the detail's back arrow (40dp target) and system back are the only ways back.
+  **Strings.** Only one new string beyond the previous entry: `exercises_category_description_placeholder` = "Category description coming soon." Reuse `back`, the `exercise_count` plural, `exercises_sort_name`, `exercises_sort_ascending`, `exercises_sort_descending`, `exercises_search`, `exercises_close_search`, `exercises_clear_search`, `exercises_search_exercises`, `exercises_no_matches` and `exercises_more_options` from the library entry. The detail has no top-bar title, so no title string; the category name and counts come from data.
+  **Tests.** In the data test, the category filter yields each category's expected count (Snatch 96, Clean 90) and duplicate rows stay distinct. In the Robolectric suite: `RouteStackSaver` round-trips `ExerciseCategory("Snatch")` and still drops an unknown name; the shell opens the detail from a category tile, hides the top and bottom bars, and back pops to the library with the same pill, sort, direction, view, search-open flag and query; rotation or recreation restores the category route and the library state; the detail shows the category title, plural count, placeholder sentence, one row per exercise from an injected catalogue, the flat placeholder art and dead More options; tapping a row or the dot does nothing and ticks nothing; sort direction flips the row order; search filters and an empty result shows the empty sentence; no "Shuffle" or "Play all" text exists on the detail; back pops. Keep to the existing `createAndroidComposeRule<ComponentActivity>()` and `@GraphicsMode(NATIVE)` style; no network or device tests.
+  **Previews.** Add `@Preview` composables at `widthDp = 412, heightDp = 915`, light and dark, beside the screen: the category detail populated with a sample category and a few rows, and the same with a search query that matches nothing. Show the placeholder image, info card, controls and dead dots. Reuse the sample catalogue.
+  **On the device**, with the emulator attached: open Exercises, choose Categories, scroll to and open Snatch; verify the detail hides the tabs, has the back arrow, the giant flat placeholder, the info card with "Snatch", "96 exercises" and the placeholder sentence, only sort and search controls, and the 96 rows with placeholder thumbnails and dead dots; tap a row and a dot and see nothing happen; flip the sort direction and search, then clear; back and confirm the library is as left; rotate; force-stop com.liftinghub when done.
+  **Not this brief**: shuffle or play-all, favorite/heart, the detail's top-right overflow menu, add-song or any action buttons, actual artwork, real category descriptions (placeholder only), exercise tap or adding to today, functional three-dot menus, showing the video/catalyst URLs or descriptions in the UI, grid/list toggle on the detail, persistence of the detail's sort/search, search-first back handling, a container-transform transition or SharedTransitionLayout, predictive back, wide/two-pane layouts, and any new dependency, build-file or manifest change. The library entry above owns the library's pills, data loader and controls; do not change them beyond hoisting the state it names. DESIGN.md was already updated by this handoff; no protected edit is expected.
 - [ ] Persist the training session so a cold start restores it: the logged lifts and their set counts. Store it in app-internal storage with the Android framework and the Kotlin standard library only, no new dependency; persist on every change so a process death loses nothing.
 - [ ] Record reps and weight for each set instead of only counting sets, and include them in what is persisted and restored.
 - [ ] Add a History screen listing saved training days newest first; opening a day shows the lifts and sets logged on it.
