@@ -3,6 +3,7 @@ package com.liftinghub.ui.screens
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor as CursorSolid
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,23 +90,18 @@ import com.liftinghub.ui.theme.Spacing
  * DESIGN §11, the library: one scrolling 3-column grid whose full-span header holds the
  * Exercises/Categories pill shelf and the controls row (a tonal sort split button and a circular
  * search button on the left, List/Grid segments on the right), with the 48dp search field under
- * them while search is open. Categories is selected on open. Grid tiles and list rows are flat
- * placeholders that do nothing when tapped in this entry; the screen takes no navigation callback.
+ * them while search is open. Categories is selected on open. Category tiles and rows open the
+ * category detail through [onOpenCategory]; exercise tiles and rows and the three-dot stay dead.
  *
- * The catalogue is injected through [exercises] for previews and tests; when it is absent the
- * packaged asset is read once per screen instance inside remember.
+ * The catalogue is the shell's one packaged load, injected through [exercises] for previews and
+ * tests too.
  */
 @Composable
 fun LiftsScreen(
-    exercises: List<Exercise>? = null,
+    exercises: List<Exercise>,
+    onOpenCategory: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val catalogue = if (exercises != null) {
-        exercises
-    } else {
-        val context = LocalContext.current
-        remember { Exercises.load(context) }
-    }
     var pill by rememberSaveable { mutableStateOf(LibraryPill.Categories) }
     var sortKey by rememberSaveable { mutableStateOf(LibrarySortKey.Name) }
     var ascending by rememberSaveable { mutableStateOf(true) }
@@ -115,8 +110,9 @@ fun LiftsScreen(
     var query by rememberSaveable { mutableStateOf("") }
 
     LiftsLibrary(
-        exercises = catalogue,
+        exercises = exercises,
         state = LibraryState(pill, sortKey, ascending, grid, searchOpen, query),
+        onOpenCategory = onOpenCategory,
         onStateChange = { next ->
             pill = next.pill
             sortKey = next.sortKey
@@ -167,6 +163,7 @@ private data class LibraryState(
 private fun LiftsLibrary(
     exercises: List<Exercise>,
     state: LibraryState,
+    onOpenCategory: (String) -> Unit,
     onStateChange: (LibraryState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -285,9 +282,17 @@ private fun LiftsLibrary(
                         category.exerciseCount,
                     )
                     if (state.grid) {
-                        LibraryTile(title = category.name, supporting = supporting)
+                        LibraryTile(
+                            title = category.name,
+                            supporting = supporting,
+                            onClick = { onOpenCategory(category.name) },
+                        )
                     } else {
-                        LibraryRow(title = category.name, supporting = supporting)
+                        LibraryRow(
+                            title = category.name,
+                            supporting = supporting,
+                            onClick = { onOpenCategory(category.name) },
+                        )
                     }
                 }
             }
@@ -800,14 +805,30 @@ private fun LibrarySearchField(
 
 /**
  * DESIGN §10.2: the flat square placeholder at 24dp corners on `surfaceContainerHigh`, with the
- * caption stack 6dp under it and 8dp of safe space beneath. No click handler: it does nothing.
+ * caption stack 6dp under it and 8dp of safe space beneath. A non-null [onClick] makes the whole
+ * tile the target and gives it the selection tick; otherwise the tile does nothing.
  */
 @Composable
 private fun LibraryTile(
     title: String,
     supporting: String,
+    onClick: (() -> Unit)? = null,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val haptics = LocalAppHaptics.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(role = Role.Button) {
+                        haptics.perform(AppHaptic.Tap)
+                        onClick()
+                    }
+                },
+            ),
+    ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -843,13 +864,16 @@ private fun LibraryTile(
 /**
  * DESIGN §10.1: the card row, 64dp tall on `surfaceContainer` with a 20dp corner, a 48dp flat
  * `surfaceContainerHigh` thumbnail at 12dp radius, 12dp gaps, and a dead three-dot at the end.
- * The row itself has no click handler.
+ * A non-null [onClick] makes the whole row the target and gives it the selection tick; otherwise
+ * the row does nothing.
  */
 @Composable
 private fun LibraryRow(
     title: String,
     supporting: String,
+    onClick: (() -> Unit)? = null,
 ) {
+    val haptics = LocalAppHaptics.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -860,6 +884,16 @@ private fun LibraryRow(
         Row(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (onClick == null) {
+                        Modifier
+                    } else {
+                        Modifier.clickable(role = Role.Button) {
+                            haptics.perform(AppHaptic.Tap)
+                            onClick()
+                        }
+                    },
+                )
                 .padding(horizontal = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
@@ -966,7 +1000,7 @@ private fun List<CategorySummary>.orderedCategories(
  * A small in-memory catalogue for the previews, so no preview reads the packaged asset. Five
  * categories of two exercises each, in first-seen order.
  */
-private val PreviewExercises = listOf(
+internal val PreviewExercises = listOf(
     Exercise("Muscle Snatch", "Snatch", "https://example.com/muscle-snatch", "https://example.com/muscle-snatch", "A snatch pulled from the floor.", 0),
     Exercise("Power Snatch", "Snatch", "https://example.com/power-snatch", "https://example.com/power-snatch", "A snatch caught above parallel.", 1),
     Exercise("Clean", "Clean", "https://example.com/clean", "https://example.com/clean", "A full clean from the floor.", 2),
@@ -996,6 +1030,7 @@ private fun LibraryPreview(darkTheme: Boolean, state: LibraryState) {
             LiftsLibrary(
                 exercises = PreviewExercises,
                 state = state,
+                onOpenCategory = {},
                 onStateChange = {},
             )
         }

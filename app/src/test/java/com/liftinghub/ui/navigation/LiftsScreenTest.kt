@@ -58,6 +58,7 @@ class LiftsScreenTest {
 
     private var density = 1f
     private val haptics = RecordingHaptics()
+    private val opened = mutableListOf<String>()
 
     private class RecordingHaptics : HapticPlayer {
         val performed = mutableListOf<AppHaptic>()
@@ -96,7 +97,10 @@ class LiftsScreenTest {
             LiftingHubTheme(darkTheme = false) {
                 density = LocalDensity.current.density
                 AppHapticsProvider(player = haptics) {
-                    LiftsScreen(exercises = catalogue)
+                    LiftsScreen(
+                        exercises = catalogue,
+                        onOpenCategory = { opened += it },
+                    )
                 }
             }
         }
@@ -501,45 +505,57 @@ class LiftsScreenTest {
     }
 
     @Test
-    fun `dead tiles, rows and the three-dot change nothing and tick nothing`() {
+    fun `category tiles and rows report their category, exercise taps and the three-dot stay dead`() {
         show()
 
-        // A category tile in Grid: no click handler, no tick, no state change.
+        // A category tile in Grid reports its name and ticks once.
         compose.onNodeWithText("Clean").performTouchInput { click(center) }
         compose.waitForIdle()
-        assertTicks(0, "tapping a category tile")
+        assertEquals("tapping a category tile reports it", listOf("Clean"), opened)
+        assertTicks(1, "tapping a category tile")
         compose.onNodeWithText("Clean").assertIsDisplayed()
         pill(R.string.exercises_categories).assertIsSelected()
         segment(R.string.exercises_view_grid).assertIsSelected()
 
-        // A list row: dead, and so is its three-dot.
+        // A category list row reports its name and ticks once; its three-dot stays dead.
         segment(R.string.exercises_view_list).performClick()
         compose.waitForIdle()
-        assertTicks(1, "switching to List")
+        assertTicks(2, "switching to List")
         compose.onNodeWithText("Clean").performTouchInput { click(center) }
         compose.waitForIdle()
-        assertTicks(1, "tapping a list row")
-        compose.onNodeWithText("Clean").assertIsDisplayed()
-        segment(R.string.exercises_view_list).assertIsSelected()
+        assertEquals(listOf("Clean", "Clean"), opened)
+        assertTicks(3, "tapping a category row")
 
         compose.onAllNodesWithContentDescription(label(R.string.exercises_more_options))[0]
             .performClick()
         compose.waitForIdle()
-        assertTicks(1, "tapping the three-dot")
+        assertTicks(3, "tapping the three-dot")
+        assertEquals(listOf("Clean", "Clean"), opened)
         compose.onNodeWithText("Clean").assertIsDisplayed()
         segment(R.string.exercises_view_list).assertIsSelected()
 
-        // An exercise tile in Grid: dead too.
+        // An exercise tile in Grid stays dead.
         pill(R.string.nav_exercises).performClick()
         compose.waitForIdle()
-        assertTicks(2, "switching to Exercises")
+        assertTicks(4, "switching to Exercises")
         segment(R.string.exercises_view_grid).performClick()
         compose.waitForIdle()
-        assertTicks(3, "switching back to Grid")
+        assertTicks(5, "switching back to Grid")
         compose.onNodeWithText("Clean High Pull").performTouchInput { click(center) }
         compose.waitForIdle()
-        assertTicks(3, "tapping an exercise tile")
+        assertTicks(5, "tapping an exercise tile")
+        assertEquals(listOf("Clean", "Clean"), opened)
         compose.onNodeWithText("Clean High Pull").assertIsDisplayed()
         pill(R.string.nav_exercises).assertIsSelected()
+
+        // An exercise list row stays dead, too.
+        segment(R.string.exercises_view_list).performClick()
+        compose.waitForIdle()
+        assertTicks(6, "switching to List again")
+        compose.onNodeWithText("Clean High Pull").performTouchInput { click(center) }
+        compose.waitForIdle()
+        assertTicks(6, "tapping an exercise row")
+        assertEquals(listOf("Clean", "Clean"), opened)
+        compose.onNodeWithText("Clean High Pull").assertIsDisplayed()
     }
 }

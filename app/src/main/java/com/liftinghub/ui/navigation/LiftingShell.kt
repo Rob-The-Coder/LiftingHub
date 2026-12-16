@@ -68,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -87,6 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.liftinghub.R
+import com.liftinghub.data.Exercises
 import com.liftinghub.data.Lift
 import com.liftinghub.data.Lifts
 import com.liftinghub.ui.appVersionName
@@ -96,6 +98,7 @@ import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.rememberCreatorAvatar
 import com.liftinghub.ui.screens.AppearanceScreen
 import com.liftinghub.ui.screens.CompScreen
+import com.liftinghub.ui.screens.ExerciseCategoryScreen
 import com.liftinghub.ui.screens.InfoScreen
 import com.liftinghub.ui.screens.LiftsScreen
 import com.liftinghub.ui.screens.PlanScreen
@@ -220,6 +223,8 @@ fun LiftingShell(
     var selectedOrdinal by rememberSaveable { mutableIntStateOf(0) }
     val destination = Destination.entries[selectedOrdinal]
     var profilePhase by rememberSaveable { mutableStateOf(ProfileCardPhase.Closed) }
+    // The tab page keeps its own rememberSaveable state across a pushed route and back.
+    val tabState = rememberSaveableStateHolder()
 
     val session = rememberSaveable(saver = SessionSaver) { mutableStateListOf<SessionLift>() }
     val routeStack = rememberSaveable(saver = RouteStackSaver) { mutableStateListOf<Route>() }
@@ -228,6 +233,9 @@ fun LiftingShell(
     // chip, the Updates screen's sentence and the newer-than comparison all read this one name.
     val context = LocalContext.current
     val versionName = remember(context) { appVersionName(context) }
+    // The packaged catalogue is static, so the shell's one load feeds the library and the
+    // category detail both.
+    val exercises = remember(context) { Exercises.load(context) }
 
     // The update check's memory: the settled state, the last payload it loaded and the moment a
     // check started. Plain remember, so it lives as long as the process and is written nowhere.
@@ -397,36 +405,42 @@ fun LiftingShell(
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     when (page) {
-                        is Page.Tab -> Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = Spacing.screenHorizontal,
-                                    top = Spacing.xs,
-                                    end = Spacing.screenHorizontal,
-                                ),
-                        ) {
-                            when (page.destination) {
-                                Destination.Home -> TodayScreen(
-                                    session = session,
-                                    onRequestAddLift = {
-                                        selectedOrdinal = Destination.Exercises.ordinal
-                                    },
-                                    onLogSet = { lift -> session.logSet(lift) },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                        is Page.Tab -> tabState.SaveableStateProvider(page.destination.name) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(
+                                        start = Spacing.screenHorizontal,
+                                        top = Spacing.xs,
+                                        end = Spacing.screenHorizontal,
+                                    ),
+                            ) {
+                                when (page.destination) {
+                                    Destination.Home -> TodayScreen(
+                                        session = session,
+                                        onRequestAddLift = {
+                                            selectedOrdinal = Destination.Exercises.ordinal
+                                        },
+                                        onLogSet = { lift -> session.logSet(lift) },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
 
-                                Destination.Plan -> PlanScreen(
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                    Destination.Plan -> PlanScreen(
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
 
-                                Destination.Comp -> CompScreen(
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                    Destination.Comp -> CompScreen(
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
 
-                                Destination.Exercises -> LiftsScreen(
-                                    modifier = Modifier.fillMaxSize(),
-                                )
+                                    Destination.Exercises -> LiftsScreen(
+                                        exercises = exercises,
+                                        onOpenCategory = { category ->
+                                            routeStack.add(Route.ExerciseCategory(category))
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                         }
 
@@ -512,6 +526,13 @@ fun LiftingShell(
                                 onDownload = { startDownload() },
                                 onCancelDownload = { cancelDownload() },
                                 onInstall = { startInstall() },
+                            )
+
+                            is Route.ExerciseCategory -> ExerciseCategoryScreen(
+                                category = page.route.category,
+                                exercises = exercises,
+                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
