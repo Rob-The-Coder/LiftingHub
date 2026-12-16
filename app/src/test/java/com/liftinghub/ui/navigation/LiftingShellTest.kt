@@ -55,7 +55,7 @@ class LiftingShellTest {
         listOf(
             R.string.nav_plan to label(R.string.plan_not_built),
             R.string.nav_comp to label(R.string.comp_title),
-            // The Exercises screen lists the catalogue; "Snatch" is its first lift.
+            // The Exercises screen is the library; "Snatch" labels its Snatch category tile.
             R.string.nav_exercises to "Snatch",
         ).forEach { (destination, marker) ->
             tab(destination).performClick()

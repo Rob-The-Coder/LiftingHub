@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A filled four-square grid: the library's Grid segment selected, and the pair's filled half.
+     Black is the one colour a vector drawable can carry; Icon(tint = ...) recolours it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,4H11V11H4Z
+            M13,4H20V11H13Z
+            M4,13H11V20H4Z
+            M13,13H20V20H13Z" />
+</vector>
