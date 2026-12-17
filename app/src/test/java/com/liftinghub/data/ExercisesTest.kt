@@ -89,6 +89,31 @@ class ExercisesTest {
     }
 
     @Test
+    fun `the category filter returns one category's rows in first-seen file order`() {
+        val exercises = assetExercises()
+
+        val snatch = Exercises.inCategory(exercises, "Snatch")
+        val clean = Exercises.inCategory(exercises, "Clean")
+
+        assertEquals(96, snatch.size)
+        assertEquals(90, clean.size)
+        assertTrue("every Snatch row is in Snatch", snatch.all { it.category == "Snatch" })
+        assertTrue("every Clean row is in Clean", clean.all { it.category == "Clean" })
+        assertEquals(
+            "the category keeps file order",
+            snatch.map { it.ordinal }.sorted(),
+            snatch.map { it.ordinal },
+        )
+        val duplicates = clean.filter { it.name == "Clean-Jerk" }
+        assertEquals("Clean-Jerk keeps both rows", 2, duplicates.size)
+        assertEquals(
+            "both Clean-Jerk ordinals are present",
+            2,
+            duplicates.map { it.ordinal }.toSet().size,
+        )
+    }
+
+    @Test
     fun `no field in any row is blank`() {
         assetExercises().forEach { exercise ->
             val row = "row ${exercise.ordinal}"

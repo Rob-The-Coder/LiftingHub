@@ -25,11 +25,12 @@ against.
 | `ui/components/ProfileSheetContent.kt` | The profile card: an account header, the Statistics and Settings rows, and the app's name, version and licence. The Settings row opens the settings hub; the sign-in header and the Statistics row stay inert. The card's entrance is its own fade and 0.95 → 1 scale, a 70ms stagger and a medallion that twists upright, and dismissing plays that fade and scale backwards before the dialog closes. |
 | `ui/haptics/` | The four-event haptic vocabulary, `Tap`, `Confirm`, `Complete` and `Reject`, and the one provider installed at the shell root. |
 | `ui/navigation/LiftingShell.kt` | Static top bar with the page title and an account action, flat four-tab bar — Home, Plan, Comp, Exercises — and session state; the account action opens the profile card, and the Exercises tab hosts the exercise library. A pushed route covers the tabs and hides the top bar and the bar; back pops one. |
-| `ui/navigation/Route.kt` | The route stack: `Settings`, `Appearance`, `Info`, `Updates` and `UpdateDetails`, saved by name; a name this build no longer knows is dropped on restore. |
+| `ui/navigation/Route.kt` | The route stack: the sealed route type — `Settings`, `Appearance`, `Info`, `Updates`, `UpdateDetails` and the parameterized `ExerciseCategory(category)`, saved as `ExerciseCategory:<name>` — saved as flat names; a name this build no longer knows and a blank category entry are dropped on restore. |
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
 | `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
-| `ui/screens/LiftsScreen.kt` | The exercise library: the Exercises/Categories pill shelf (Categories default), a tonal sort split button and circular search on the left with List/Grid segments on the right, a live search field that opens under the controls with a no-matches sentence, and the flat square grid placeholders or card rows the catalogue renders in; tiles, rows and the dead three-dot do nothing when tapped. |
+| `ui/screens/LiftsScreen.kt` | The exercise library: the Exercises/Categories pill shelf (Categories default), a tonal sort split button and circular search on the left with List/Grid segments on the right, a live search field that opens under the controls with a no-matches sentence, and the flat square grid placeholders or card rows the catalogue renders in; category tiles and rows open the category detail, while exercise tiles, exercise rows and the dead three-dot do nothing. |
+| `ui/screens/ExerciseCategoryScreen.kt` | The category detail the library's category tiles open: the back-only 64dp top row, the full-width flat 1:1 art placeholder, the `surfaceContainerHigh` info card with the category name, count and placeholder sentence, the Name-only sort split button and search circle with the live search field, and every exercise in the category as a dead card row with a dead three-dot. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section with its Theme mode row, whose menu switches the whole scheme, the Material You switch under it on every Android version, which keeps the wallpaper-generated colours or generates the scheme from the chosen seed, the Theme colour card under the switch while Material You is off with its six preset swatches and hex field, and the Palette style row closing the group whose menu picks one of the eight DESIGN styles the generated palette is shaped by. |
@@ -42,7 +43,7 @@ against.
 | `ui/update/UpdateInstallReceiver.kt` | The non-exported install status receiver: relays the system's confirm intent, records success or a failure's status-to-sentence mapping in the shell-observed in-memory report. |
 | `update/UpdateInstallReceiver.kt` | The manifest's `.update.UpdateInstallReceiver`: a one-line subclass of the `ui/update` receiver so the authorized manifest entry resolves. |
 | `data/Lifts.kt` | The catalog: the sport's competition lifts and common assistance work. |
-| `data/Exercises.kt` | The packaged exercise catalogue: the 624-row `exercises.csv` asset read by a stdlib CSV reader into `Exercise` rows keyed by file-order ordinal, and the 10 categories summarised in first-seen order with their counts. |
+| `data/Exercises.kt` | The packaged exercise catalogue: the 624-row `exercises.csv` asset read by a stdlib CSV reader into `Exercise` rows keyed by file-order ordinal, the 10 categories summarised in first-seen order with their counts, and the exact-name category filter returning one category's rows in first-seen file order. |
 | `data/Preferences.kt` | The app's stored preferences: one private `SharedPreferences` store and seven keys, `theme_mode`, `material_you`, `theme_colour`, `palette_style`, `update_auto_check`, `update_dev_builds` and `update_last_check`. |
 
 Colour is generated at runtime by `materialkolor` at the chosen Palette style — Tonal spot by
@@ -56,7 +57,8 @@ the default `#6750A4` or the Theme colour chosen in Appearance.
 
 The bar has four destinations. Home starts empty and says what to do; adding a lift takes you to
 Exercises, the library, whose Exercises/Categories pills, sort split button, search and List/Grid
-segments show the packaged catalogue as flat placeholder tiles or card rows that do nothing yet;
+segments show the packaged catalogue as flat placeholder tiles or card rows; category tiles and
+rows open the category detail, whose back target returns to the library with its state intact;
 logging a set moves the wavy progress, and the accent region always shows the lift that still has
 sets left. Plan and Comp are empty screens: one line saying the feature is not built yet. The top
 bar's account action opens the profile card, which floats centred over the dimmed page, its

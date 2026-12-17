@@ -20,6 +20,7 @@
     <string name="exercises_view_list">List view</string>
     <string name="exercises_no_matches">No matches. Try another search.</string>
     <string name="exercises_more_options">More options</string>
+    <string name="exercises_category_description_placeholder">Category description coming soon.</string>
     <plurals name="exercise_count">
         <item quantity="one">%d exercise</item>
         <item quantity="other">%d exercises</item>

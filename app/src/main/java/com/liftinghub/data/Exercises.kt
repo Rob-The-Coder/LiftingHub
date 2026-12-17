@@ -61,6 +61,10 @@ object Exercises {
         return counts.map { (category, count) -> CategorySummary(category, count) }
     }
 
+    /** The exercises of one category, matched by exact name, in first-seen file order. */
+    fun inCategory(exercises: List<Exercise>, category: String): List<Exercise> =
+        exercises.filter { it.category == category }
+
     /** Splits [csv] into records, honouring quoted fields and their `""` escape. */
     private fun readRecords(csv: String): List<List<String>> {
         val records = mutableListOf<List<String>>()
