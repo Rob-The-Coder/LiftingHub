@@ -2,6 +2,17 @@ package com.liftinghub.ui.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -9,6 +20,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -30,6 +42,7 @@ import com.liftinghub.ui.haptics.AppHapticsProvider
 import com.liftinghub.ui.haptics.HapticPlayer
 import com.liftinghub.ui.screens.LiftsScreen
 import com.liftinghub.ui.theme.LiftingHubTheme
+import com.liftinghub.ui.theme.Spacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,7 +56,8 @@ import org.robolectric.annotation.GraphicsMode
  * Pins the exercise library over a small injected catalogue: the pill shelf, the sort split
  * button and its anchored menu, the List/Grid segments, the search-open field and its empty
  * sentence, and that dead tiles, rows and the three-dot do nothing while accepted changes tick
- * `AppHaptic.Tap` exactly once.
+ * `AppHaptic.Tap` exactly once. The geometry cases measure the reference's shelf, controls row,
+ * grid and list spacing through the rendered bounds.
  *
  * The screen is rendered by Robolectric rather than an emulator, so it runs in
  * `:app:testDebugUnitTest` with the rest of the JVM tests.
@@ -57,6 +71,7 @@ class LiftsScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var density = 1f
+    private lateinit var scheme: ColorScheme
     private val haptics = RecordingHaptics()
     private val opened = mutableListOf<String>()
 
@@ -79,6 +94,9 @@ class LiftsScreenTest {
         exercise(6, "Split Jerk", "Jerk"),
     )
 
+    /** A fourth category so the grid has a second row to measure. */
+    private val gridCatalogue = catalogue + exercise(7, "Back Squat", "Squat")
+
     private fun exercise(ordinal: Int, name: String, category: String) = Exercise(
         name = name,
         category = category,
@@ -92,15 +110,23 @@ class LiftsScreenTest {
 
     private fun px(dp: Float): Float = dp * density
 
-    private fun show() {
+    private fun show(exercises: List<Exercise> = catalogue) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
                 density = LocalDensity.current.density
+                scheme = MaterialTheme.colorScheme
                 AppHapticsProvider(player = haptics) {
-                    LiftsScreen(
-                        exercises = catalogue,
-                        onOpenCategory = { opened += it },
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = Spacing.screenHorizontal),
+                    ) {
+                        LiftsScreen(
+                            exercises = exercises,
+                            onOpenCategory = { opened += it },
+                        )
+                    }
                 }
             }
         }
@@ -150,6 +176,39 @@ class LiftsScreenTest {
             .config[SemanticsProperties.EditableText]
             .text
 
+    private fun pixels(): PixelMap = compose.onRoot().captureToImage().toPixelMap()
+
+    /** The painted bounds inside [area] of pixels that read closer to [fill] than to [background]. */
+    private fun paintedBounds(area: Rect, fill: Color, background: Color): Rect {
+        val map = pixels()
+        fun distance(color: Color, target: Color): Float {
+            val dr = color.red - target.red
+            val dg = color.green - target.green
+            val db = color.blue - target.blue
+            return dr * dr + dg * dg + db * db
+        }
+        var left = Int.MAX_VALUE
+        var top = Int.MAX_VALUE
+        var right = -1
+        var bottom = -1
+        val x0 = area.left.toInt().coerceAtLeast(0)
+        val y0 = area.top.toInt().coerceAtLeast(0)
+        val x1 = area.right.toInt().coerceAtMost(map.width)
+        val y1 = area.bottom.toInt().coerceAtMost(map.height)
+        for (y in y0 until y1) {
+            for (x in x0 until x1) {
+                val pixel = map[x, y]
+                if (distance(pixel, fill) < distance(pixel, background)) {
+                    left = minOf(left, x)
+                    top = minOf(top, y)
+                    right = maxOf(right, x)
+                    bottom = maxOf(bottom, y)
+                }
+            }
+        }
+        return Rect(left.toFloat(), top.toFloat(), (right + 1).toFloat(), (bottom + 1).toFloat())
+    }
+
     /** The labels must appear in the given order: top to bottom, then left to right. */
     private fun assertOrder(expected: List<String>) {
         val bounds = expected.associateWith { title ->
@@ -162,31 +221,55 @@ class LiftsScreenTest {
     }
 
     @Test
-    fun `Categories is selected on open and the pill selection is single`() {
+    fun `the library opens on Categories content with no pill highlighted`() {
         show()
 
-        pill(R.string.exercises_categories).assertIsSelected()
+        pill(R.string.exercises_categories).assertIsNotSelected()
         pill(R.string.nav_exercises).assertIsNotSelected()
+        assertOrder(listOf("Clean", "Jerk", "Snatch"))
+        compose.onNodeWithText("Clean High Pull").assertDoesNotExist()
+        assertTicks(0, "opening the library")
+    }
+
+    @Test
+    fun `a pill tap selects, a second tap clears it, and every accepted tap ticks once`() {
+        show()
         assertTicks(0, "opening the library")
 
-        // Re-tapping the selected pill changes nothing and ticks nothing.
+        // Categories highlights without changing the Categories content.
         pill(R.string.exercises_categories).performClick()
         compose.waitForIdle()
         pill(R.string.exercises_categories).assertIsSelected()
         pill(R.string.nav_exercises).assertIsNotSelected()
-        assertTicks(0, "re-tapping the selected pill")
+        assertOrder(listOf("Clean", "Jerk", "Snatch"))
+        assertTicks(1, "selecting Categories")
 
+        // A second tap clears it and keeps Categories content.
+        pill(R.string.exercises_categories).performClick()
+        compose.waitForIdle()
+        pill(R.string.exercises_categories).assertIsNotSelected()
+        pill(R.string.nav_exercises).assertIsNotSelected()
+        assertOrder(listOf("Clean", "Jerk", "Snatch"))
+        assertTicks(2, "clearing Categories")
+
+        // Exercises highlights and shows the exercises.
         pill(R.string.nav_exercises).performClick()
         compose.waitForIdle()
         pill(R.string.nav_exercises).assertIsSelected()
         pill(R.string.exercises_categories).assertIsNotSelected()
-        assertTicks(1, "switching pills")
+        compose.onNodeWithText("Clean High Pull").assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.exercises_sort_name)).assertIsDisplayed()
+        assertTicks(3, "selecting Exercises")
 
-        pill(R.string.exercises_categories).performClick()
+        // A second tap clears it and returns to Categories content with the sort on Name.
+        pill(R.string.nav_exercises).performClick()
         compose.waitForIdle()
-        pill(R.string.exercises_categories).assertIsSelected()
         pill(R.string.nav_exercises).assertIsNotSelected()
-        assertTicks(2, "switching back")
+        pill(R.string.exercises_categories).assertIsNotSelected()
+        assertOrder(listOf("Clean", "Jerk", "Snatch"))
+        compose.onNodeWithText(label(R.string.exercises_sort_name)).assertIsDisplayed()
+        compose.onNodeWithText("Clean High Pull").assertDoesNotExist()
+        assertTicks(4, "clearing Exercises")
     }
 
     @Test
@@ -359,6 +442,46 @@ class LiftsScreenTest {
     }
 
     @Test
+    fun `clearing the Exercises pill falls back to Name and returns to Categories content`() {
+        show()
+
+        pill(R.string.nav_exercises).performClick()
+        compose.waitForIdle()
+        assertTicks(1, "selecting Exercises")
+
+        // Exercises offers Category; choose it, then flip the direction and switch to List.
+        compose.onNodeWithText(label(R.string.exercises_sort_name)).performClick()
+        compose.waitForIdle()
+        assertTicks(2, "opening the Exercises sort menu")
+        chooseSortKey(R.string.exercises_sort_category)
+        assertTicks(3, "choosing Category")
+        compose.onNodeWithText(label(R.string.exercises_sort_category)).assertIsDisplayed()
+
+        directionButton(ascending = true).performClick()
+        compose.waitForIdle()
+        assertTicks(4, "flipping the direction")
+        directionButton(ascending = false).assertIsDisplayed()
+
+        segment(R.string.exercises_view_list).performClick()
+        compose.waitForIdle()
+        assertTicks(5, "switching to List")
+
+        // Clearing the pill returns to Categories, whose keys do not offer Category: Name,
+        // the direction and the List view all stay as they were.
+        pill(R.string.nav_exercises).performClick()
+        compose.waitForIdle()
+        assertTicks(6, "clearing the Exercises pill")
+        pill(R.string.nav_exercises).assertIsNotSelected()
+        pill(R.string.exercises_categories).assertIsNotSelected()
+        compose.onNodeWithText(label(R.string.exercises_sort_name)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.exercises_sort_category)).assertDoesNotExist()
+        directionButton(ascending = false).assertIsDisplayed()
+        segment(R.string.exercises_view_list).assertIsSelected()
+        assertOrder(listOf("Snatch", "Jerk", "Clean"))
+        compose.onNodeWithText("Clean High Pull").assertDoesNotExist()
+    }
+
+    @Test
     fun `Grid is the default and the List segment swaps tiles for rows`() {
         show()
 
@@ -393,8 +516,8 @@ class LiftsScreenTest {
         val clean = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
         val jerk = compose.onNodeWithText("Jerk").fetchSemanticsNode().boundsInRoot
         assertEquals(
-            "the rows pitch at 64dp plus the 12dp list gap",
-            px(76f),
+            "the rows pitch at 64dp plus the 8dp list gap",
+            px(72f),
             jerk.top - clean.top,
             px(1f),
         )
@@ -404,6 +527,306 @@ class LiftsScreenTest {
         compose.waitForIdle()
         segment(R.string.exercises_view_list).assertIsSelected()
         assertTicks(1, "re-tapping the selected List segment")
+    }
+
+    @Test
+    fun `the pill shelf paints 32dp pills in a 48dp row, 2dp inside the page margin`() {
+        show()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val exercises = pill(R.string.nav_exercises).fetchSemanticsNode().boundsInRoot
+        val categories = pill(R.string.exercises_categories).fetchSemanticsNode().boundsInRoot
+        val exercisesPaint = paintedBounds(exercises, scheme.surfaceContainer, scheme.surface)
+        val categoriesPaint = paintedBounds(categories, scheme.surfaceContainer, scheme.surface)
+
+        assertEquals("a pill paints 32dp tall", px(32f), exercisesPaint.height, px(1.5f))
+        assertEquals("a pill paints 32dp tall", px(32f), categoriesPaint.height, px(1.5f))
+        assertEquals(
+            "the pill fill starts 9dp under the page top: 1dp inset plus 8dp centering",
+            root.top + px(9f),
+            exercisesPaint.top,
+            px(1.5f),
+        )
+        assertEquals(
+            "the pill fill starts 9dp under the page top: 1dp inset plus 8dp centering",
+            root.top + px(9f),
+            categoriesPaint.top,
+            px(1.5f),
+        )
+        assertEquals("the pills sit 8dp apart", px(8f), categories.left - exercises.right, px(0.5f))
+        assertEquals(
+            "the shelf is inset 2dp inside the 16dp page margin",
+            root.left + px(18f),
+            exercises.left,
+            px(0.5f),
+        )
+        assertEquals(
+            "the pill's 48dp touch target fills the shelf row",
+            px(48f),
+            exercises.height,
+            px(0.5f),
+        )
+    }
+
+    @Test
+    fun `the controls row is 56dp with 40dp halves, a natural sort width and the search 12dp away`() {
+        show()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+
+        // 1dp shelf inset + 48dp shelf + 8dp gap + 8dp centering in the 56dp controls row.
+        val halfTop = root.top + px(65f)
+        val name = compose.onNodeWithText(label(R.string.exercises_sort_name))
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals("the sort leading half is 40dp tall", px(40f), name.height, px(0.5f))
+        assertEquals("the sort leading half is centred in the controls row", halfTop, name.top, px(0.5f))
+
+        val direction = directionButton(ascending = true).fetchSemanticsNode().boundsInRoot
+        assertEquals("the direction half is 40dp tall", px(40f), direction.height, px(0.5f))
+        assertEquals("the direction half is 48dp wide", px(48f), direction.width, px(0.5f))
+        assertEquals("the halves are 2dp apart", px(2f), direction.left - name.right, px(0.5f))
+        assertEquals("the halves share the row's top", halfTop, direction.top, px(0.5f))
+
+        val search = compose.onNodeWithContentDescription(label(R.string.exercises_search))
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals("the search circle is 40dp wide", px(40f), search.width, px(0.5f))
+        assertEquals("the search circle is 40dp tall", px(40f), search.height, px(0.5f))
+        assertEquals(
+            "the search circle sits 12dp beyond the trailing half",
+            px(12f),
+            search.left - direction.right,
+            px(0.5f),
+        )
+        assertEquals("the search circle is centred in the controls row", halfTop, search.top, px(0.5f))
+
+        val list = segment(R.string.exercises_view_list).fetchSemanticsNode().boundsInRoot
+        val grid = segment(R.string.exercises_view_grid).fetchSemanticsNode().boundsInRoot
+        assertEquals("a view segment is 40dp wide", px(40f), list.width, px(0.5f))
+        assertEquals("a view segment is 40dp tall", px(40f), list.height, px(0.5f))
+        assertEquals("the view segments sit 2dp apart", px(2f), grid.left - list.right, px(0.5f))
+        assertEquals(
+            "the view group sits at the trailing page margin",
+            root.right - px(16f),
+            grid.right,
+            px(0.5f),
+        )
+        assertEquals("the view segments are centred in the controls row", halfTop, list.top, px(0.5f))
+
+        // The leading half wraps its label: Exercise count is wider than Name, and the old
+        // 136dp pin is gone.
+        compose.onNodeWithText(label(R.string.exercises_sort_name)).performClick()
+        compose.waitForIdle()
+        chooseSortKey(R.string.exercises_sort_count)
+        val count = compose.onNodeWithText(label(R.string.exercises_sort_count))
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("the sort leading half wraps its label", count.width > name.width)
+        assertTrue("the sort leading half is not the old 136dp pin", name.width < px(136f))
+        val countDirection = directionButton(ascending = true).fetchSemanticsNode().boundsInRoot
+        val countSearch = compose.onNodeWithContentDescription(label(R.string.exercises_search))
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the direction half follows the wider leading half on the seam",
+            count.right + px(2f),
+            countDirection.left,
+            px(0.5f),
+        )
+        assertEquals(
+            "the search stays 12dp beyond the direction half",
+            px(12f),
+            countSearch.left - countDirection.right,
+            px(0.5f),
+        )
+    }
+
+    @Test
+    fun `the grid lays out 6dp columns, 12dp rows and a 4dp cell inset`() {
+        show(gridCatalogue)
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val clean = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        val jerk = compose.onNodeWithText("Jerk").fetchSemanticsNode().boundsInRoot
+        val snatch = compose.onNodeWithText("Snatch").fetchSemanticsNode().boundsInRoot
+        val squat = compose.onNodeWithText("Squat").fetchSemanticsNode().boundsInRoot
+
+        assertEquals("grid columns are 6dp apart", px(6f), jerk.left - clean.right, px(0.5f))
+        assertEquals("grid columns are 6dp apart", px(6f), snatch.left - jerk.right, px(0.5f))
+        assertEquals("grid rows are 12dp apart", px(12f), squat.top - clean.bottom, px(0.5f))
+
+        val cleanTitle = compose.onNodeWithText("Clean", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "a category tile insets its content 4dp inside its cell",
+            px(4f),
+            cleanTitle.left - clean.left,
+            px(0.5f),
+        )
+        assertEquals(
+            "the visible page margin is 20dp: 16dp margin plus 4dp inset",
+            root.left + px(20f),
+            cleanTitle.left,
+            px(0.5f),
+        )
+        assertEquals(
+            "the visible art-to-art spacing is 14dp: 6dp column gap plus two 4dp insets",
+            px(14f),
+            (jerk.left + px(4f)) - (clean.right - px(4f)),
+            px(0.5f),
+        )
+
+        // Exercises use the same tile: the inset and the column pitch match, and the row pitch
+        // is the tile height plus 12dp.
+        pill(R.string.nav_exercises).performClick()
+        compose.waitForIdle()
+        val backSquat = compose.onNodeWithText("Back Squat", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val cleanHigh = compose.onNodeWithText("Clean High Pull", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val cleanPull = compose.onNodeWithText("Clean Pull", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val powerPosition = compose.onNodeWithText("Power Position", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "an exercise tile insets its content 4dp inside its cell",
+            root.left + px(20f),
+            backSquat.left,
+            px(0.5f),
+        )
+        val cellWidth = (root.width - px(32f) - 2 * px(6f)) / 3
+        assertEquals(
+            "the exercise grid columns are 6dp apart",
+            cellWidth + px(6f),
+            cleanPull.left - cleanHigh.left,
+            px(1f),
+        )
+        assertEquals(
+            "the exercise grid rows are 12dp apart",
+            clean.height + px(12f),
+            powerPosition.top - backSquat.top,
+            px(1f),
+        )
+    }
+
+    @Test
+    fun `the tile caption sits directly under the title with its gaps kept`() {
+        show()
+        val cell = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Clean", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val supporting = compose.onNodeWithText("3 exercises", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+
+        assertEquals(
+            "the supporting line sits directly under the title",
+            title.bottom,
+            supporting.top,
+            px(0.5f),
+        )
+        val artHeight = cell.width - 2 * px(4f)
+        assertEquals(
+            "the caption stack sits 6dp under the art",
+            px(6f),
+            title.top - (cell.top + px(4f) + artHeight),
+            px(0.5f),
+        )
+        assertEquals(
+            "the tile keeps the 8dp safe bottom plus the 4dp cell inset",
+            px(12f),
+            cell.bottom - supporting.bottom,
+            px(0.5f),
+        )
+    }
+
+    @Test
+    fun `the search slot is always present and keeps the reference gaps`() {
+        show()
+        val search = compose.onNodeWithContentDescription(label(R.string.exercises_search))
+            .fetchSemanticsNode().boundsInRoot
+        val headerBottom = search.bottom + px(8f)
+        val firstCell = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the closed grid header-to-first-row gap is 24dp, two 12dp gaps around a zero-height slot",
+            px(24f),
+            firstCell.top - headerBottom,
+            px(0.5f),
+        )
+
+        compose.onNodeWithContentDescription(label(R.string.exercises_search)).performClick()
+        compose.waitForIdle()
+        val field = compose.onNodeWithContentDescription(label(R.string.exercises_search_categories))
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals("the search field is 48dp tall", px(48f), field.height, px(0.5f))
+        assertEquals(
+            "the field sits 8dp inside its slot after the 12dp grid gap",
+            px(20f),
+            field.top - headerBottom,
+            px(0.5f),
+        )
+        val firstWithSearch = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the open slot wraps the field with the grid gaps on both sides",
+            px(80f),
+            firstWithSearch.top - headerBottom,
+            px(0.5f),
+        )
+
+        compose.onNodeWithContentDescription(label(R.string.exercises_close_search)).performClick()
+        compose.waitForIdle()
+        segment(R.string.exercises_view_list).performClick()
+        compose.waitForIdle()
+        val listSearch = compose.onNodeWithContentDescription(label(R.string.exercises_search))
+            .fetchSemanticsNode().boundsInRoot
+        val listHeaderBottom = listSearch.bottom + px(8f)
+        val firstRow = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the closed list header-to-first-row gap is 16dp, two 8dp list gaps",
+            px(16f),
+            firstRow.top - listHeaderBottom,
+            px(0.5f),
+        )
+    }
+
+    @Test
+    fun `a held press on a view segment widens it against its neighbour and settles back`() {
+        show()
+        val grid = segment(R.string.exercises_view_grid)
+        val list = segment(R.string.exercises_view_list)
+        val restGrid = grid.fetchSemanticsNode().boundsInRoot
+        val restList = list.fetchSemanticsNode().boundsInRoot
+        assertEquals("the segments rest 40dp wide", px(40f), restGrid.width, px(0.5f))
+
+        grid.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.waitForIdle()
+        val pressedGrid = grid.fetchSemanticsNode().boundsInRoot
+        val pressedList = list.fetchSemanticsNode().boundsInRoot
+        assertTrue("the held segment grows", pressedGrid.width > restGrid.width)
+        assertTrue("its neighbour compresses", pressedList.width < restList.width)
+        assertEquals(
+            "the held segment widens 12dp against its neighbour",
+            px(12f),
+            pressedGrid.width - pressedList.width,
+            px(1f),
+        )
+        assertEquals(
+            "the seam stays 2dp while pressed",
+            px(2f),
+            pressedGrid.left - pressedList.right,
+            px(0.5f),
+        )
+
+        grid.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.waitForIdle()
+        assertEquals(
+            "the press settles back",
+            px(40f),
+            grid.fetchSemanticsNode().boundsInRoot.width,
+            px(1f),
+        )
+        assertEquals(
+            "the neighbour settles back",
+            px(40f),
+            list.fetchSemanticsNode().boundsInRoot.width,
+            px(1f),
+        )
+        assertTicks(0, "pressing the selected Grid segment")
     }
 
     @Test
@@ -423,7 +846,12 @@ class LiftsScreenTest {
             .onNodeWithContentDescription(label(R.string.exercises_search_categories))
             .fetchSemanticsNode().boundsInRoot
         assertEquals("the search field is 48dp tall", px(48f), field.height, px(0.5f))
-        assertEquals("the search field spans the content", root.width, field.width, px(0.5f))
+        assertEquals(
+            "the search field spans the page content",
+            root.width - px(32f),
+            field.width,
+            px(0.5f),
+        )
         assertEquals("the field starts empty", "", fieldText())
 
         type("clean")
@@ -514,7 +942,8 @@ class LiftsScreenTest {
         assertEquals("tapping a category tile reports it", listOf("Clean"), opened)
         assertTicks(1, "tapping a category tile")
         compose.onNodeWithText("Clean").assertIsDisplayed()
-        pill(R.string.exercises_categories).assertIsSelected()
+        pill(R.string.exercises_categories).assertIsNotSelected()
+        pill(R.string.nav_exercises).assertIsNotSelected()
         segment(R.string.exercises_view_grid).assertIsSelected()
 
         // A category list row reports its name and ticks once; its three-dot stays dead.
