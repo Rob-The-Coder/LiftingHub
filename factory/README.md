@@ -28,8 +28,10 @@ every job ends as a pull request.
 6. **builder** implements it, pushes, and opens a draft PR.
 7. **gate** runs `factory/checks.sh` (compile, lint, unit tests) before any
    reviewer; a failing build goes straight back to the builder.
-8. **reviewers** read the diff in parallel; CHANGES sends it back through the
-   gate, at most `max_rounds` rounds.
+8. **reviewers** read the diff in parallel; a UI job also routes a **reference**
+   reviewer that checks measured parity against the local reference captures and
+   source (`review-reference.md`). CHANGES sends it back through the gate, at
+   most `max_rounds` rounds.
 9. **approver** merges what it would merge itself (`gh pr merge`) and
    escalates the rest: the PR is marked ready for you, and merging it is your
    approval.

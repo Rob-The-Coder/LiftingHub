@@ -18,7 +18,8 @@
   "surface_reviewers": {
     "ui": {
       "ux": "opencode-go/deepseek-v4.1-flash",
-      "ui": "opencode-go/deepseek-v4.1-flash"
+      "ui": "opencode-go/deepseek-v4.1-flash",
+      "reference": "opencode-go/deepseek-v4.1-flash"
     },
     "security": {
       "security": "opencode-go/glm-5.3"

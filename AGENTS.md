@@ -140,6 +140,15 @@ layout, density, spacing and motion — except where `DESIGN.md` decides
 otherwise. Never copy text, assets or code from it; match the feel, not the
 file.
 
+The main checkout's `.scratch/metrolist-repo/` also holds the reference source
+when present, for constants, shapes and behaviour a capture cannot settle. A
+value in a spec or `DESIGN.md` presented as the reference's measurement is a
+claim, not evidence: check it against that source and the captures, especially
+painted control heights against shelf, row, slot and touch heights. Deliberate
+differences are `DESIGN.md` choices. UI jobs route a dedicated reference
+reviewer that records measured reference-versus-branch evidence in
+`round-<N>/review-reference.md`.
+
 When a device is up and the reference APK is in that folder, you may run it
 (`android run --apks=design/reference/<file>.apk`) and look at it with
 `android layout` and `android screen capture`. Force-stop it when you finish so

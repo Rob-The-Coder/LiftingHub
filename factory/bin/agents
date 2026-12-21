@@ -25,7 +25,7 @@ AGENTS = REPO / ".dsh" / "agents"
 CONFIG = json.loads((FACTORY / "config.json").read_text())
 
 ROLES = ["intake", "spec-writer", "builder", "approver"]
-REVIEW_ORDER = ["code", "security", "ux", "ui"]
+REVIEW_ORDER = ["code", "security", "ux", "ui", "reference"]
 
 # Naming an explicit provider and model drops any configured or inherited
 # effort, so every child has to state its own. One level for every role: the
