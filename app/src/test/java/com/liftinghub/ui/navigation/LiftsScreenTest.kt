@@ -1154,4 +1154,30 @@ class LiftsScreenTest {
         assertTicks(3, "tapping a settled row")
         compose.mainClock.autoAdvance = true
     }
+
+    @Test
+    fun `the search slot replays its enter when the switch composes it open`() {
+        show()
+        compose.onNodeWithContentDescription(label(R.string.exercises_search)).performClick()
+        compose.waitForIdle()
+        val field = compose.onNodeWithContentDescription(label(R.string.exercises_search_categories))
+        assertEquals(px(48f), field.fetchSemanticsNode().boundsInRoot.height, px(0.5f))
+
+        compose.mainClock.autoAdvance = false
+        segment(R.string.exercises_view_list).performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(100L)
+        val enteringHeight = field.fetchSemanticsNode().boundsInRoot.height
+        assertTrue(
+            "the incoming field replays its enter instead of snapping open",
+            enteringHeight > 0f && enteringHeight < px(48f),
+        )
+
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.waitForIdle()
+        assertEquals(px(48f), field.fetchSemanticsNode().boundsInRoot.height, px(0.5f))
+        segment(R.string.exercises_view_list).assertIsSelected()
+        compose.onNodeWithText("Clean").assertIsDisplayed()
+        compose.mainClock.autoAdvance = true
+    }
 }

@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -298,8 +299,10 @@ private fun LiftsLibrary(
                     )
                 }
                 item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                    val visibility = remember { MutableTransitionState(false) }
+                    visibility.targetState = state.searchOpen
                     AnimatedVisibility(
-                        visible = state.searchOpen,
+                        visibleState = visibility,
                         enter = fadeIn(animationSpec = tween(AppDurations.searchFadeIn)) +
                             expandVertically(animationSpec = tween(AppDurations.searchExpandIn)),
                         exit = fadeOut(animationSpec = tween(AppDurations.searchFadeOut)) +
