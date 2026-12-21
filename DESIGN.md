@@ -225,7 +225,7 @@ MaterialExpressiveTheme(
 )
 ```
 
-### 6.1 The four springs that matter
+### 6.1 The motion specs that matter
 
 | Where | Spec | Settles |
 | --- | --- | --- |
@@ -233,14 +233,18 @@ MaterialExpressiveTheme(
 | Rail / panel width | `spring(0.82f, 380f)` | ~250ms |
 | Press feedback, morph return | `spring(0.6f, 500f)` | ~300ms, ~9% overshoot |
 | Scheme colour change | `motionScheme.defaultEffectsSpec()` | expressive |
+| Library search slot | fade 200ms + expand 250ms in; fade 150ms + shrink 200ms out | 200ms / 150ms fade, 250ms / 200ms size |
+| Sort-direction chevron | Compose's default `animateFloatAsState` float spring | default |
 
 Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `defaultSpatialSpec`,
-`fastEffectsSpec`, `defaultEffectsSpec`. **No fifth duration, no bespoke curve.**
+`fastEffectsSpec`, `defaultEffectsSpec`. The two reference-derived rows above are the only literal
+exceptions; no other bespoke duration or curve.
 
 ### 6.2 Rules
 
 - **Springs lead, durations are the fallback.** If an element answers a finger, it overshoots.
-  Elements that swap content (filters, tabs' content, theme) fade instead.
+  Tab content and theme swaps fade instead; library filter, sort and search changes animate items
+  in place as §11 says.
 - **Enter and exit mirror.** Expanded from the bottom ⇒ shrink toward the bottom.
 - **Colour animates, geometry does not.** A theme change lerps the roles; nothing moves.
 - **Page transition:** `scaleIn(0.96) + fadeIn` ↔ out, on the expressive spatial/effects specs.
@@ -365,7 +369,8 @@ The profile card is the one floating sheet: a centred dialog-style card at 16dp 
 | --- | --- |
 | Chip / filter | `ToggleButton` + `ToggleButtonDefaults.shapesFor(ExtraSmallContainerHeight)`: a 32dp chip centered in a 48dp shelf row, 8dp apart, shelf inset 2dp inside the page margin; `ExtraSmallContentPadding`; `surfaceContainer` → `primaryContainer`; a second tap clears selection |
 | Segmented control | `ButtonGroup` + 40dp `ToggleButton` segments, 2dp `ConnectedSpaceBetween`, 20dp glyph; `ButtonGroupScope.animateWidth(interactionSource, 12.dp)` grows a pressed segment; static connected leading/trailing shapes with `checkedShape = shape`, so a checked segment keeps its connected shape (outer 20dp, inner 8dp) |
-| Split sort button | `SplitButtonLayout` in a 56dp `MediumContainerHeight` row: 40dp visual tonal halves, outer 20dp (`AppCorners.small`) and inner 4dp (`AppCorners.tileSeam`) corners, 2dp seam; the leading half wraps its label and opens the menu, the trailing half is 48dp wide and toggles direction |
+| Split sort button | `SplitButtonLayout` in a 56dp `MediumContainerHeight` row: 40dp visual tonal halves, 2dp seam, 20dp outer and 4dp inner corners at rest; use the Material split-button shape sets (leading default, `trailingButtonShapesFor(MediumContainerHeight)` trailing) so pressing morphs the inner corners; the leading half wraps its label and opens the menu, the trailing half is 48dp wide and toggles direction with the chevron on the default float spring |
+| Expandable search | `AnimatedVisibility` fade 200ms + expand 250ms in, fade 150ms + shrink 200ms out; the 48dp field with its 8dp top inset lives in its always-present slot |
 | Stat tile | `Surface` 20dp radius, `surfaceContainerHigh`, label `labelMedium`, figure `displaySmall`/`titleLarge`, context `bodySmall` |
 | Menu | exterior 28dp, group 20dp with first/last 20→5 corners, item 8dp, 20dp/16dp padding, icon 16dp gap |
 | Dialog | 28dp radius, `surfaceContainerHigh`, 24dp padding, enter 0.95 → 1 and leave 1 → 0.95, alpha 1 → 0 on the same pair |
@@ -395,6 +400,16 @@ Grid columns are 6dp apart and grid rows 12dp apart, each tile inset 4dp inside 
 rows sit 8dp apart. Closing search clears the query. Empty state: 48dp padding,
 `onSurfaceVariant`, says what to do next. Loading: skeletons matching real geometry, never a
 bare spinner.
+
+**Library motion.** Pill, query and sort changes keep the header fixed and animate the affected
+items in place with `Modifier.animateItem()`; never cross-fade the whole body. The Grid/List
+switch cross-fades the layouts with `AnimatedContent` (fade in on `defaultEffectsSpec`, fade out
+on `fastEffectsSpec`) inside a `SharedTransitionLayout`: the placeholder cover is shared between
+tile and row with its bounds on the default spatial spring, both layouts include the header and
+start from the outgoing scroll position, and the outgoing layout blocks input while the switch
+runs. The search slot opens and closes with the literal timings in §6.1. The sort chevron uses
+the default float spring and the split button uses the Material split-button shape sets so its
+pressed inner corners morph.
 
 **Detail.** Two variants, chosen by entity type: *hero* (full-bleed image ~320dp, 48dp translucent
 circular back/overflow over it, display-scale title, metadata lines, one action row, then a
