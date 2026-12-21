@@ -130,7 +130,7 @@ its swatches at 8dp too. It is used in that one place, and the floor still gover
 
 | Element | Radius |
 | --- | --- |
-| Card, list row, grid tile | 20 |
+| Card, grid tile | 20 |
 | Album/hero art in a card | 24 |
 | Player art (if you have one) | 28 |
 | Bottom sheet (top corners) | 32 |
@@ -338,7 +338,8 @@ the provider plays it. Nothing calls the platform directly.
 
 Build these before any screen. Each replaces something M3 offers that would fight the scale.
 
-**1. Card row (list item).** 64dp tall, 20dp radius container on `surfaceContainer`, 48dp thumbnail
+**1. List row (list item).** 64dp tall, transparent on the page — no container, fill or corner
+radius; content runs from the row's start with no extra horizontal inset. 48dp thumbnail
 (12dp radius) with 12dp gap, title `bodyMedium`/`titleSmall` Medium, secondary `labelSmall`
 `onSurfaceVariant`, trailing affordance, whole row is the target. Currently-playing state changes
 the thumbnail's *shape* (circle), not the row's colour.
@@ -397,19 +398,21 @@ search turns the circle to Close and inserts a full-width `surfaceContainerHigh`
 8dp top inset in a full-span search slot that always sits between the header and the content
 (zero height while closed), so the 12dp grid row gap (8dp list gap) wraps it on both sides.
 Grid columns are 6dp apart and grid rows 12dp apart, each tile inset 4dp inside its cell; list
-rows sit 8dp apart. Closing search clears the query. Empty state: 48dp padding,
-`onSurfaceVariant`, says what to do next. Loading: skeletons matching real geometry, never a
-bare spinner.
+rows are §10.1 transparent list rows and sit 8dp apart. Closing search clears the query. Empty
+state: 48dp padding, `onSurfaceVariant`, says what to do next. Loading: skeletons matching real
+geometry, never a bare spinner.
 
 **Library motion.** Pill, query and sort changes keep the header fixed and animate the affected
 items in place with `Modifier.animateItem()`; never cross-fade the whole body. The Grid/List
-switch cross-fades the layouts with `AnimatedContent` (fade in on `defaultEffectsSpec`, fade out
-on `fastEffectsSpec`) inside a `SharedTransitionLayout`: the placeholder cover is shared between
-tile and row with its bounds on the default spatial spring, both layouts include the header and
-start from the outgoing scroll position, and the outgoing layout blocks input while the switch
-runs. The search slot opens and closes with the literal timings in §6.1. The sort chevron uses
-the default float spring and the split button uses the Material split-button shape sets so its
-pressed inner corners morph.
+switch keeps both complete layouts (header included) inside `SharedTransitionLayout` and
+`AnimatedContent` (fade in on `defaultEffectsSpec`, fade out on `fastEffectsSpec`). The
+placeholder cover is a `sharedElement` in both layouts, keyed by the item and with a
+`BoundsTransform` returning `defaultSpatialSpec<Rect>()`, so the cover visibly travels and scales
+from the grid tile to the row thumbnail and back on the default spatial spring while both layouts
+fade; the cover spring outlasts the fade. The incoming layout starts from the outgoing scroll
+position and the outgoing layout blocks input while the switch runs. The search slot opens and
+closes with the literal timings in §6.1. The sort chevron uses the default float spring and the
+split button uses the Material split-button shape sets so its pressed inner corners morph.
 
 **Detail.** Two variants, chosen by entity type: *hero* (full-bleed image ~320dp, 48dp translucent
 circular back/overflow over it, display-scale title, metadata lines, one action row, then a
