@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -34,6 +35,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
@@ -1036,5 +1038,120 @@ class LiftsScreenTest {
         assertTicks(6, "tapping an exercise row")
         assertEquals(listOf("Clean", "Clean"), opened)
         compose.onNodeWithText("Clean High Pull").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a direction flip glides the tiles while the header stays fixed`() {
+        show()
+        val cleanBefore = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        val snatchBefore = compose.onNodeWithText("Snatch").fetchSemanticsNode().boundsInRoot
+        val directionBefore = directionButton(ascending = true).fetchSemanticsNode().boundsInRoot
+
+        compose.mainClock.autoAdvance = false
+        directionButton(ascending = true).performClick()
+        compose.waitForIdle()
+        // The flip's frame lays the new order out; the placement spring starts on the next
+        // frame and moves on the frame after it.
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        val cleanInFlight = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "the tile is between its old and its new cell",
+            cleanInFlight.left > cleanBefore.left && cleanInFlight.left < snatchBefore.left,
+        )
+        assertEquals(
+            "the header stays fixed during the glide",
+            directionBefore,
+            directionButton(ascending = false).fetchSemanticsNode().boundsInRoot,
+        )
+
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.waitForIdle()
+        assertEquals(
+            "the tile settles in the vacated cell",
+            snatchBefore,
+            compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot,
+        )
+        assertEquals(
+            "the header stays fixed after the glide",
+            directionBefore,
+            directionButton(ascending = false).fetchSemanticsNode().boundsInRoot,
+        )
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun `the Grid List switch keeps the scroll position`() {
+        val longCatalogue = List(30) { ordinal ->
+            exercise(ordinal, "Exercise ${ordinal.toString().padStart(2, '0')}", "Snatch")
+        }
+        show(longCatalogue)
+        pill(R.string.nav_exercises).performClick()
+        compose.waitForIdle()
+
+        // The view toggle scrolls away with the header, so the scroll and the switch are
+        // dispatched together while the toggle is still composed; the incoming layout must keep
+        // the shared grid's position.
+        val switchToList = segment(R.string.exercises_view_list)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick].action!!
+        val scrollToEleven = compose.onNode(hasScrollAction())
+            .fetchSemanticsNode()
+            .config[SemanticsActions.ScrollToIndex].action!!
+        compose.runOnUiThread {
+            scrollToEleven(11)
+            switchToList()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Exercise 00").assertDoesNotExist()
+        compose.onNodeWithText("Exercise 09").assertIsDisplayed()
+        assertTrue("the List rows are showing", shownThreeDots().fetchSemanticsNodes().isNotEmpty())
+
+        // Back to the top for the List header, then the same switch to Grid.
+        compose.onNode(hasScrollAction()).performScrollToIndex(0)
+        compose.waitForIdle()
+        val switchToGrid = segment(R.string.exercises_view_grid)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.OnClick].action!!
+        val scrollBackToEleven = compose.onNode(hasScrollAction())
+            .fetchSemanticsNode()
+            .config[SemanticsActions.ScrollToIndex].action!!
+        compose.runOnUiThread {
+            scrollBackToEleven(11)
+            switchToGrid()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Exercise 00").assertDoesNotExist()
+        compose.onNodeWithText("Exercise 09").assertIsDisplayed()
+        assertTrue("the Grid tiles are showing", shownThreeDots().fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `the outgoing layout is blocked while the Grid List switch runs`() {
+        show()
+        compose.mainClock.autoAdvance = false
+        segment(R.string.exercises_view_list).performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+
+        listOf("Clean", "Jerk", "Snatch").forEach { label ->
+            compose.onAllNodes(hasText(label)).assertCountEquals(1)
+        }
+        compose.onNodeWithText("Clean").performTouchInput { click(center) }
+        compose.waitForIdle()
+        assertEquals("the incoming row reports its category", listOf("Clean"), opened)
+        assertTicks(2, "switching to List and tapping the incoming row")
+
+        compose.mainClock.advanceTimeBy(1_000L)
+        compose.waitForIdle()
+        segment(R.string.exercises_view_list).assertIsSelected()
+        shownThreeDots().assertCountEquals(3)
+        compose.onNodeWithText("Clean").performTouchInput { click(center) }
+        compose.waitForIdle()
+        assertEquals(listOf("Clean", "Clean"), opened)
+        assertTicks(3, "tapping a settled row")
+        compose.mainClock.autoAdvance = true
     }
 }
