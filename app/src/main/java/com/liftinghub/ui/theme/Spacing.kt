@@ -38,7 +38,7 @@ object Metrics {
     /** Gap between rows in a list. */
     val listGap = 12.dp
 
-    /** Gap between grid tiles (DESIGN §5: 6 / 12). */
+    /** Gap between grid columns (DESIGN §5: 6 / 12). */
     val gridGap = 6.dp
 
     // Grid tile (DESIGN §10.2)
@@ -48,6 +48,31 @@ object Metrics {
 
     /** Room under the caption so descenders never clip. */
     val tileSafeBottom = 8.dp
+
+    // Library (DESIGN §5, §10.1, §10.2, §11)
+    /** The library chip shelf's top inset: 1dp below the app bar. */
+    val libraryShelfTopInset = 1.dp
+
+    /** The library chip shelf's side inset inside the 16dp page margin. */
+    val libraryShelfSideInset = 2.dp
+
+    /** A library grid tile's inset inside its cell target, on every side. */
+    val libraryGridCellInset = 4.dp
+
+    /** The gap between library list rows, 8dp (DESIGN §5, §11). */
+    val libraryListGap = 8.dp
+
+    /** The gap between library grid rows, 12dp (DESIGN §5: 6 / 12). */
+    val libraryGridRowGap = 12.dp
+
+    /** The gap between the library's controls in their 56dp row, 12dp (DESIGN §11). */
+    val libraryControlsGap = 12.dp
+
+    /** The library's 40dp view segments, matching the 40dp split sort halves and search circle (DESIGN §10.1, §11). */
+    val libraryControlHeight = 40.dp
+
+    /** The library view segments' press-width limit: how far the pressed segment widens against its neighbour (DESIGN §10.1). */
+    val libraryPressWidth = 12.dp
 
     // Controls
     val controlHeight = 48.dp
@@ -150,8 +175,8 @@ object Metrics {
     val menuTonalElevation = 0.dp
 
     /**
-     * The library's sort split button leading half. Pinned so changing the sort key never shifts
-     * the controls row beside it.
+     * The category detail's sort split button leading half, its one remaining reader
+     * (`ExerciseCategoryScreen.kt`). The library's sort half now wraps its label instead.
      */
     val sortSplitLeadingWidth = 136.dp
 

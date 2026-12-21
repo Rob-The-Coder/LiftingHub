@@ -411,7 +411,11 @@ fun LiftingShell(
                                     .fillMaxSize()
                                     .padding(
                                         start = Spacing.screenHorizontal,
-                                        top = Spacing.xs,
+                                        top = if (page.destination == Destination.Exercises) {
+                                            0.dp
+                                        } else {
+                                            Spacing.xs
+                                        },
                                         end = Spacing.screenHorizontal,
                                     ),
                             ) {
