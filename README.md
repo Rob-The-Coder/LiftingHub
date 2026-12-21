@@ -57,8 +57,11 @@ the default `#6750A4` or the Theme colour chosen in Appearance.
 
 The bar has four destinations. Home starts empty and says what to do; adding a lift takes you to
 Exercises, the library, whose Exercises/Categories pills, sort split button, search and List/Grid
-segments show the packaged catalogue as flat placeholder tiles or card rows; category tiles and
-rows open the category detail, whose back target returns to the library with its state intact;
+segments show the packaged catalogue as flat placeholder tiles or card rows — pill, query and
+sort changes glide the items while the header stays fixed, the Grid/List switch cross-fades
+through a shared placeholder cover at the same scroll position, and the search slot expands and
+shrinks; category tiles and rows open the category detail, whose back target returns to the
+library with its state intact;
 logging a set moves the wavy progress, and the accent region always shows the lift that still has
 sets left. Plan and Comp are empty screens: one line saying the feature is not built yet. The top
 bar's account action opens the profile card, which floats centred over the dimmed page, its

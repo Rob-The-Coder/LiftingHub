@@ -1,7 +1,18 @@
 package com.liftinghub.ui.screens
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,8 +31,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,7 +61,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material3.SplitButtonShapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -62,12 +74,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor as CursorSolid
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -89,6 +104,7 @@ import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.theme.AppCorners
+import com.liftinghub.ui.theme.AppDurations
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
 import com.liftinghub.ui.theme.AppText
@@ -207,12 +223,12 @@ private fun LiftsLibrary(
     }
     val onSearchToggle = {
         haptics.perform(AppHaptic.Tap)
+        val searchOpen = !state.searchOpen
         onStateChange(
-            if (state.searchOpen) {
-                state.copy(searchOpen = false, query = "")
-            } else {
-                state.copy(searchOpen = true)
-            },
+            state.copy(
+                searchOpen = searchOpen,
+                query = if (searchOpen) state.query else "",
+            ),
         )
     }
     val onClearQuery = {
@@ -226,95 +242,171 @@ private fun LiftsLibrary(
         }
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(Metrics.gridGap),
-        verticalArrangement = Arrangement.spacedBy(
-            if (state.grid) Metrics.libraryGridRowGap else Metrics.libraryListGap,
-        ),
-    ) {
-        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-            LibraryHeader(
-                pill = effectivePill,
-                selectedPill = state.pill,
-                sortKey = state.sortKey,
-                ascending = state.ascending,
-                searchOpen = state.searchOpen,
-                grid = state.grid,
-                onPillChange = onPillChange,
-                onSortMenuOpen = onSortMenuOpen,
-                onSortKeyChange = onSortKeyChange,
-                onDirectionFlip = onDirectionFlip,
-                onSearchToggle = onSearchToggle,
-                onGridChange = onGridChange,
-            )
-        }
-        item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
-            if (state.searchOpen) {
-                LibrarySearchField(
-                    query = state.query,
-                    hint = stringResource(
-                        if (effectivePill == LibraryPill.Exercises) {
-                            R.string.exercises_search_exercises
-                        } else {
-                            R.string.exercises_search_categories
-                        },
-                    ),
-                    onQueryChange = { onStateChange(state.copy(query = it)) },
-                    onClear = onClearQuery,
-                    modifier = Modifier.padding(top = Spacing.xs),
+    val gridState = rememberLazyGridState()
+    val coverBounds = remember {
+        BoundsTransform { _, _ -> AppMotion.defaultSpatialSpec<Rect>() }
+    }
+
+    SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = state.grid,
+            transitionSpec = {
+                fadeIn(animationSpec = AppMotion.defaultEffectsSpec<Float>()) togetherWith
+                    fadeOut(animationSpec = AppMotion.fastEffectsSpec<Float>())
+            },
+            label = "libraryLayout",
+            modifier = Modifier.fillMaxSize(),
+        ) { grid ->
+            val sharedCover: @Composable (String) -> Modifier = { key ->
+                Modifier.sharedElement(
+                    rememberSharedContentState(key),
+                    this@AnimatedContent,
+                    boundsTransform = coverBounds,
                 )
             }
-        }
-        if (effectivePill == LibraryPill.Exercises) {
-            if (exerciseItems.isEmpty()) {
-                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { LibraryEmptyState() }
+            val scrollState = if (grid == state.grid) {
+                gridState
             } else {
-                items(
-                    items = exerciseItems,
-                    key = { it.ordinal },
-                    span = { GridItemSpan(if (state.grid) 1 else maxLineSpan) },
-                ) { exercise ->
-                    if (state.grid) {
-                        LibraryTile(title = exercise.name, supporting = exercise.category)
-                    } else {
-                        LibraryRow(title = exercise.name, supporting = exercise.category)
-                    }
+                remember(gridState) {
+                    LazyGridState(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
                 }
             }
-        } else {
-            if (categoryItems.isEmpty()) {
-                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { LibraryEmptyState() }
-            } else {
-                items(
-                    items = categoryItems,
-                    key = { it.name },
-                    span = { GridItemSpan(if (state.grid) 1 else maxLineSpan) },
-                ) { category ->
-                    val supporting = pluralStringResource(
-                        R.plurals.exercise_count,
-                        category.exerciseCount,
-                        category.exerciseCount,
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                state = scrollState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .blockInput(grid != state.grid),
+                horizontalArrangement = Arrangement.spacedBy(Metrics.gridGap),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (grid) Metrics.libraryGridRowGap else Metrics.libraryListGap,
+                ),
+            ) {
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                    LibraryHeader(
+                        pill = effectivePill,
+                        selectedPill = state.pill,
+                        sortKey = state.sortKey,
+                        ascending = state.ascending,
+                        searchOpen = state.searchOpen,
+                        grid = grid,
+                        onPillChange = onPillChange,
+                        onSortMenuOpen = onSortMenuOpen,
+                        onSortKeyChange = onSortKeyChange,
+                        onDirectionFlip = onDirectionFlip,
+                        onSearchToggle = onSearchToggle,
+                        onGridChange = onGridChange,
                     )
-                    if (state.grid) {
-                        LibraryTile(
-                            title = category.name,
-                            supporting = supporting,
-                            onClick = { onOpenCategory(category.name) },
+                }
+                item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+                    val visibility = remember { MutableTransitionState(false) }
+                    visibility.targetState = state.searchOpen
+                    AnimatedVisibility(
+                        visibleState = visibility,
+                        enter = fadeIn(animationSpec = tween(AppDurations.searchFadeIn)) +
+                            expandVertically(animationSpec = tween(AppDurations.searchExpandIn)),
+                        exit = fadeOut(animationSpec = tween(AppDurations.searchFadeOut)) +
+                            shrinkVertically(animationSpec = tween(AppDurations.searchShrinkOut)),
+                    ) {
+                        LibrarySearchField(
+                            query = state.query,
+                            hint = stringResource(
+                                if (effectivePill == LibraryPill.Exercises) {
+                                    R.string.exercises_search_exercises
+                                } else {
+                                    R.string.exercises_search_categories
+                                },
+                            ),
+                            onQueryChange = { onStateChange(state.copy(query = it)) },
+                            onClear = onClearQuery,
+                            modifier = Modifier.padding(top = Spacing.xs),
                         )
+                    }
+                }
+                if (effectivePill == LibraryPill.Exercises) {
+                    if (exerciseItems.isEmpty()) {
+                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            LibraryEmptyState(modifier = Modifier.animateItem())
+                        }
                     } else {
-                        LibraryRow(
-                            title = category.name,
-                            supporting = supporting,
-                            onClick = { onOpenCategory(category.name) },
-                        )
+                        items(
+                            items = exerciseItems,
+                            key = { it.ordinal },
+                            span = { GridItemSpan(if (grid) 1 else maxLineSpan) },
+                        ) { exercise ->
+                            if (grid) {
+                                LibraryTile(
+                                    title = exercise.name,
+                                    supporting = exercise.category,
+                                    modifier = Modifier.animateItem(),
+                                    coverModifier = sharedCover("cover-exercise-${exercise.ordinal}"),
+                                )
+                            } else {
+                                LibraryRow(
+                                    title = exercise.name,
+                                    supporting = exercise.category,
+                                    modifier = Modifier.animateItem(),
+                                    coverModifier = sharedCover("cover-exercise-${exercise.ordinal}"),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    if (categoryItems.isEmpty()) {
+                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                            LibraryEmptyState(modifier = Modifier.animateItem())
+                        }
+                    } else {
+                        items(
+                            items = categoryItems,
+                            key = { it.name },
+                            span = { GridItemSpan(if (grid) 1 else maxLineSpan) },
+                        ) { category ->
+                            val supporting = pluralStringResource(
+                                R.plurals.exercise_count,
+                                category.exerciseCount,
+                                category.exerciseCount,
+                            )
+                            if (grid) {
+                                LibraryTile(
+                                    title = category.name,
+                                    supporting = supporting,
+                                    onClick = { onOpenCategory(category.name) },
+                                    modifier = Modifier.animateItem(),
+                                    coverModifier = sharedCover("cover-category-${category.name}"),
+                                )
+                            } else {
+                                LibraryRow(
+                                    title = category.name,
+                                    supporting = supporting,
+                                    onClick = { onOpenCategory(category.name) },
+                                    modifier = Modifier.animateItem(),
+                                    coverModifier = sharedCover("cover-category-${category.name}"),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/**
+ * The outgoing layout during the Grid/List cross-fade: it keeps no semantics and swallows touches,
+ * so only the incoming layout answers while the two are in flight.
+ */
+private fun Modifier.blockInput(blocked: Boolean): Modifier =
+    then(if (blocked) Modifier.clearAndSetSemantics {} else Modifier)
+        .pointerInput(blocked) {
+            if (blocked) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
+            }
+        }
 
 /**
  * The header's full-span column: the pill shelf and the controls row 8dp apart. The header
@@ -470,7 +562,8 @@ private fun LibraryControls(
  * DESIGN §10.1: the tonal sort split button on the connected recipe. The leading half wraps the
  * current sort key and opens the anchored menu from itself; the trailing half is 48dp wide,
  * reverses the ordering and carries the direction the chevron points. Both halves are 40dp tall
- * with 20dp outer and 4dp inner corners on the 2dp seam.
+ * with 20dp outer and 4dp inner corners on the 2dp seam, and the Material split-button shape sets
+ * let a press morph the inner corners.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -488,7 +581,6 @@ private fun SortSplitButton(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (ascending) 180f else 0f,
-        animationSpec = AppMotion.defaultSpatialSpec<Float>(),
         label = "sortDirection",
     )
 
@@ -497,7 +589,6 @@ private fun SortSplitButton(
             Box {
                 SplitButtonDefaults.TonalLeadingButton(
                     onClick = onLeadingClick,
-                    shapes = splitButtonShapes(leading = true),
                 ) {
                     Text(
                         text = label,
@@ -518,7 +609,9 @@ private fun SortSplitButton(
         trailingButton = {
             SplitButtonDefaults.TrailingButton(
                 onClick = onDirectionClick,
-                shapes = splitButtonShapes(leading = false),
+                shapes = SplitButtonDefaults.trailingButtonShapesFor(
+                    SplitButtonDefaults.MediumContainerHeight,
+                ),
                 colors = ButtonDefaults.filledTonalButtonColors(),
                 elevation = ButtonDefaults.filledTonalButtonElevation(),
             ) {
@@ -540,26 +633,6 @@ private fun SortSplitButton(
         modifier = modifier,
         spacing = Metrics.connectedSeam,
     )
-}
-
-/** DESIGN §10.1: outer 20dp corners, inner 4dp corners, the two halves seamed at the 2dp join. */
-private fun splitButtonShapes(leading: Boolean): SplitButtonShapes {
-    val shape = if (leading) {
-        RoundedCornerShape(
-            topStart = AppCorners.small,
-            bottomStart = AppCorners.small,
-            topEnd = AppCorners.tileSeam,
-            bottomEnd = AppCorners.tileSeam,
-        )
-    } else {
-        RoundedCornerShape(
-            topStart = AppCorners.tileSeam,
-            bottomStart = AppCorners.tileSeam,
-            topEnd = AppCorners.small,
-            bottomEnd = AppCorners.small,
-        )
-    }
-    return SplitButtonShapes(shape = shape, pressedShape = shape, checkedShape = null)
 }
 
 /**
@@ -813,9 +886,9 @@ private fun staticConnectedLeadingButtonShapes(): ToggleButtonShapes {
     val shape = ButtonGroupDefaults.connectedLeadingButtonShape.asStaticShape()
     val pressShape = ButtonGroupDefaults.connectedLeadingButtonPressShape.asStaticShape()
     return ButtonGroupDefaults.connectedLeadingButtonShapes(
-        shape = shape,
-        pressedShape = pressShape,
-        checkedShape = shape,
+        shape,
+        pressShape,
+        shape,
     )
 }
 
@@ -826,9 +899,9 @@ private fun staticConnectedTrailingButtonShapes(): ToggleButtonShapes {
     val shape = ButtonGroupDefaults.connectedTrailingButtonShape.asStaticShape()
     val pressShape = ButtonGroupDefaults.connectedTrailingButtonPressShape.asStaticShape()
     return ButtonGroupDefaults.connectedTrailingButtonShapes(
-        shape = shape,
-        pressedShape = pressShape,
-        checkedShape = shape,
+        shape,
+        pressShape,
+        shape,
     )
 }
 
@@ -930,10 +1003,12 @@ private fun LibraryTile(
     title: String,
     supporting: String,
     onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
 ) {
     val haptics = LocalAppHaptics.current
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(
                 if (onClick == null) {
@@ -948,7 +1023,7 @@ private fun LibraryTile(
             .padding(Metrics.libraryGridCellInset),
     ) {
         Surface(
-            modifier = Modifier
+            modifier = coverModifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
             shape = RoundedCornerShape(Metrics.tileRadius),
@@ -989,10 +1064,12 @@ private fun LibraryRow(
     title: String,
     supporting: String,
     onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    coverModifier: Modifier = Modifier,
 ) {
     val haptics = LocalAppHaptics.current
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(Metrics.rowHeight),
         shape = RoundedCornerShape(AppCorners.small),
@@ -1016,7 +1093,7 @@ private fun LibraryRow(
             horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
         ) {
             Box(
-                modifier = Modifier
+                modifier = coverModifier
                     .size(Metrics.rowThumbnail)
                     .background(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1061,10 +1138,10 @@ private fun LibraryRow(
 
 /** DESIGN §11, the empty state: the sentence in `onSurfaceVariant` with 48dp padding. */
 @Composable
-private fun LibraryEmptyState() {
+private fun LibraryEmptyState(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.exercises_no_matches),
-        modifier = Modifier.padding(Spacing.xl),
+        modifier = modifier.padding(Spacing.xl),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

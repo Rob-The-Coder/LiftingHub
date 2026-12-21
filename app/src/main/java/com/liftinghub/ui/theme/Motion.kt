@@ -18,3 +18,18 @@ object AppSprings {
     /** Press feedback, morph return. Settles around 300ms with about 9% overshoot. */
     val press = spring<Float>(dampingRatio = 0.6f, stiffness = 500f)
 }
+
+/** DESIGN §6.1: the search slot's literal timings, the only durations outside the scheme. */
+object AppDurations {
+    /** The search field's fade in. */
+    const val searchFadeIn = 200
+
+    /** The search field's expand in. */
+    const val searchExpandIn = 250
+
+    /** The search field's fade out. */
+    const val searchFadeOut = 150
+
+    /** The search field's shrink out. */
+    const val searchShrinkOut = 200
+}
