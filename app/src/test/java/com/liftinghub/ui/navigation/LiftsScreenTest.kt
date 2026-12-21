@@ -4,8 +4,10 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -16,6 +18,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -27,7 +30,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -35,6 +37,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.liftinghub.R
 import com.liftinghub.data.Exercise
 import com.liftinghub.ui.haptics.AppHaptic
@@ -110,7 +114,7 @@ class LiftsScreenTest {
 
     private fun px(dp: Float): Float = dp * density
 
-    private fun show(exercises: List<Exercise> = catalogue) {
+    private fun show(exercises: List<Exercise> = catalogue, width: Dp? = null) {
         compose.setContent {
             LiftingHubTheme(darkTheme = false) {
                 density = LocalDensity.current.density
@@ -119,13 +123,24 @@ class LiftsScreenTest {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(horizontal = Spacing.screenHorizontal),
+                            .background(MaterialTheme.colorScheme.surface),
                     ) {
-                        LiftsScreen(
-                            exercises = exercises,
-                            onOpenCategory = { opened += it },
-                        )
+                        Box(
+                            modifier = Modifier
+                                .then(
+                                    if (width == null) {
+                                        Modifier.fillMaxSize()
+                                    } else {
+                                        Modifier.width(width).fillMaxHeight()
+                                    },
+                                )
+                                .padding(horizontal = Spacing.screenHorizontal),
+                        ) {
+                            LiftsScreen(
+                                exercises = exercises,
+                                onOpenCategory = { opened += it },
+                            )
+                        }
                     }
                 }
             }
@@ -145,6 +160,12 @@ class LiftsScreenTest {
         compose.onNode(hasContentDescription(label(id)) and isSelectable())
 
     private fun segment(@StringRes id: Int) = compose.onNodeWithContentDescription(label(id))
+
+    /** The list rows' three-dots, excluding the ButtonGroup's zero-size overflow slot. */
+    private fun shownThreeDots() = compose.onAllNodes(
+        hasContentDescription(label(R.string.exercises_more_options)) and
+            SemanticsMatcher("has size") { node -> node.size.width > 0 && node.size.height > 0 },
+    )
 
     private fun directionButton(ascending: Boolean) = compose.onNodeWithContentDescription(
         label(
@@ -487,16 +508,14 @@ class LiftsScreenTest {
 
         segment(R.string.exercises_view_grid).assertIsSelected()
         segment(R.string.exercises_view_list).assertIsNotSelected()
-        compose.onAllNodesWithContentDescription(label(R.string.exercises_more_options))
-            .assertCountEquals(0)
+        shownThreeDots().assertCountEquals(0)
         assertTicks(0, "opening in Grid")
 
         // Re-tapping the selected segment changes nothing and ticks nothing.
         segment(R.string.exercises_view_grid).performClick()
         compose.waitForIdle()
         segment(R.string.exercises_view_grid).assertIsSelected()
-        compose.onAllNodesWithContentDescription(label(R.string.exercises_more_options))
-            .assertCountEquals(0)
+        shownThreeDots().assertCountEquals(0)
         assertTicks(0, "re-tapping the selected Grid segment")
 
         segment(R.string.exercises_view_list).performClick()
@@ -504,13 +523,10 @@ class LiftsScreenTest {
         segment(R.string.exercises_view_list).assertIsSelected()
         segment(R.string.exercises_view_grid).assertIsNotSelected()
         assertTicks(1, "switching to List")
-        compose.onAllNodesWithContentDescription(label(R.string.exercises_more_options))
-            .assertCountEquals(3)
+        shownThreeDots().assertCountEquals(3)
         compose.onNodeWithText("Clean").assertIsDisplayed()
 
-        val more = compose
-            .onAllNodesWithContentDescription(label(R.string.exercises_more_options))[0]
-            .fetchSemanticsNode().boundsInRoot
+        val more = shownThreeDots()[0].fetchSemanticsNode().boundsInRoot
         assertEquals("the three-dot target is 40dp wide", px(40f), more.width, px(0.5f))
         assertEquals("the three-dot target is 40dp tall", px(40f), more.height, px(0.5f))
         val clean = compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot
@@ -527,6 +543,41 @@ class LiftsScreenTest {
         compose.waitForIdle()
         segment(R.string.exercises_view_list).assertIsSelected()
         assertTicks(1, "re-tapping the selected List segment")
+    }
+
+    @Test
+    fun `a narrow controls row offers the hidden view segment through the overflow menu`() {
+        show(width = 320.dp)
+
+        // With the short Name label both segments fit at 320dp.
+        segment(R.string.exercises_view_list).assertIsDisplayed()
+        segment(R.string.exercises_view_grid).assertIsDisplayed()
+        shownThreeDots().assertCountEquals(0)
+
+        // Exercise count leaves too little room for the 40dp segments; the ButtonGroup hands
+        // them to its overflow menu, opened by the default overflow indicator.
+        compose.onNodeWithText(label(R.string.exercises_sort_name)).performClick()
+        compose.waitForIdle()
+        chooseSortKey(R.string.exercises_sort_count)
+        val overflow = compose.onNode(
+            hasContentDescription(label(R.string.exercises_more_options)) and
+                SemanticsMatcher("has size") { node -> node.size.width > 0 && node.size.height > 0 },
+        )
+        overflow.assertIsDisplayed()
+        overflow.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(label(R.string.exercises_view_list)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.exercises_view_grid)).assertIsDisplayed()
+
+        // Choosing the segment from the menu switches the view.
+        compose.onNodeWithText(label(R.string.exercises_view_list)).performClick()
+        compose.waitForIdle()
+        assertEquals(
+            "the overflow menu switches to List",
+            px(64f),
+            compose.onNodeWithText("Clean").fetchSemanticsNode().boundsInRoot.height,
+            px(1f),
+        )
     }
 
     @Test
@@ -955,8 +1006,7 @@ class LiftsScreenTest {
         assertEquals(listOf("Clean", "Clean"), opened)
         assertTicks(3, "tapping a category row")
 
-        compose.onAllNodesWithContentDescription(label(R.string.exercises_more_options))[0]
-            .performClick()
+        shownThreeDots()[0].performClick()
         compose.waitForIdle()
         assertTicks(3, "tapping the three-dot")
         assertEquals(listOf("Clean", "Clean"), opened)

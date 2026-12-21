@@ -38,6 +38,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -704,7 +705,7 @@ private fun ViewSegments(
     modifier: Modifier = Modifier,
 ) {
     ButtonGroup(
-        overflowIndicator = {},
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
@@ -727,7 +728,21 @@ private fun ViewSegments(
                     )
                 }
             },
-            menuContent = {},
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.List,
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(stringResource(R.string.exercises_view_list)) },
+                    onClick = {
+                        onGridChange(false)
+                        menuState.dismiss()
+                    },
+                )
+            },
         )
         customItem(
             buttonGroupContent = {
@@ -748,7 +763,21 @@ private fun ViewSegments(
                     )
                 }
             },
-            menuContent = {},
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_grid_filled),
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(stringResource(R.string.exercises_view_grid)) },
+                    onClick = {
+                        onGridChange(true)
+                        menuState.dismiss()
+                    },
+                )
+            },
         )
     }
 }
