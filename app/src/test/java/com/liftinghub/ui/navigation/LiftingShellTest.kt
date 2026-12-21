@@ -2,6 +2,7 @@ package com.liftinghub.ui.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
@@ -42,9 +43,14 @@ class LiftingShellTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private var density = 1f
+
+    private fun px(dp: Float): Float = dp * density
+
     private fun show() {
         compose.setContent {
             LiftingHubTheme {
+                density = LocalDensity.current.density
                 LiftingShell()
             }
         }
@@ -91,6 +97,10 @@ class LiftingShellTest {
      */
     private fun openLibraryWithState() {
         tab(R.string.nav_exercises).performClick()
+        compose.waitForIdle()
+
+        compose.onNode(hasContentDescription(label(R.string.exercises_categories)) and isSelectable())
+            .performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText(label(R.string.exercises_sort_name)).performClick()
@@ -167,6 +177,61 @@ class LiftingShellTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Nothing logged yet.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the Exercises page starts flush under the top bar while the other tabs keep the inset`() {
+        show()
+
+        fun barBottom(): Float {
+            val profile = compose.onNodeWithContentDescription(label(R.string.profile))
+                .fetchSemanticsNode().boundsInRoot
+            // The 40dp profile target is centred in the 64dp bar row, so the row's bottom is 12dp
+            // below its bottom.
+            return profile.bottom + px(12f)
+        }
+
+        fun assertPageInset(tab: String, nodeTop: Float) {
+            assertEquals(
+                "$tab keeps its 8dp page inset",
+                px(8f),
+                nodeTop - barBottom(),
+                px(0.5f),
+            )
+        }
+
+        assertPageInset(
+            "Home",
+            compose.onNodeWithText("Nothing logged yet.").fetchSemanticsNode().boundsInRoot.top,
+        )
+
+        tab(R.string.nav_plan).performClick()
+        compose.waitForIdle()
+        assertPageInset(
+            "Plan",
+            compose.onNodeWithText(label(R.string.plan_not_built))
+                .fetchSemanticsNode().boundsInRoot.top,
+        )
+
+        tab(R.string.nav_comp).performClick()
+        compose.waitForIdle()
+        assertPageInset(
+            "Comp",
+            compose.onNodeWithText(label(R.string.comp_not_built))
+                .fetchSemanticsNode().boundsInRoot.top,
+        )
+
+        tab(R.string.nav_exercises).performClick()
+        compose.waitForIdle()
+        val pill = compose.onNode(
+            hasContentDescription(label(R.string.exercises_categories)) and isSelectable(),
+        ).fetchSemanticsNode().boundsInRoot
+        assertEquals(
+            "the Exercises shelf's hit area starts 1dp under the bar, so the page has no top inset",
+            px(1f),
+            pill.top - barBottom(),
+            px(0.5f),
+        )
     }
 
     @Test

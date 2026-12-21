@@ -4,9 +4,11 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,15 +30,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -44,6 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
+import androidx.compose.material3.SplitButtonShapes
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -57,7 +62,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor as CursorSolid
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -72,6 +80,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.liftinghub.R
 import com.liftinghub.data.CategorySummary
 import com.liftinghub.data.Exercise
@@ -90,8 +100,10 @@ import com.liftinghub.ui.theme.Spacing
  * DESIGN §11, the library: one scrolling 3-column grid whose full-span header holds the
  * Exercises/Categories pill shelf and the controls row (a tonal sort split button and a circular
  * search button on the left, List/Grid segments on the right), with the 48dp search field under
- * them while search is open. Categories is selected on open. Category tiles and rows open the
- * category detail through [onOpenCategory]; exercise tiles and rows and the three-dot stay dead.
+ * them while search is open and a full-span search slot always between the header and the
+ * content. No pill is selected on open, so Categories content shows at rest; tapping a pill
+ * selects it and tapping it again clears it. Category tiles and rows open the category detail
+ * through [onOpenCategory]; exercise tiles and rows and the three-dot stay dead.
  *
  * The catalogue is the shell's one packaged load, injected through [exercises] for previews and
  * tests too.
@@ -102,7 +114,7 @@ fun LiftsScreen(
     onOpenCategory: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pill by rememberSaveable { mutableStateOf(LibraryPill.Categories) }
+    var pill by rememberSaveable { mutableStateOf<LibraryPill?>(null) }
     var sortKey by rememberSaveable { mutableStateOf(LibrarySortKey.Name) }
     var ascending by rememberSaveable { mutableStateOf(true) }
     var grid by rememberSaveable { mutableStateOf(true) }
@@ -147,7 +159,7 @@ private val LibraryPill.sortKeys: List<LibrarySortKey>
 
 /** Everything the screen remembers between recompositions; all of it is transient. */
 private data class LibraryState(
-    val pill: LibraryPill = LibraryPill.Categories,
+    val pill: LibraryPill? = null,
     val sortKey: LibrarySortKey = LibrarySortKey.Name,
     val ascending: Boolean = true,
     val grid: Boolean = true,
@@ -175,14 +187,14 @@ private fun LiftsLibrary(
     val categoryItems = remember(categories, state.query, state.sortKey, state.ascending) {
         categories.filteredCategories(state.query).orderedCategories(state.sortKey, state.ascending)
     }
-    val contentGap = if (state.grid) Metrics.gridGap else Metrics.listGap
+    val effectivePill = state.pill ?: LibraryPill.Categories
 
     val onPillChange: (LibraryPill) -> Unit = { target ->
-        if (target != state.pill) {
-            haptics.perform(AppHaptic.Tap)
-            val sortKey = state.sortKey.takeIf { it in target.sortKeys } ?: LibrarySortKey.Name
-            onStateChange(state.copy(pill = target, sortKey = sortKey))
-        }
+        haptics.perform(AppHaptic.Tap)
+        val next = if (target == state.pill) null else target
+        val sortKey = state.sortKey.takeIf { it in (next ?: LibraryPill.Categories).sortKeys }
+            ?: LibrarySortKey.Name
+        onStateChange(state.copy(pill = next, sortKey = sortKey))
     }
     val onSortMenuOpen = { haptics.perform(AppHaptic.Tap) }
     val onSortKeyChange: (LibrarySortKey) -> Unit = { key ->
@@ -217,12 +229,15 @@ private fun LiftsLibrary(
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         modifier = modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(contentGap),
-        verticalArrangement = Arrangement.spacedBy(contentGap),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.gridGap),
+        verticalArrangement = Arrangement.spacedBy(
+            if (state.grid) Metrics.libraryGridRowGap else Metrics.libraryListGap,
+        ),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             LibraryHeader(
-                pill = state.pill,
+                pill = effectivePill,
+                selectedPill = state.pill,
                 sortKey = state.sortKey,
                 ascending = state.ascending,
                 searchOpen = state.searchOpen,
@@ -235,12 +250,12 @@ private fun LiftsLibrary(
                 onGridChange = onGridChange,
             )
         }
-        if (state.searchOpen) {
-            item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
+            if (state.searchOpen) {
                 LibrarySearchField(
                     query = state.query,
                     hint = stringResource(
-                        if (state.pill == LibraryPill.Exercises) {
+                        if (effectivePill == LibraryPill.Exercises) {
                             R.string.exercises_search_exercises
                         } else {
                             R.string.exercises_search_categories
@@ -248,10 +263,11 @@ private fun LiftsLibrary(
                     ),
                     onQueryChange = { onStateChange(state.copy(query = it)) },
                     onClear = onClearQuery,
+                    modifier = Modifier.padding(top = Spacing.xs),
                 )
             }
         }
-        if (state.pill == LibraryPill.Exercises) {
+        if (effectivePill == LibraryPill.Exercises) {
             if (exerciseItems.isEmpty()) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) { LibraryEmptyState() }
             } else {
@@ -307,6 +323,7 @@ private fun LiftsLibrary(
 @Composable
 private fun LibraryHeader(
     pill: LibraryPill,
+    selectedPill: LibraryPill?,
     sortKey: LibrarySortKey,
     ascending: Boolean,
     searchOpen: Boolean,
@@ -323,7 +340,7 @@ private fun LibraryHeader(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        LibraryPills(selected = pill, onSelect = onPillChange)
+        LibraryPills(selected = selectedPill, onSelect = onPillChange)
         LibraryControls(
             pill = pill,
             sortKey = sortKey,
@@ -340,34 +357,43 @@ private fun LibraryHeader(
 }
 
 /**
- * DESIGN §10.1: single-select pills eight dp apart. Tapping the selected pill changes nothing
- * and ticks nothing; the selected pill exposes its selection to accessibility.
+ * DESIGN §11: 32dp pills eight dp apart, centered in the 48dp shelf row that sits 1dp below the
+ * bar and 2dp inside the page margin. No pill selected is the resting state: a tap selects a pill
+ * and a second tap clears the selection. Both pills expose their selection to accessibility.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LibraryPills(
-    selected: LibraryPill,
+    selected: LibraryPill?,
     onSelect: (LibraryPill) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(
+                top = Metrics.libraryShelfTopInset,
+                start = Metrics.libraryShelfSideInset,
+                end = Metrics.libraryShelfSideInset,
+            )
+            .height(Metrics.controlHeight),
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         LibraryPill.entries.forEach { pill ->
             val isSelected = pill == selected
             val label = stringResource(pill.label)
             ToggleButton(
                 checked = isSelected,
-                onCheckedChange = { if (!isSelected) onSelect(pill) },
+                onCheckedChange = { onSelect(pill) },
                 modifier = Modifier
-                    .height(Metrics.controlHeight)
+                    .height(ButtonDefaults.ExtraSmallContainerHeight)
                     .clearAndSetSemantics {
                         contentDescription = label
                         role = Role.Button
                         this.selected = isSelected
                         onClick {
-                            if (!isSelected) onSelect(pill)
+                            onSelect(pill)
                             true
                         }
                     },
@@ -411,9 +437,11 @@ private fun LibraryControls(
     var menuExpanded by remember { mutableStateOf(false) }
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SplitButtonDefaults.MediumContainerHeight),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Metrics.libraryControlsGap),
     ) {
         SortSplitButton(
             label = stringResource(sortKey.label),
@@ -439,9 +467,10 @@ private fun LibraryControls(
 }
 
 /**
- * DESIGN §10.3: the tonal sort split button on the connected recipe. The leading half shows the
- * current sort key and opens the anchored menu from itself; the trailing half reverses the
- * ordering and carries the direction the chevron points.
+ * DESIGN §10.1: the tonal sort split button on the connected recipe. The leading half wraps the
+ * current sort key and opens the anchored menu from itself; the trailing half is 48dp wide,
+ * reverses the ordering and carries the direction the chevron points. Both halves are 40dp tall
+ * with 20dp outer and 4dp inner corners on the 2dp seam.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -463,76 +492,74 @@ private fun SortSplitButton(
         label = "sortDirection",
     )
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(Metrics.connectedSeam),
-    ) {
-        Box {
-            Button(
-                onClick = onLeadingClick,
-                modifier = Modifier
-                    .width(Metrics.sortSplitLeadingWidth)
-                    .height(Metrics.controlHeight),
-                shape = splitButtonShape(leading = true),
-                colors = ButtonDefaults.filledTonalButtonColors(),
-                contentPadding = ButtonDefaults.ExtraSmallContentPadding,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    SplitButtonLayout(
+        leadingButton = {
+            Box {
+                SplitButtonDefaults.TonalLeadingButton(
+                    onClick = onLeadingClick,
+                    shapes = splitButtonShapes(leading = true),
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                SortMenu(
+                    expanded = menuExpanded,
+                    options = options,
+                    selectedKey = selectedKey,
+                    onDismissRequest = onDismissMenu,
+                    onSelect = onSelectKey,
                 )
             }
-            SortMenu(
-                expanded = menuExpanded,
-                options = options,
-                selectedKey = selectedKey,
-                onDismissRequest = onDismissMenu,
-                onSelect = onSelectKey,
-            )
-        }
-        Button(
-            onClick = onDirectionClick,
-            modifier = Modifier
-                .width(Metrics.controlHeight)
-                .height(Metrics.controlHeight),
-            shape = splitButtonShape(leading = false),
-            colors = ButtonDefaults.filledTonalButtonColors(),
-            contentPadding = ButtonDefaults.ExtraSmallContentPadding,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = stringResource(
-                    if (ascending) {
-                        R.string.exercises_sort_ascending
-                    } else {
-                        R.string.exercises_sort_descending
-                    },
-                ),
-                modifier = Modifier
-                    .size(Metrics.denseIconSize)
-                    .graphicsLayer { rotationZ = rotation },
-            )
-        }
-    }
+        },
+        trailingButton = {
+            SplitButtonDefaults.TrailingButton(
+                onClick = onDirectionClick,
+                shapes = splitButtonShapes(leading = false),
+                colors = ButtonDefaults.filledTonalButtonColors(),
+                elevation = ButtonDefaults.filledTonalButtonElevation(),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = stringResource(
+                        if (ascending) {
+                            R.string.exercises_sort_ascending
+                        } else {
+                            R.string.exercises_sort_descending
+                        },
+                    ),
+                    modifier = Modifier
+                        .size(Metrics.denseIconSize)
+                        .graphicsLayer { rotationZ = rotation },
+                )
+            }
+        },
+        modifier = modifier,
+        spacing = Metrics.connectedSeam,
+    )
 }
 
-/** The split button's two outer 20dp corners, seamed flat at the 2dp join. */
-private fun splitButtonShape(leading: Boolean): RoundedCornerShape = if (leading) {
-    RoundedCornerShape(
-        topStart = AppCorners.small,
-        bottomStart = AppCorners.small,
-        topEnd = Metrics.connectedInnerRadius,
-        bottomEnd = Metrics.connectedInnerRadius,
-    )
-} else {
-    RoundedCornerShape(
-        topStart = Metrics.connectedInnerRadius,
-        bottomStart = Metrics.connectedInnerRadius,
-        topEnd = AppCorners.small,
-        bottomEnd = AppCorners.small,
-    )
+/** DESIGN §10.1: outer 20dp corners, inner 4dp corners, the two halves seamed at the 2dp join. */
+private fun splitButtonShapes(leading: Boolean): SplitButtonShapes {
+    val shape = if (leading) {
+        RoundedCornerShape(
+            topStart = AppCorners.small,
+            bottomStart = AppCorners.small,
+            topEnd = AppCorners.tileSeam,
+            bottomEnd = AppCorners.tileSeam,
+        )
+    } else {
+        RoundedCornerShape(
+            topStart = AppCorners.tileSeam,
+            bottomStart = AppCorners.tileSeam,
+            topEnd = AppCorners.small,
+            bottomEnd = AppCorners.small,
+        )
+    }
+    return SplitButtonShapes(shape = shape, pressedShape = shape, checkedShape = null)
 }
 
 /**
@@ -665,8 +692,10 @@ private fun SearchToggleButton(
 }
 
 /**
- * The List/Grid connected segments: unselected outlined, selected filled, 20dp glyphs on the
- * stock ToggleButton colours. Tapping the selected segment changes nothing and ticks nothing.
+ * DESIGN §10.1: the List/Grid connected segments in a ButtonGroup. A held segment grows while
+ * its neighbour compresses; the checked segment keeps the connected outer 20dp / inner 8dp shape
+ * and each segment keeps its fixed 20dp glyph. Tapping the selected segment changes nothing and
+ * ticks nothing.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -675,34 +704,82 @@ private fun ViewSegments(
     onGridChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    ButtonGroup(
+        overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(Metrics.connectedSeam),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ViewSegment(
-            selected = !grid,
-            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-            onClick = { onGridChange(false) },
-        ) { selected ->
-            Icon(
-                imageVector = if (selected) Icons.AutoMirrored.Filled.List else Icons.AutoMirrored.Outlined.List,
-                contentDescription = stringResource(R.string.exercises_view_list),
-                modifier = Modifier.size(Metrics.denseIconSize),
-            )
-        }
-        ViewSegment(
-            selected = grid,
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-            onClick = { onGridChange(true) },
-        ) { selected ->
-            Icon(
-                painter = painterResource(
-                    if (selected) R.drawable.ic_grid_filled else R.drawable.ic_grid_outlined,
-                ),
-                contentDescription = stringResource(R.string.exercises_view_grid),
-                modifier = Modifier.size(Metrics.denseIconSize),
-            )
-        }
+        customItem(
+            buttonGroupContent = {
+                val interactionSource = remember { MutableInteractionSource() }
+                ViewSegment(
+                    selected = !grid,
+                    shapes = staticConnectedLeadingButtonShapes(),
+                    interactionSource = interactionSource,
+                    onClick = { onGridChange(false) },
+                    modifier = Modifier
+                        .size(Metrics.libraryControlHeight)
+                        .animateWidth(interactionSource, Metrics.libraryPressWidth),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.List,
+                        contentDescription = stringResource(R.string.exercises_view_list),
+                        modifier = Modifier.size(Metrics.denseIconSize),
+                    )
+                }
+            },
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.List,
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(stringResource(R.string.exercises_view_list)) },
+                    onClick = {
+                        onGridChange(false)
+                        menuState.dismiss()
+                    },
+                )
+            },
+        )
+        customItem(
+            buttonGroupContent = {
+                val interactionSource = remember { MutableInteractionSource() }
+                ViewSegment(
+                    selected = grid,
+                    shapes = staticConnectedTrailingButtonShapes(),
+                    interactionSource = interactionSource,
+                    onClick = { onGridChange(true) },
+                    modifier = Modifier
+                        .size(Metrics.libraryControlHeight)
+                        .animateWidth(interactionSource, Metrics.libraryPressWidth),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_grid_filled),
+                        contentDescription = stringResource(R.string.exercises_view_grid),
+                        modifier = Modifier.size(Metrics.denseIconSize),
+                    )
+                }
+            },
+            menuContent = { menuState ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_grid_filled),
+                            contentDescription = null,
+                        )
+                    },
+                    text = { Text(stringResource(R.string.exercises_view_grid)) },
+                    onClick = {
+                        onGridChange(true)
+                        menuState.dismiss()
+                    },
+                )
+            },
+        )
     }
 }
 
@@ -712,20 +789,59 @@ private fun ViewSegments(
 private fun ViewSegment(
     selected: Boolean,
     shapes: ToggleButtonShapes,
+    interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
-    icon: @Composable (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
 ) {
     ToggleButton(
         checked = selected,
         onCheckedChange = { if (!selected) onClick() },
-        modifier = Modifier
-            .size(Metrics.controlHeight)
-            .semantics { this.selected = selected },
+        modifier = modifier.semantics { this.selected = selected },
         shapes = shapes,
-        contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+        contentPadding = PaddingValues(),
+        interactionSource = interactionSource,
     ) {
-        icon(selected)
+        icon()
     }
+}
+
+/** DESIGN §10.1: the leading segment's connected shape, pressed shape and checked shape. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun staticConnectedLeadingButtonShapes(): ToggleButtonShapes {
+    val shape = ButtonGroupDefaults.connectedLeadingButtonShape.asStaticShape()
+    val pressShape = ButtonGroupDefaults.connectedLeadingButtonPressShape.asStaticShape()
+    return ButtonGroupDefaults.connectedLeadingButtonShapes(
+        shape = shape,
+        pressedShape = pressShape,
+        checkedShape = shape,
+    )
+}
+
+/** DESIGN §10.1: the trailing segment's connected shape, pressed shape and checked shape. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun staticConnectedTrailingButtonShapes(): ToggleButtonShapes {
+    val shape = ButtonGroupDefaults.connectedTrailingButtonShape.asStaticShape()
+    val pressShape = ButtonGroupDefaults.connectedTrailingButtonPressShape.asStaticShape()
+    return ButtonGroupDefaults.connectedTrailingButtonShapes(
+        shape = shape,
+        pressedShape = pressShape,
+        checkedShape = shape,
+    )
+}
+
+/**
+ * Wraps a connected shape so the segment keeps it instead of morphing between corner radii:
+ * the checked segment stays connected and the press only widens it.
+ */
+private fun Shape.asStaticShape(): Shape = object : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline = this@asStaticShape.createOutline(size, layoutDirection, density)
 }
 
 /**
@@ -805,8 +921,9 @@ private fun LibrarySearchField(
 
 /**
  * DESIGN §10.2: the flat square placeholder at 24dp corners on `surfaceContainerHigh`, with the
- * caption stack 6dp under it and 8dp of safe space beneath. A non-null [onClick] makes the whole
- * tile the target and gives it the selection tick; otherwise the tile does nothing.
+ * caption stack 6dp under it, the supporting line directly beneath the title, and 8dp of safe
+ * space beneath. The content is inset 4dp inside its grid cell target. A non-null [onClick] makes
+ * the whole cell the target and gives it the selection tick; otherwise the tile does nothing.
  */
 @Composable
 private fun LibraryTile(
@@ -827,7 +944,8 @@ private fun LibraryTile(
                         onClick()
                     }
                 },
-            ),
+            )
+            .padding(Metrics.libraryGridCellInset),
     ) {
         Surface(
             modifier = Modifier
@@ -839,7 +957,6 @@ private fun LibraryTile(
 
         Column(
             modifier = Modifier.padding(top = Metrics.tileCaptionGap),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
             Text(
                 text = title,
@@ -1013,7 +1130,10 @@ internal val PreviewExercises = listOf(
     Exercise("Clean Pull", "Pull", "https://example.com/clean-pull", "https://example.com/clean-pull", "A pull in the clean grip.", 9),
 )
 
-/** The screen on the scheme surface under the shell's page margins, so the preview is the page. */
+/**
+ * The screen on the scheme surface under the shell's page margins, so the preview is the page.
+ * The Exercises page starts flush under the bar, so the preview carries no top inset.
+ */
 @Composable
 private fun LibraryPreview(darkTheme: Boolean, state: LibraryState) {
     LiftingHubTheme(darkTheme = darkTheme) {
@@ -1023,7 +1143,6 @@ private fun LibraryPreview(darkTheme: Boolean, state: LibraryState) {
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(
                     start = Spacing.screenHorizontal,
-                    top = Spacing.xs,
                     end = Spacing.screenHorizontal,
                 ),
         ) {
@@ -1047,6 +1166,18 @@ private fun LibraryCategoriesLightPreview() {
 @Composable
 private fun LibraryCategoriesDarkPreview() {
     LibraryPreview(darkTheme = true, state = LibraryState())
+}
+
+@Preview(name = "Library categories selected light", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryCategoriesSelectedLightPreview() {
+    LibraryPreview(darkTheme = false, state = LibraryState(pill = LibraryPill.Categories))
+}
+
+@Preview(name = "Library categories selected dark", showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun LibraryCategoriesSelectedDarkPreview() {
+    LibraryPreview(darkTheme = true, state = LibraryState(pill = LibraryPill.Categories))
 }
 
 @Preview(name = "Library exercises light", showBackground = true, widthDp = 412, heightDp = 915)
@@ -1088,5 +1219,23 @@ private fun LibrarySearchDarkPreview() {
     LibraryPreview(
         darkTheme = true,
         state = LibraryState(searchOpen = true, query = "zzz"),
+    )
+}
+
+@Preview(name = "Library narrow overflow light", showBackground = true, widthDp = 320, heightDp = 915)
+@Composable
+private fun LibraryNarrowOverflowLightPreview() {
+    LibraryPreview(
+        darkTheme = false,
+        state = LibraryState(sortKey = LibrarySortKey.Count),
+    )
+}
+
+@Preview(name = "Library narrow overflow dark", showBackground = true, widthDp = 320, heightDp = 915)
+@Composable
+private fun LibraryNarrowOverflowDarkPreview() {
+    LibraryPreview(
+        darkTheme = true,
+        state = LibraryState(sortKey = LibrarySortKey.Count),
     )
 }
