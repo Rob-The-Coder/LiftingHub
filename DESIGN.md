@@ -195,7 +195,9 @@ object Spacing { val xxs = 4.dp; val xs = 8.dp; val sm = 16.dp; val md = 24.dp; 
 | Metric | Value |
 | --- | --- |
 | Screen horizontal padding | 16 |
-| Grid item / row gap | 6 / 12 |
+| Grid column / grid row gap | 6 / 12 |
+| Library grid cell inset | 4 |
+| Library list row gap | 8 |
 | List row height | 64 (48 minimum when only text) |
 | List thumbnail | 48 |
 | Grid thumbnail | 128 (large) / 104 (small) |
@@ -338,8 +340,9 @@ Build these before any screen. Each replaces something M3 offers that would figh
 the thumbnail's *shape* (circle), not the row's colour.
 
 **2. Grid tile.** Square art with 20–24dp radius, caption stack below with a 6dp gap, title
-`bodyMedium` Medium (line height 19sp), subtitle `labelSmall`, 8dp safe space under the caption so
-descenders never clip. No card behind it: the art is the card.
+`bodyMedium` Medium (line height 19sp), supporting `labelSmall` directly under the title with no
+gap, and 8dp safe space under the caption so descenders never clip. In a library grid the tile is
+inset 4dp inside its cell. No card behind it: the art is the card.
 
 **3. Connected button group.** M3 `Button`s sharing `ButtonDefaults.shapes` with
 `connectedLeading/Middle/Trailing` shapes, hairline-free 2dp seams, height 48dp, icon 20dp + 8dp gap,
@@ -360,8 +363,9 @@ The profile card is the one floating sheet: a centred dialog-style card at 16dp 
 
 | Need | Build from |
 | --- | --- |
-| Chip / filter | `ToggleButton` + `ToggleButtonDefaults.shapesFor(ExtraSmallContainerHeight)`, 48dp tall, 18dp horizontal, `surfaceContainer` → `primaryContainer` |
-| Segmented control | `ToggleButton` inside `ButtonGroupDefaults.connectedLeading/TrailingButtonShapes`, 48dp |
+| Chip / filter | `ToggleButton` + `ToggleButtonDefaults.shapesFor(ExtraSmallContainerHeight)`: a 32dp chip centered in a 48dp shelf row, 8dp apart, shelf inset 2dp inside the page margin; `ExtraSmallContentPadding`; `surfaceContainer` → `primaryContainer`; a second tap clears selection |
+| Segmented control | `ButtonGroup` + 40dp `ToggleButton` segments, 2dp `ConnectedSpaceBetween`, 20dp glyph; `ButtonGroupScope.animateWidth(interactionSource, 12.dp)` grows a pressed segment; static connected leading/trailing shapes with `checkedShape = shape`, so a checked segment keeps its connected shape (outer 20dp, inner 8dp) |
+| Split sort button | `SplitButtonLayout` in a 56dp `MediumContainerHeight` row: 40dp visual tonal halves, outer 20dp (`AppCorners.small`) and inner 4dp (`AppCorners.tileSeam`) corners, 2dp seam; the leading half wraps its label and opens the menu, the trailing half is 48dp wide and toggles direction |
 | Stat tile | `Surface` 20dp radius, `surfaceContainerHigh`, label `labelMedium`, figure `displaySmall`/`titleLarge`, context `bodySmall` |
 | Menu | exterior 28dp, group 20dp with first/last 20→5 corners, item 8dp, 20dp/16dp padding, icon 16dp gap |
 | Dialog | 28dp radius, `surfaceContainerHigh`, 24dp padding, enter 0.95 → 1 and leave 1 → 0.95, alpha 1 → 0 on the same pair |
@@ -378,11 +382,19 @@ The profile card is the one floating sheet: a centred dialog-style card at 16dp 
 Section header: `headlineSmall` (or `headlineMedium` on wide) + optional 40×32 pill action.
 Carousels 115dp items / 5dp gaps; grids 6dp/12dp with 16dp page padding.
 
-**List / library.** Filter chips → controls row (split sort button, circular search, list/grid
-segmented toggle) → rows or grid. Chips are single-select; opening search turns the circle to
-Close and inserts a full-width `surfaceContainerHigh` search field under the controls row, and
-closing it clears the query. Empty state: 48dp padding, `onSurfaceVariant`, says what to do
-next. Loading: skeletons matching real geometry, never a bare spinner.
+**List / library.** The page starts flush under the app bar (no tab top inset). A 48dp filter
+chip shelf sits 1dp below the bar, inset 2dp inside the 16dp page margin, with 32dp chips 8dp
+apart. Chips are single-select and a second tap clears the selection; no chip selected is a
+valid resting state and shows the library's default content. The controls row is 56dp high,
+8dp under the shelf, its 40dp controls vertically centered: the split sort button and circular
+search 12dp apart on the left, the list/grid segmented toggle at the trailing margin. Opening
+search turns the circle to Close and inserts a full-width `surfaceContainerHigh` field with an
+8dp top inset in a full-span search slot that always sits between the header and the content
+(zero height while closed), so the 12dp grid row gap (8dp list gap) wraps it on both sides.
+Grid columns are 6dp apart and grid rows 12dp apart, each tile inset 4dp inside its cell; list
+rows sit 8dp apart. Closing search clears the query. Empty state: 48dp padding,
+`onSurfaceVariant`, says what to do next. Loading: skeletons matching real geometry, never a
+bare spinner.
 
 **Detail.** Two variants, chosen by entity type: *hero* (full-bleed image ~320dp, 48dp translucent
 circular back/overflow over it, display-scale title, metadata lines, one action row, then a
