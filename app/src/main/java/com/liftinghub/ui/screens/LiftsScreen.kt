@@ -708,6 +708,7 @@ private fun ViewSegments(
         overflowIndicator = { menuState -> ButtonGroupDefaults.OverflowIndicator(menuState) },
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         customItem(
             buttonGroupContent = {
@@ -1218,5 +1219,23 @@ private fun LibrarySearchDarkPreview() {
     LibraryPreview(
         darkTheme = true,
         state = LibraryState(searchOpen = true, query = "zzz"),
+    )
+}
+
+@Preview(name = "Library narrow overflow light", showBackground = true, widthDp = 320, heightDp = 915)
+@Composable
+private fun LibraryNarrowOverflowLightPreview() {
+    LibraryPreview(
+        darkTheme = false,
+        state = LibraryState(sortKey = LibrarySortKey.Count),
+    )
+}
+
+@Preview(name = "Library narrow overflow dark", showBackground = true, widthDp = 320, heightDp = 915)
+@Composable
+private fun LibraryNarrowOverflowDarkPreview() {
+    LibraryPreview(
+        darkTheme = true,
+        state = LibraryState(sortKey = LibrarySortKey.Count),
     )
 }
