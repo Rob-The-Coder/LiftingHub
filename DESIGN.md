@@ -234,6 +234,7 @@ MaterialExpressiveTheme(
 | Press feedback, morph return | `spring(0.6f, 500f)` | ~300ms, ~9% overshoot |
 | Scheme colour change | `motionScheme.defaultEffectsSpec()` | expressive |
 | Library search slot | fade 200ms + expand 250ms in; fade 150ms + shrink 200ms out | 200ms / 150ms fade, 250ms / 200ms size |
+| Library cover → detail hero | `motionScheme.defaultSpatialSpec()` (bounds and corner radius) | expressive |
 | Sort-direction chevron | Compose's default `animateFloatAsState` float spring | default |
 
 Everything else derives from `MotionScheme.expressive()`: `fastSpatialSpec`, `defaultSpatialSpec`,
@@ -250,7 +251,8 @@ exceptions; no other bespoke duration or curve.
 - **Page transition:** `scaleIn(0.96) + fadeIn` ↔ out, on the expressive spatial/effects specs.
   Use `SeekableTransitionState` so predictive back seeks the transition instead of cutting it.
 - **Container transform for row → detail** (`SharedTransitionLayout`, or `SeekableTransitionState`
-  with matching keys). A fade between two screens is the difference between an app and a slideshow.
+  with matching keys); the library's category cover is the shared element (§11). A fade between
+  two screens is the difference between an app and a slideshow.
 - **Entrance stagger, short lists only:** 70ms per index, rise 24dp, scale 0.96 → 1. Never on a list
   that is already on screen.
 - **Profile medallion:** on every open the rosette starts at 60% size and 45° anticlockwise and settles upright on `slowSpatialSpec`.
@@ -413,6 +415,10 @@ fade; the cover spring outlasts the fade. The incoming layout starts from the ou
 position and the outgoing layout blocks input while the switch runs. The search slot opens and
 closes with the literal timings in §6.1. The sort chevron uses the default float spring and the
 split button uses the Material split-button shape sets so its pressed inner corners morph.
+Opening a category shares its cover too: the tile's 24dp or row's 12dp placeholder is a shared
+element that grows into the detail's 28dp giant cover on the default spatial spec for both bounds
+and corner radius, drawn above the page fade while the pages cross-fade at §6.2's 0.96 scale, and
+returns to the tile or row on pop.
 
 **Detail.** Two variants, chosen by entity type: *hero* (full-bleed image ~320dp, 48dp translucent
 circular back/overflow over it, display-scale title, metadata lines, one action row, then a
@@ -421,8 +427,9 @@ circular back/overflow over it, display-scale title, metadata lines, one action 
 then a `surfaceContainerHigh` info card with 20dp corners and 16dp padding holding the
 `headlineMedium` title, a `bodyMedium` `onSurfaceVariant` metadata line and a description 8dp
 under it in the same style; then, for a collection, the library's sort and search controls and
-its rows). An entity that is a place gets a hero; an entity that is an object gets a card. A
-card with no actions carries no overflow.
+its rows). The card's 28dp art is the shared cover when the page was opened from a library tile
+or row (§11 Library motion). An entity that is a place gets a hero; an entity that is an object
+gets a card. A card with no actions carries no overflow.
 
 **Primary action surface.** The one screen the app exists for: the accent region may live here (and
 only here), one `primary` control inside it, one display figure, everything else calm. No new motion
