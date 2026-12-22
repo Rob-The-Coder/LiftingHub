@@ -78,9 +78,9 @@ import com.liftinghub.ui.theme.Spacing
  * DESIGN §11's card variant: the category detail the library's category tiles open. One scrolling
  * [LazyColumn] on the page surface, nothing pinned: the 64dp back-only top row, the flat 1:1 art
  * placeholder, the `surfaceContainerHigh` info card with the name, count and placeholder sentence,
- * the library's sort and search controls, and every exercise of the category as a dead card row
- * with a dead three-dot. The sort direction, search-open flag and query are plain local state: they
- * start at default on each open and are not persisted.
+ * the library's sort and search controls, and every exercise of the category as a dead
+ * transparent list row with a dead three-dot. The sort direction, search-open flag and query are
+ * plain local state: they start at default on each open and are not persisted.
  */
 @Composable
 fun ExerciseCategoryScreen(
@@ -627,58 +627,51 @@ private fun CategorySearchField(
 }
 
 /**
- * DESIGN §10.1's card row trimmed for an exercise: 64dp tall on `surfaceContainer` with a 20dp
- * corner, a 48dp flat `surfaceContainerHigh` thumbnail at 12dp radius, the name in the row title
- * style, and a dead three-dot at the end. The row has no click handler.
+ * DESIGN §10.1's transparent list row trimmed for an exercise: 64dp tall on the page with no
+ * container, fill or corner, a 48dp flat `surfaceContainerHigh` thumbnail at 12dp radius flush at
+ * the page margin, the name in the row title style 12dp after it, and a dead three-dot at the
+ * trailing margin. The row has no click handler.
  */
 @Composable
 private fun ExerciseRow(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .height(Metrics.rowHeight),
-        shape = RoundedCornerShape(AppCorners.small),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
     ) {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
+                .size(Metrics.rowThumbnail)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(Metrics.thumbnailRadius),
+                ),
+        )
+
+        Text(
+            text = title,
+            style = AppText.rowTitle,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+
+        IconButton(
+            onClick = {},
+            modifier = Modifier.size(Metrics.touchTarget),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(Metrics.rowThumbnail)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(Metrics.thumbnailRadius),
-                    ),
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.exercises_more_options),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(Metrics.iconSize),
             )
-
-            Text(
-                text = title,
-                style = AppText.rowTitle,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-
-            IconButton(
-                onClick = {},
-                modifier = Modifier.size(Metrics.touchTarget),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.exercises_more_options),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(Metrics.iconSize),
-                )
-            }
         }
     }
 }

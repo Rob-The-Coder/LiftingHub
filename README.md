@@ -29,8 +29,8 @@ against.
 | `ui/screens/TodayScreen.kt` | The primary action surface: one accent region, one display figure, one primary control. |
 | `ui/screens/PlanScreen.kt` | The Plan placeholder: one line saying plans are not built. |
 | `ui/screens/CompScreen.kt` | The Comp placeholder: one line saying competitions are not built. |
-| `ui/screens/LiftsScreen.kt` | The exercise library: the Exercises/Categories pill shelf (no pill highlighted at rest, with Categories content showing), a tonal sort split button and circular search on the left with List/Grid segments on the right, a live search field that opens under the controls with a no-matches sentence, and the flat square grid placeholders or card rows the catalogue renders in; category tiles and rows open the category detail, while exercise tiles, exercise rows and the dead three-dot do nothing. |
-| `ui/screens/ExerciseCategoryScreen.kt` | The category detail the library's category tiles open: the back-only 64dp top row, the full-width flat 1:1 art placeholder, the `surfaceContainerHigh` info card with the category name, count and placeholder sentence, the Name-only sort split button and search circle with the live search field, and every exercise in the category as a dead card row with a dead three-dot. |
+| `ui/screens/LiftsScreen.kt` | The exercise library: the Exercises/Categories pill shelf (no pill highlighted at rest, with Categories content showing), a tonal sort split button and circular search on the left with List/Grid segments on the right, a live search field that opens under the controls with a no-matches sentence, and the flat square grid placeholders or transparent list rows the catalogue renders in; category tiles and rows open the category detail, while exercise tiles, exercise rows and the dead three-dot do nothing. |
+| `ui/screens/ExerciseCategoryScreen.kt` | The category detail the library's category tiles open: the back-only 64dp top row, the full-width flat 1:1 art placeholder, the `surfaceContainerHigh` info card with the category name, count and placeholder sentence, the Name-only sort split button and search circle with the live search field, and every exercise in the category as a dead transparent list row with a dead three-dot. |
 | `ui/screens/SystemScreen.kt` | The kitchen sink (`DESIGN.md` §0 step 2): every primitive in its states, then the token layer. Unrouted and preview-only. |
 | `ui/screens/SettingsScreen.kt` | The Settings hub: the detail header, the `SettingsSearchField` pill, the Interface section and its Appearance row, then the Application & about section and its Info row; one query filters both sections. |
 | `ui/screens/AppearanceScreen.kt` | The Appearance screen: the detail header, the Theme section with its Theme mode row, whose menu switches the whole scheme, the Material You switch under it on every Android version, which keeps the wallpaper-generated colours or generates the scheme from the chosen seed, the Theme colour card under the switch while Material You is off with its six preset swatches and hex field, and the Palette style row closing the group whose menu picks one of the eight DESIGN styles the generated palette is shaped by. |
@@ -57,8 +57,8 @@ the default `#6750A4` or the Theme colour chosen in Appearance.
 
 The bar has four destinations. Home starts empty and says what to do; adding a lift takes you to
 Exercises, the library, whose Exercises/Categories pills, sort split button, search and List/Grid
-segments show the packaged catalogue as flat placeholder tiles or card rows — pill, query and
-sort changes glide the items while the header stays fixed, the Grid/List switch cross-fades
+segments show the packaged catalogue as flat placeholder tiles or transparent list rows — pill, query
+and sort changes glide the items while the header stays fixed, the Grid/List switch cross-fades
 through a shared placeholder cover at the same scroll position, and the search slot expands and
 shrinks; category tiles and rows open the category detail, whose back target returns to the
 library with its state intact;

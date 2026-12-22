@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -230,6 +231,25 @@ class LiftsScreenTest {
             }
         }
         return Rect(left.toFloat(), top.toFloat(), (right + 1).toFloat(), (bottom + 1).toFloat())
+    }
+
+    /** [actual]'s channels match [expected] within [tolerance], the way the canvas rounds them. */
+    private fun assertColourEquals(
+        message: String,
+        expected: Color,
+        actual: Color,
+        tolerance: Int = 3,
+    ) {
+        val want = expected.toArgb()
+        val got = actual.toArgb()
+        listOf(16 to "red", 8 to "green", 0 to "blue").forEach { (shift, channel) ->
+            assertEquals(
+                "$message ($channel)",
+                ((want shr shift) and 0xFF).toFloat(),
+                ((got shr shift) and 0xFF).toFloat(),
+                tolerance.toFloat(),
+            )
+        }
     }
 
     /** The labels must appear in the given order: top to bottom, then left to right. */
@@ -545,6 +565,47 @@ class LiftsScreenTest {
         compose.waitForIdle()
         segment(R.string.exercises_view_list).assertIsSelected()
         assertTicks(1, "re-tapping the selected List segment")
+    }
+
+    @Test
+    fun `list rows are transparent, flush at the page margin and keep the cover fill`() {
+        show()
+        segment(R.string.exercises_view_list).performClick()
+        compose.waitForIdle()
+
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Clean", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val dot = shownThreeDots()[0].fetchSemanticsNode().boundsInRoot
+        val rowTop = dot.top - px(12f)
+        val band = Rect(
+            root.left + px(16f),
+            rowTop + px(1f),
+            root.right - px(16f),
+            rowTop + px(7f),
+        )
+        val bandPaint = paintedBounds(band, scheme.surfaceContainer, scheme.surface)
+        assertTrue("a list row's empty band paints the page, not a card", bandPaint.isEmpty)
+        assertEquals(
+            "the title starts at the 76dp mark: 16dp margin + 48dp cover + 12dp gap",
+            root.left + px(76f),
+            title.left,
+            px(0.5f),
+        )
+        assertEquals(
+            "the three-dot target ends at the trailing margin",
+            root.right - px(16f),
+            dot.right,
+            px(0.5f),
+        )
+        assertEquals("the three-dot target is 40dp wide", px(40f), dot.width, px(0.5f))
+
+        val map = pixels()
+        assertColourEquals(
+            "the cover centre paints surfaceContainerHigh",
+            scheme.surfaceContainerHigh,
+            map[(root.left + px(40f)).toInt(), (rowTop + px(32f)).toInt()],
+        )
     }
 
     @Test
