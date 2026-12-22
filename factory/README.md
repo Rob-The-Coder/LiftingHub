@@ -6,6 +6,10 @@ every job ends as a pull request.
 - Run a feature: open a DeepSeek harness session and run `/factory next`
   (first backlog item), `/factory <feature>` (ad hoc), or `/factory run`
   (drain the backlog, `concurrency` jobs at a time).
+- Write a backlog item: `/factory backlog <feedback>` — a backlog-writer
+  checks the app, the reference captures/source and the emulator, updates
+  `DESIGN.md` when a rule is wrong, writes the entry at the head of the
+  unchecked queue, and commits/pushes those docs; then run `/factory next`.
 - Talk to it: `/factory <anything>` — status questions, feedback on a job that
   escalated, answers to intake's questions, rejections.
 - Watch it: `cd factory && python3 -m http.server 8000`, then open
@@ -46,3 +50,18 @@ Cost per job is optional: set `transcripts_dir` and `prices_usd_per_mtok` in
 `config.json` and the dashboard shows the API-equivalent price when the
 harness writes Claude-Code-style subagent transcripts; otherwise it shows a
 dash.
+
+## Writing a backlog entry
+
+Use `/factory backlog <feedback>` between jobs for feedback, fixes or features
+you want queued rather than built immediately. The orchestrator writes the text
+verbatim to ignored `factory/jobs/backlog/<request-id>/request.md` and spawns
+the `backlog-writer` agent in the main checkout. It checks the current app code,
+the reference captures/source and the emulator when available, writes a
+detailed backlog entry into the unchecked queue, corrects `DESIGN.md` only when
+one of its rules is wrong, and commits/pushes those two docs to `origin/main`.
+It never changes app code. Its result is in `report.md` beside the request.
+
+A backlog-writer runs only when no factory job is in flight, since it uses the
+shared emulator and the main checkout. After it reports DONE, the new item is
+on `origin/main` and `/factory next` can run it.
