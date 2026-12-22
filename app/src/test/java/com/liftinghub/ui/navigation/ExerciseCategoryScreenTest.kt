@@ -2,12 +2,24 @@ package com.liftinghub.ui.navigation
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -29,6 +41,7 @@ import com.liftinghub.ui.haptics.HapticPlayer
 import com.liftinghub.ui.screens.ExerciseCategoryScreen
 import com.liftinghub.ui.theme.LiftingHubTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +67,7 @@ class ExerciseCategoryScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var density = 1f
+    private lateinit var scheme: ColorScheme
     private val haptics = RecordingHaptics()
 
     private class RecordingHaptics : HapticPlayer {
@@ -107,6 +121,30 @@ class ExerciseCategoryScreenTest {
         compose.waitForIdle()
     }
 
+    /** [show] with the page surface painted behind the screen, for the pixel checks. */
+    private fun showOnPage(onBack: () -> Unit = {}) {
+        compose.setContent {
+            LiftingHubTheme(darkTheme = false) {
+                density = LocalDensity.current.density
+                scheme = MaterialTheme.colorScheme
+                AppHapticsProvider(player = haptics) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface),
+                    ) {
+                        ExerciseCategoryScreen(
+                            category = "Snatch",
+                            exercises = catalogue,
+                            onBack = onBack,
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
     private fun assertTicks(expected: Int, message: String) {
         compose.waitForIdle()
         assertEquals("$message ticks $expected time(s)", expected, haptics.performed.size)
@@ -139,6 +177,58 @@ class ExerciseCategoryScreenTest {
             .fetchSemanticsNode()
             .config[SemanticsProperties.EditableText]
             .text
+
+    private fun pixels(): PixelMap = compose.onRoot().captureToImage().toPixelMap()
+
+    /** The painted bounds inside [area] of pixels that read closer to [fill] than to [background]. */
+    private fun paintedBounds(area: Rect, fill: Color, background: Color): Rect {
+        val map = pixels()
+        fun distance(color: Color, target: Color): Float {
+            val dr = color.red - target.red
+            val dg = color.green - target.green
+            val db = color.blue - target.blue
+            return dr * dr + dg * dg + db * db
+        }
+        var left = Int.MAX_VALUE
+        var top = Int.MAX_VALUE
+        var right = -1
+        var bottom = -1
+        val x0 = area.left.toInt().coerceAtLeast(0)
+        val y0 = area.top.toInt().coerceAtLeast(0)
+        val x1 = area.right.toInt().coerceAtMost(map.width)
+        val y1 = area.bottom.toInt().coerceAtMost(map.height)
+        for (y in y0 until y1) {
+            for (x in x0 until x1) {
+                val pixel = map[x, y]
+                if (distance(pixel, fill) < distance(pixel, background)) {
+                    left = minOf(left, x)
+                    top = minOf(top, y)
+                    right = maxOf(right, x)
+                    bottom = maxOf(bottom, y)
+                }
+            }
+        }
+        return Rect(left.toFloat(), top.toFloat(), (right + 1).toFloat(), (bottom + 1).toFloat())
+    }
+
+    /** [actual]'s channels match [expected] within [tolerance], the way the canvas rounds them. */
+    private fun assertColourEquals(
+        message: String,
+        expected: Color,
+        actual: Color,
+        tolerance: Int = 3,
+    ) {
+        val want = expected.toArgb()
+        val got = actual.toArgb()
+        listOf(16 to "red", 8 to "green", 0 to "blue").forEach { (shift, channel) ->
+            assertEquals(
+                "$message ($channel)",
+                ((want shr shift) and 0xFF).toFloat(),
+                ((got shr shift) and 0xFF).toFloat(),
+                tolerance.toFloat(),
+            )
+        }
+    }
 
     /** The labels must appear in the given order: top to bottom, then left to right. */
     private fun assertOrder(expected: List<String>) {
@@ -175,6 +265,54 @@ class ExerciseCategoryScreenTest {
             px(0.5f),
         )
         assertTicks(0, "opening the category")
+    }
+
+    @Test
+    fun `detail rows are transparent, flush at the page margin and keep the cover fill`() {
+        showOnPage()
+
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val title = compose.onNodeWithText("Snatch Balance", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val dots = compose.onAllNodesWithContentDescription(label(R.string.exercises_more_options))
+        val dot = dots[0].fetchSemanticsNode().boundsInRoot
+        val rowTop = dot.top - px(12f)
+        val band = Rect(
+            root.left + px(16f),
+            rowTop + px(1f),
+            root.right - px(16f),
+            rowTop + px(7f),
+        )
+        val bandPaint = paintedBounds(band, scheme.surfaceContainer, scheme.surface)
+        assertTrue("a detail row's empty band paints the page, not a card", bandPaint.isEmpty)
+        assertEquals(
+            "the exercise title starts at the 76dp mark: 16dp margin + 48dp cover + 12dp gap",
+            root.left + px(76f),
+            title.left,
+            px(0.5f),
+        )
+        assertEquals(
+            "the dead three-dot ends at the trailing margin",
+            root.right - px(16f),
+            dot.right,
+            px(0.5f),
+        )
+        assertEquals("the three-dot target is 40dp wide", px(40f), dot.width, px(0.5f))
+
+        val secondRowTop = dots[1].fetchSemanticsNode().boundsInRoot.top - px(12f)
+        val map = pixels()
+        val bandPixel = map[(root.left + px(40f)).toInt(), (rowTop + px(4f)).toInt()]
+        val gapPixel = map[
+            (root.left + px(40f)).toInt(),
+            ((rowTop + px(64f) + secondRowTop) / 2f).toInt(),
+        ]
+        assertColourEquals("the empty band paints the page surface", scheme.surface, bandPixel)
+        assertColourEquals("the empty band matches the strip between rows", gapPixel, bandPixel)
+        assertColourEquals(
+            "the cover centre paints surfaceContainerHigh",
+            scheme.surfaceContainerHigh,
+            map[(root.left + px(40f)).toInt(), (rowTop + px(32f)).toInt()],
+        )
     }
 
     @Test
