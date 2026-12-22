@@ -103,7 +103,6 @@ import com.liftinghub.data.Exercise
 import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
-import com.liftinghub.ui.theme.AppCorners
 import com.liftinghub.ui.theme.AppDurations
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
@@ -1054,10 +1053,12 @@ private fun LibraryTile(
 }
 
 /**
- * DESIGN §10.1: the card row, 64dp tall on `surfaceContainer` with a 20dp corner, a 48dp flat
- * `surfaceContainerHigh` thumbnail at 12dp radius, 12dp gaps, and a dead three-dot at the end.
- * A non-null [onClick] makes the whole row the target and gives it the selection tick; otherwise
- * the row does nothing.
+ * DESIGN §10.1: the transparent list row, 64dp tall on the page with no container, fill or
+ * corner and no horizontal inset — a 48dp flat `surfaceContainerHigh` thumbnail at 12dp radius
+ * flush at the page margin, the title and supporting line 12dp after it, and a dead three-dot at
+ * the trailing margin. A non-null [onClick] makes the whole row the target and gives it the
+ * selection tick; otherwise the row does nothing. [coverModifier] rides the thumbnail as the
+ * shared placeholder cover.
  */
 @Composable
 private fun LibraryRow(
@@ -1068,70 +1069,62 @@ private fun LibraryRow(
     coverModifier: Modifier = Modifier,
 ) {
     val haptics = LocalAppHaptics.current
-    Surface(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(Metrics.rowHeight),
-        shape = RoundedCornerShape(AppCorners.small),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+            .height(Metrics.rowHeight)
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(role = Role.Button) {
+                        haptics.perform(AppHaptic.Tap)
+                        onClick()
+                    }
+                },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (onClick == null) {
-                        Modifier
-                    } else {
-                        Modifier.clickable(role = Role.Button) {
-                            haptics.perform(AppHaptic.Tap)
-                            onClick()
-                        }
-                    },
-                )
-                .padding(horizontal = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Metrics.rowGap),
+        Box(
+            modifier = coverModifier
+                .size(Metrics.rowThumbnail)
+                .background(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = RoundedCornerShape(Metrics.thumbnailRadius),
+                ),
+        )
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
         ) {
-            Box(
-                modifier = coverModifier
-                    .size(Metrics.rowThumbnail)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(Metrics.thumbnailRadius),
-                    ),
+            Text(
+                text = title,
+                style = AppText.rowTitle,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
-            ) {
-                Text(
-                    text = title,
-                    style = AppText.rowTitle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = supporting,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            IconButton(
-                onClick = {},
-                modifier = Modifier.size(Metrics.touchTarget),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.exercises_more_options),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(Metrics.iconSize),
-                )
-            }
+        IconButton(
+            onClick = {},
+            modifier = Modifier.size(Metrics.touchTarget),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.exercises_more_options),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(Metrics.iconSize),
+            )
         }
     }
 }
