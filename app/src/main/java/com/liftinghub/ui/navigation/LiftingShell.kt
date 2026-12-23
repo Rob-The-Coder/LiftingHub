@@ -87,6 +87,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -240,35 +242,43 @@ internal enum class CategoryCoverRole { Library, Detail }
 /** DESIGN §11: one shared cover per category, the same key from the tile, the row and the detail. */
 private fun categoryCoverKey(category: String): String = "category-cover-$category"
 
+/** DESIGN §11: one end of a shared category cover: its shared-element modifier and body shape. */
+internal class CategoryCover(
+    val modifier: Modifier,
+    val shape: Shape,
+)
+
 /**
  * DESIGN §11: one end of the category cover shared between the library's tile or row and the
  * detail's giant cover. The cover rides the page transition's bounds on the default spatial spec
  * while its painted corner radius morphs between the two ends' recorded radii; with no shell
- * above, the screen's own rounded surface keeps its resting shape.
+ * above, the screen's own rounded surface keeps its resting shape. Inside the shell the body
+ * paints unrounded and the animated clip shapes every corner, so the morph reads in both
+ * directions rather than the body's resting radius masking the return.
  */
 @Composable
-internal fun Modifier.categoryCover(
+internal fun categoryCover(
     category: String,
     role: CategoryCoverRole,
     cornerRadius: Dp,
-): Modifier {
+): CategoryCover {
     val scope = LocalSharedTransitionScope.current
     val visibility = LocalAnimatedVisibilityScope.current
     val state = LocalSharedCoverState.current
-    if (scope == null || visibility == null || state == null) return this
-    val key = categoryCoverKey(category)
-    val otherRole = when (role) {
-        CategoryCoverRole.Library -> CategoryCoverRole.Detail
-        CategoryCoverRole.Detail -> CategoryCoverRole.Library
+    if (scope == null || visibility == null || state == null) {
+        return CategoryCover(Modifier, RoundedCornerShape(cornerRadius))
     }
+    val key = categoryCoverKey(category)
+    val otherRole = if (role == CategoryCoverRole.Library) CategoryCoverRole.Detail else CategoryCoverRole.Library
+    val record = "$key/$role"
     // Each side records the radius its cover rests at so the other side's morph knows where it
     // lands. A Grid/List switch briefly composes two library sources for one key; only the
     // composition whose own radius is still on record removes it on dispose.
     DisposableEffect(state, key, role, cornerRadius) {
-        state.radii["$key/$role"] = cornerRadius
+        state.radii[record] = cornerRadius
         onDispose {
-            if (state.radii["$key/$role"] == cornerRadius) {
-                state.radii.remove("$key/$role")
+            if (state.radii[record] == cornerRadius) {
+                state.radii.remove(record)
             }
         }
     }
@@ -291,13 +301,16 @@ internal fun Modifier.categoryCover(
             clipInOverlayDuringTransition = overlayClip,
         )
     }
-    return this
-        .onPlaced { overlayClip.element = it }
-        .then(element)
-        .graphicsLayer {
-            shape = RoundedCornerShape(radius.value)
-            clip = true
-        }
+    return CategoryCover(
+        modifier = Modifier
+            .onPlaced { overlayClip.element = it }
+            .then(element)
+            .graphicsLayer {
+                shape = RoundedCornerShape(radius.value)
+                clip = true
+            },
+        shape = RectangleShape,
+    )
 }
 
 /**

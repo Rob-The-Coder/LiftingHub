@@ -208,6 +208,11 @@ private fun CategoryHeader(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cover = categoryCover(
+        category = category,
+        role = CategoryCoverRole.Detail,
+        cornerRadius = AppCorners.large,
+    )
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -229,15 +234,10 @@ private fun CategoryHeader(
         }
         Spacer(Modifier.height(Spacing.xs))
         Surface(
-            modifier = Modifier
-                .categoryCover(
-                    category = category,
-                    role = CategoryCoverRole.Detail,
-                    cornerRadius = AppCorners.large,
-                )
+            modifier = cover.modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = RoundedCornerShape(AppCorners.large),
+            shape = cover.shape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {}
         Spacer(Modifier.height(Spacing.sm))
