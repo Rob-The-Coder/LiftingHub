@@ -616,7 +616,8 @@ async function poll() {
   }
 }
 
-// factory/bin/job writes each jobs/<id>/job.json.
+// factory/bin/job writes each jobs/<id>/job.json. Not every folder under jobs/
+// is a job: backlog/ holds /factory backlog requests (request.md, report.md).
 async function loadJobs() {
   let listing
   try { listing = await fetchText('jobs/') } catch { return [] }
@@ -625,8 +626,12 @@ async function loadJobs() {
     .map((a) => decodeURIComponent(a.getAttribute('href')))
     .filter((h) => h.endsWith('/'))
     .map((h) => h.slice(0, -1))
+    .filter((id) => /^\d+-/.test(id))
     .sort()
-  return Promise.all(ids.map(async (id) => JSON.parse(await fetchText(`jobs/${id}/job.json`))))
+  const loaded = await Promise.all(ids.map(async (id) => {
+    try { return JSON.parse(await fetchText(`jobs/${id}/job.json`)) } catch { return null }
+  }))
+  return loaded.filter(Boolean)
 }
 
 // ---- Drawer --------------------------------------------------------------
