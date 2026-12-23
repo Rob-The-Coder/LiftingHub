@@ -66,6 +66,8 @@ import com.liftinghub.data.Exercise
 import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.navigation.CategoryCoverRole
+import com.liftinghub.ui.navigation.categoryCover
 import com.liftinghub.ui.theme.AppCorners
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
@@ -206,6 +208,11 @@ private fun CategoryHeader(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cover = categoryCover(
+        category = category,
+        role = CategoryCoverRole.Detail,
+        cornerRadius = AppCorners.large,
+    )
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
@@ -227,10 +234,10 @@ private fun CategoryHeader(
         }
         Spacer(Modifier.height(Spacing.xs))
         Surface(
-            modifier = Modifier
+            modifier = cover.modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = RoundedCornerShape(AppCorners.large),
+            shape = cover.shape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {}
         Spacer(Modifier.height(Spacing.sm))

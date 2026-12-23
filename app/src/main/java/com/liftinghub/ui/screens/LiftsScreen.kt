@@ -103,6 +103,8 @@ import com.liftinghub.data.Exercise
 import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.navigation.CategoryCoverRole
+import com.liftinghub.ui.navigation.categoryCover
 import com.liftinghub.ui.theme.AppDurations
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
@@ -366,13 +368,21 @@ private fun LiftsLibrary(
                                 category.exerciseCount,
                                 category.exerciseCount,
                             )
+                            val cover = categoryCover(
+                                category = category.name,
+                                role = CategoryCoverRole.Library,
+                                cornerRadius = if (grid) Metrics.tileRadius else Metrics.thumbnailRadius,
+                            )
+                            val coverModifier = sharedCover("cover-category-${category.name}")
+                                .then(cover.modifier)
                             if (grid) {
                                 LibraryTile(
                                     title = category.name,
                                     supporting = supporting,
                                     onClick = { onOpenCategory(category.name) },
                                     modifier = Modifier.animateItem(),
-                                    coverModifier = sharedCover("cover-category-${category.name}"),
+                                    coverModifier = coverModifier,
+                                    coverShape = cover.shape,
                                 )
                             } else {
                                 LibraryRow(
@@ -380,7 +390,8 @@ private fun LiftsLibrary(
                                     supporting = supporting,
                                     onClick = { onOpenCategory(category.name) },
                                     modifier = Modifier.animateItem(),
-                                    coverModifier = sharedCover("cover-category-${category.name}"),
+                                    coverModifier = coverModifier,
+                                    coverShape = cover.shape,
                                 )
                             }
                         }
@@ -996,6 +1007,7 @@ private fun LibrarySearchField(
  * caption stack 6dp under it, the supporting line directly beneath the title, and 8dp of safe
  * space beneath. The content is inset 4dp inside its grid cell target. A non-null [onClick] makes
  * the whole cell the target and gives it the selection tick; otherwise the tile does nothing.
+ * [coverModifier] and [coverShape] share and shape the placeholder cover.
  */
 @Composable
 private fun LibraryTile(
@@ -1004,6 +1016,7 @@ private fun LibraryTile(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
+    coverShape: Shape = RoundedCornerShape(Metrics.tileRadius),
 ) {
     val haptics = LocalAppHaptics.current
     Column(
@@ -1025,7 +1038,7 @@ private fun LibraryTile(
             modifier = coverModifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = RoundedCornerShape(Metrics.tileRadius),
+            shape = coverShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {}
 
@@ -1058,7 +1071,7 @@ private fun LibraryTile(
  * flush at the page margin, the title and supporting line 12dp after it, and a dead three-dot at
  * the trailing margin. A non-null [onClick] makes the whole row the target and gives it the
  * selection tick; otherwise the row does nothing. [coverModifier] rides the thumbnail as the
- * shared placeholder cover.
+ * shared placeholder cover and [coverShape] paints its corners.
  */
 @Composable
 private fun LibraryRow(
@@ -1067,6 +1080,7 @@ private fun LibraryRow(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
+    coverShape: Shape = RoundedCornerShape(Metrics.thumbnailRadius),
 ) {
     val haptics = LocalAppHaptics.current
     Row(
@@ -1091,7 +1105,7 @@ private fun LibraryRow(
                 .size(Metrics.rowThumbnail)
                 .background(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shape = RoundedCornerShape(Metrics.thumbnailRadius),
+                    shape = coverShape,
                 ),
         )
 
