@@ -5,7 +5,13 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -41,6 +47,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -57,12 +64,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,19 +79,27 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -130,6 +147,7 @@ import com.liftinghub.ui.update.installedBuild
 import com.liftinghub.ui.update.isNewer
 import com.liftinghub.ui.update.isPrereleaseNewer
 import com.liftinghub.ui.update.lastCheckStamp
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -197,6 +215,140 @@ internal fun ProfileCardPhase.dismissRequested(): ProfileCardPhase =
     if (this == ProfileCardPhase.Open) ProfileCardPhase.Closing else this
 
 /**
+ * DESIGN §6.2, §11: the shell page transition's shared scope and its visibility scope, provided
+ * to the pages inside [LiftingShell]. Null outside the shell, where previews and the screens'
+ * Robolectric renders keep their resting look.
+ */
+internal val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
+
+internal val LocalAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/**
+ * DESIGN §11: what the two ends of a shared cover remember while composed — each side's resting
+ * corner radius under its key and role, and the page viewport the travelling cover is clipped to.
+ */
+internal class SharedCoverState {
+    val radii = mutableStateMapOf<String, Dp>()
+    var viewport: LayoutCoordinates? = null
+}
+
+internal val LocalSharedCoverState = staticCompositionLocalOf<SharedCoverState?> { null }
+
+/** DESIGN §11: which end of the category cover's travel a composable is. */
+internal enum class CategoryCoverRole { Library, Detail }
+
+/** DESIGN §11: one shared cover per category, the same key from the tile, the row and the detail. */
+private fun categoryCoverKey(category: String): String = "category-cover-$category"
+
+/**
+ * DESIGN §11: one end of the category cover shared between the library's tile or row and the
+ * detail's giant cover. The cover rides the page transition's bounds on the default spatial spec
+ * while its painted corner radius morphs between the two ends' recorded radii; with no shell
+ * above, the screen's own rounded surface keeps its resting shape.
+ */
+@Composable
+internal fun Modifier.categoryCover(
+    category: String,
+    role: CategoryCoverRole,
+    cornerRadius: Dp,
+): Modifier {
+    val scope = LocalSharedTransitionScope.current
+    val visibility = LocalAnimatedVisibilityScope.current
+    val state = LocalSharedCoverState.current
+    if (scope == null || visibility == null || state == null) return this
+    val key = categoryCoverKey(category)
+    val otherRole = when (role) {
+        CategoryCoverRole.Library -> CategoryCoverRole.Detail
+        CategoryCoverRole.Detail -> CategoryCoverRole.Library
+    }
+    // Each side records the radius its cover rests at so the other side's morph knows where it
+    // lands. A Grid/List switch briefly composes two library sources for one key; only the
+    // composition whose own radius is still on record removes it on dispose.
+    DisposableEffect(state, key, role, cornerRadius) {
+        state.radii["$key/$role"] = cornerRadius
+        onDispose {
+            if (state.radii["$key/$role"] == cornerRadius) {
+                state.radii.remove("$key/$role")
+            }
+        }
+    }
+    val otherRadius = state.radii["$key/$otherRole"] ?: cornerRadius
+    val radius = visibility.transition.animateDp(
+        transitionSpec = { AppMotion.defaultSpatialSpec<Dp>() },
+        label = "categoryCoverCorner",
+    ) { phase ->
+        if (phase == EnterExitState.Visible) cornerRadius else otherRadius
+    }
+    val coverBounds = remember {
+        BoundsTransform { _, _ -> AppMotion.defaultSpatialSpec<Rect>() }
+    }
+    val overlayClip = remember(state) { CoverOverlayClip(state) }
+    val element = with(scope) {
+        Modifier.sharedElement(
+            rememberSharedContentState(key),
+            visibility,
+            boundsTransform = coverBounds,
+            clipInOverlayDuringTransition = overlayClip,
+        )
+    }
+    return this
+        .onPlaced { overlayClip.element = it }
+        .then(element)
+        .graphicsLayer {
+            shape = RoundedCornerShape(radius.value)
+            clip = true
+        }
+}
+
+/**
+ * DESIGN §11: clips the travelling cover to the page viewport and, where its source is partly
+ * scrolled out, to the source's visible bounds — the reference's `ScrollContainerOverlayClip`
+ * with no carousel mask to account for.
+ */
+private class CoverOverlayClip(
+    private val state: SharedCoverState,
+) : SharedTransitionScope.OverlayClip {
+    var element: LayoutCoordinates? = null
+
+    override fun getClipPath(
+        sharedContentState: SharedTransitionScope.SharedContentState,
+        bounds: Rect,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Path? {
+        val viewport = state.viewport?.takeIf { it.isAttached } ?: return null
+        val resting = element?.takeIf { it.isAttached } ?: return null
+        val full = viewport.localBoundingBoxOf(resting, clipBounds = false)
+        val visible = viewport.localBoundingBoxOf(resting)
+        val viewportBounds = Rect(
+            left = 0f,
+            top = 0f,
+            right = viewport.size.width.toFloat(),
+            bottom = viewport.size.height.toFloat(),
+        )
+        val clip = coverOverlayBounds(bounds, full, visible).intersect(viewportBounds)
+        if (clip.isEmpty) return Path()
+        return Path().apply { addRect(clip) }
+    }
+}
+
+/** DESIGN §11: trims the travelling cover where its source's scroll has hidden part of it. */
+private fun coverOverlayBounds(
+    bounds: Rect,
+    resting: Rect,
+    visible: Rect,
+): Rect {
+    val verticalDistance = maxOf(0f, resting.top - bounds.center.y, bounds.center.y - resting.bottom)
+    val horizontalDistance = maxOf(0f, resting.left - bounds.center.x, bounds.center.x - resting.right)
+    return Rect(
+        bounds.left + maxOf(0f, visible.left - resting.left - maxOf(abs(bounds.left - resting.left), verticalDistance)),
+        bounds.top + maxOf(0f, visible.top - resting.top - maxOf(abs(bounds.top - resting.top), horizontalDistance)),
+        bounds.right - maxOf(0f, resting.right - visible.right - maxOf(abs(bounds.right - resting.right), verticalDistance)),
+        bounds.bottom - maxOf(0f, resting.bottom - visible.bottom - maxOf(abs(bounds.bottom - resting.bottom), horizontalDistance)),
+    )
+}
+
+/**
  * The phone shell: a static top bar with the page title and an account action on
  * `surfaceContainer`, then the page, and a flat four-tab bar pinned to the bottom with one tab
  * per [Destination]. The page area cross-fades when the selected tab changes; a route pushed on
@@ -228,6 +380,8 @@ fun LiftingShell(
 
     val session = rememberSaveable(saver = SessionSaver) { mutableStateListOf<SessionLift>() }
     val routeStack = rememberSaveable(saver = RouteStackSaver) { mutableStateListOf<Route>() }
+    // DESIGN §11: the page transition's shared cover memory, clipped to the page viewport.
+    val sharedCoverState = remember { SharedCoverState() }
 
     // `buildConfig` is off, so the version comes from the package manager once: the Info hero's
     // chip, the Updates screen's sentence and the newer-than comparison all read this one name.
@@ -381,8 +535,14 @@ fun LiftingShell(
                 )
             }
 
-            Box(modifier = Modifier.weight(1f)) {
-                // DESIGN §6.2: the page area cross-fades, scale and fade mirrored in and out.
+            // DESIGN §6.2: the page area cross-fades, scale and fade mirrored in and out, with
+            // the shared cover travelling above the fade on the page transition's scopes.
+            SharedTransitionLayout(
+                modifier = Modifier
+                    .weight(1f)
+                    .onPlaced { sharedCoverState.viewport = it },
+            ) {
+                val sharedScope = this
                 AnimatedContent(
                     targetState = if (routeStack.isEmpty()) {
                         Page.Tab(destination)
@@ -404,140 +564,146 @@ fun LiftingShell(
                     label = "page",
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
-                    when (page) {
-                        is Page.Tab -> tabState.SaveableStateProvider(page.destination.name) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(
-                                        start = Spacing.screenHorizontal,
-                                        top = if (page.destination == Destination.Exercises) {
-                                            0.dp
-                                        } else {
-                                            Spacing.xs
-                                        },
-                                        end = Spacing.screenHorizontal,
-                                    ),
-                            ) {
-                                when (page.destination) {
-                                    Destination.Home -> TodayScreen(
-                                        session = session,
-                                        onRequestAddLift = {
-                                            selectedOrdinal = Destination.Exercises.ordinal
-                                        },
-                                        onLogSet = { lift -> session.logSet(lift) },
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                    CompositionLocalProvider(
+                        LocalSharedTransitionScope provides sharedScope,
+                        LocalAnimatedVisibilityScope provides this,
+                        LocalSharedCoverState provides sharedCoverState,
+                    ) {
+                        when (page) {
+                            is Page.Tab -> tabState.SaveableStateProvider(page.destination.name) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(
+                                            start = Spacing.screenHorizontal,
+                                            top = if (page.destination == Destination.Exercises) {
+                                                0.dp
+                                            } else {
+                                                Spacing.xs
+                                            },
+                                            end = Spacing.screenHorizontal,
+                                        ),
+                                ) {
+                                    when (page.destination) {
+                                        Destination.Home -> TodayScreen(
+                                            session = session,
+                                            onRequestAddLift = {
+                                                selectedOrdinal = Destination.Exercises.ordinal
+                                            },
+                                            onLogSet = { lift -> session.logSet(lift) },
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
 
-                                    Destination.Plan -> PlanScreen(
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                        Destination.Plan -> PlanScreen(
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
 
-                                    Destination.Comp -> CompScreen(
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
+                                        Destination.Comp -> CompScreen(
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
 
-                                    Destination.Exercises -> LiftsScreen(
-                                        exercises = exercises,
-                                        onOpenCategory = { category ->
-                                            routeStack.add(Route.ExerciseCategory(category))
-                                        },
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            }
-                        }
-
-                        is Page.Route -> when (page.route) {
-                            Route.Settings -> {
-                                // The query is the hub's own transient state: it lives as long
-                                // as the page does and is never written anywhere.
-                                var query by remember { mutableStateOf("") }
-                                SettingsScreen(
-                                    query = query,
-                                    onQueryChange = { query = it },
-                                    updateDescription = updateStatusDescription(
-                                        updateState,
-                                        versionName,
-                                    ),
-                                    onOpenAppearance = { routeStack.add(Route.Appearance) },
-                                    onOpenUpdates = { routeStack.add(Route.Updates) },
-                                    onOpenInfo = { routeStack.add(Route.Info) },
-                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-
-                            Route.Appearance -> AppearanceScreen(
-                                themeMode = themeMode,
-                                onThemeModeChange = onThemeModeChange,
-                                materialYou = materialYou,
-                                onMaterialYouChange = onMaterialYouChange,
-                                themeColour = themeColour,
-                                onThemeColourChange = onThemeColourChange,
-                                paletteStyle = paletteStyle,
-                                onPaletteStyleChange = onPaletteStyleChange,
-                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-
-                            Route.Info -> {
-                                val creatorAvatar = rememberCreatorAvatar()
-                                InfoScreen(
-                                    versionName = versionName,
-                                    creatorAvatar = creatorAvatar,
-                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-
-                            Route.Updates -> {
-                                // The screen opens only the check the switch allows, at most once
-                                // the throttle's hour; its stamp is written as the check starts.
-                                LaunchedEffect(Unit) {
-                                    val sinceLastCheck =
-                                        System.currentTimeMillis() - lastUpdateCheck
-                                    if (updateAutoCheck && sinceLastCheck > UpdateCheckIntervalMs) {
-                                        runUpdateCheck()
+                                        Destination.Exercises -> LiftsScreen(
+                                            exercises = exercises,
+                                            onOpenCategory = { category ->
+                                                routeStack.add(Route.ExerciseCategory(category))
+                                            },
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
                                     }
                                 }
-                                UpdatesScreen(
+                            }
+
+                            is Page.Route -> when (page.route) {
+                                Route.Settings -> {
+                                    // The query is the hub's own transient state: it lives as long
+                                    // as the page does and is never written anywhere.
+                                    var query by remember { mutableStateOf("") }
+                                    SettingsScreen(
+                                        query = query,
+                                        onQueryChange = { query = it },
+                                        updateDescription = updateStatusDescription(
+                                            updateState,
+                                            versionName,
+                                        ),
+                                        onOpenAppearance = { routeStack.add(Route.Appearance) },
+                                        onOpenUpdates = { routeStack.add(Route.Updates) },
+                                        onOpenInfo = { routeStack.add(Route.Info) },
+                                        onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+
+                                Route.Appearance -> AppearanceScreen(
+                                    themeMode = themeMode,
+                                    onThemeModeChange = onThemeModeChange,
+                                    materialYou = materialYou,
+                                    onMaterialYouChange = onMaterialYouChange,
+                                    themeColour = themeColour,
+                                    onThemeColourChange = onThemeColourChange,
+                                    paletteStyle = paletteStyle,
+                                    onPaletteStyleChange = onPaletteStyleChange,
+                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+
+                                Route.Info -> {
+                                    val creatorAvatar = rememberCreatorAvatar()
+                                    InfoScreen(
+                                        versionName = versionName,
+                                        creatorAvatar = creatorAvatar,
+                                        onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+
+                                Route.Updates -> {
+                                    // The screen opens only the check the switch allows, at most once
+                                    // the throttle's hour; its stamp is written as the check starts.
+                                    LaunchedEffect(Unit) {
+                                        val sinceLastCheck =
+                                            System.currentTimeMillis() - lastUpdateCheck
+                                        if (updateAutoCheck && sinceLastCheck > UpdateCheckIntervalMs) {
+                                            runUpdateCheck()
+                                        }
+                                    }
+                                    UpdatesScreen(
+                                        state = updateState,
+                                        versionName = versionName,
+                                        releases = updateReleases,
+                                        autoCheck = updateAutoCheck,
+                                        onAutoCheckChange = onUpdateAutoCheckChange,
+                                        devBuilds = updateDevBuilds,
+                                        onDevBuildsChange = onUpdateDevBuildsChange,
+                                        onOpenDetails = { routeStack.add(Route.UpdateDetails) },
+                                        onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+
+                                Route.UpdateDetails -> UpdateDetailsScreen(
                                     state = updateState,
+                                    settledState = settledUpdate,
                                     versionName = versionName,
                                     releases = updateReleases,
-                                    autoCheck = updateAutoCheck,
-                                    onAutoCheckChange = onUpdateAutoCheckChange,
-                                    devBuilds = updateDevBuilds,
-                                    onDevBuildsChange = onUpdateDevBuildsChange,
-                                    onOpenDetails = { routeStack.add(Route.UpdateDetails) },
+                                    lastCheck = updateLastCheck,
+                                    onCheck = { runUpdateCheck() },
+                                    onBack = { routeStack.removeAt(routeStack.lastIndex) },
+                                    modifier = Modifier.fillMaxSize(),
+                                    download = downloadState,
+                                    installReport = installReport,
+                                    canInstall = canInstall,
+                                    onDownload = { startDownload() },
+                                    onCancelDownload = { cancelDownload() },
+                                    onInstall = { startInstall() },
+                                )
+
+                                is Route.ExerciseCategory -> ExerciseCategoryScreen(
+                                    category = page.route.category,
+                                    exercises = exercises,
                                     onBack = { routeStack.removeAt(routeStack.lastIndex) },
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
-
-                            Route.UpdateDetails -> UpdateDetailsScreen(
-                                state = updateState,
-                                settledState = settledUpdate,
-                                versionName = versionName,
-                                releases = updateReleases,
-                                lastCheck = updateLastCheck,
-                                onCheck = { runUpdateCheck() },
-                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
-                                modifier = Modifier.fillMaxSize(),
-                                download = downloadState,
-                                installReport = installReport,
-                                canInstall = canInstall,
-                                onDownload = { startDownload() },
-                                onCancelDownload = { cancelDownload() },
-                                onInstall = { startInstall() },
-                            )
-
-                            is Route.ExerciseCategory -> ExerciseCategoryScreen(
-                                category = page.route.category,
-                                exercises = exercises,
-                                onBack = { routeStack.removeAt(routeStack.lastIndex) },
-                                modifier = Modifier.fillMaxSize(),
-                            )
                         }
                     }
                 }

@@ -61,7 +61,8 @@ segments show the packaged catalogue as flat placeholder tiles or transparent li
 and sort changes glide the items while the header stays fixed, the Grid/List switch cross-fades
 through a shared placeholder cover at the same scroll position, and the search slot expands and
 shrinks; category tiles and rows open the category detail, whose back target returns to the
-library with its state intact;
+library with its state intact, the tapped category's cover travelling into the detail's giant
+cover and back;
 logging a set moves the wavy progress, and the accent region always shows the lift that still has
 sets left. Plan and Comp are empty screens: one line saying the feature is not built yet. The top
 bar's account action opens the profile card, which floats centred over the dimmed page, its

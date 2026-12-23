@@ -103,6 +103,8 @@ import com.liftinghub.data.Exercise
 import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.navigation.CategoryCoverRole
+import com.liftinghub.ui.navigation.categoryCover
 import com.liftinghub.ui.theme.AppDurations
 import com.liftinghub.ui.theme.AppMotion
 import com.liftinghub.ui.theme.AppShapes
@@ -372,7 +374,14 @@ private fun LiftsLibrary(
                                     supporting = supporting,
                                     onClick = { onOpenCategory(category.name) },
                                     modifier = Modifier.animateItem(),
-                                    coverModifier = sharedCover("cover-category-${category.name}"),
+                                    coverModifier = sharedCover("cover-category-${category.name}")
+                                        .then(
+                                            Modifier.categoryCover(
+                                                category = category.name,
+                                                role = CategoryCoverRole.Library,
+                                                cornerRadius = Metrics.tileRadius,
+                                            ),
+                                        ),
                                 )
                             } else {
                                 LibraryRow(
@@ -380,7 +389,14 @@ private fun LiftsLibrary(
                                     supporting = supporting,
                                     onClick = { onOpenCategory(category.name) },
                                     modifier = Modifier.animateItem(),
-                                    coverModifier = sharedCover("cover-category-${category.name}"),
+                                    coverModifier = sharedCover("cover-category-${category.name}")
+                                        .then(
+                                            Modifier.categoryCover(
+                                                category = category.name,
+                                                role = CategoryCoverRole.Library,
+                                                cornerRadius = Metrics.thumbnailRadius,
+                                            ),
+                                        ),
                                 )
                             }
                         }
