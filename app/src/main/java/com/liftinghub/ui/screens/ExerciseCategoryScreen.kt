@@ -1,5 +1,6 @@
 package com.liftinghub.ui.screens
 
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,7 @@ import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
 import com.liftinghub.ui.navigation.CategoryCoverRole
+import com.liftinghub.ui.navigation.LocalAnimatedVisibilityScope
 import com.liftinghub.ui.navigation.categoryCover
 import com.liftinghub.ui.theme.AppCorners
 import com.liftinghub.ui.theme.AppMotion
@@ -136,6 +138,14 @@ private fun ExerciseCategoryContent(
     val rows = remember(categoryExercises, state.query, state.ascending) {
         categoryExercises.filteredByName(state.query).orderedByName(state.ascending)
     }
+    // The push composes the detail for the first time while the page transition is starting.
+    // Its first frame has no transition running yet, so the visible rows (the bulk of the
+    // first measure and draw) wait for it while the header and the cover are in place. At
+    // rest, and outside the shell, they are all shown.
+    val visibility = LocalAnimatedVisibilityScope.current
+    val showRows = visibility == null ||
+        visibility.transition.isRunning ||
+        visibility.transition.currentState != EnterExitState.PreEnter
 
     val onSortMenuOpen = { haptics.perform(AppHaptic.Tap) }
     val onSortKeyChange = { haptics.perform(AppHaptic.Tap) }
@@ -179,11 +189,13 @@ private fun ExerciseCategoryContent(
                 onBack = onBack,
             )
         }
-        if (rows.isEmpty()) {
-            item(key = "empty") { CategoryEmptyState() }
-        } else {
-            items(rows, key = { it.ordinal }) { exercise ->
-                ExerciseRow(title = exercise.name)
+        if (showRows) {
+            if (rows.isEmpty()) {
+                item(key = "empty") { CategoryEmptyState() }
+            } else {
+                items(rows, key = { it.ordinal }) { exercise ->
+                    ExerciseRow(title = exercise.name)
+                }
             }
         }
     }
