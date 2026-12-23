@@ -103,6 +103,7 @@ import com.liftinghub.data.Exercise
 import com.liftinghub.data.Exercises
 import com.liftinghub.ui.haptics.AppHaptic
 import com.liftinghub.ui.haptics.LocalAppHaptics
+import com.liftinghub.ui.navigation.CategoryCover
 import com.liftinghub.ui.navigation.CategoryCoverRole
 import com.liftinghub.ui.navigation.categoryCover
 import com.liftinghub.ui.theme.AppDurations
@@ -368,11 +369,20 @@ private fun LiftsLibrary(
                                 category.exerciseCount,
                                 category.exerciseCount,
                             )
-                            val cover = categoryCover(
-                                category = category.name,
-                                role = CategoryCoverRole.Library,
-                                cornerRadius = if (grid) Metrics.tileRadius else Metrics.thumbnailRadius,
-                            )
+                            val cover = if (grid == state.grid) {
+                                categoryCover(
+                                    category = category.name,
+                                    role = CategoryCoverRole.Library,
+                                    cornerRadius = if (grid) Metrics.tileRadius else Metrics.thumbnailRadius,
+                                )
+                            } else {
+                                CategoryCover(
+                                    modifier = Modifier,
+                                    shape = RoundedCornerShape(
+                                        if (grid) Metrics.tileRadius else Metrics.thumbnailRadius,
+                                    ),
+                                )
+                            }
                             val coverModifier = sharedCover("cover-category-${category.name}")
                                 .then(cover.modifier)
                             if (grid) {
