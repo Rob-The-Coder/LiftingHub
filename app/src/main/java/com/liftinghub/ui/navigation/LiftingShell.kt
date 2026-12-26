@@ -570,6 +570,30 @@ fun LiftingShell(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
+        // DESIGN §9 + §11: the bar is composed before the page so it leads the semantics order
+        // (title and account before the page), and it leaves and returns on the page
+        // transition's own fade instead of vanishing in the frame a route changes. It sits
+        // behind the page; the page's top inset is transparent, so the bar still paints the top
+        // at rest.
+        AnimatedVisibility(
+            visible = pageState.targetState is Page.Tab,
+            enter = fadeIn(animationSpec = AppMotion.fastEffectsSpec<Float>()),
+            exit = fadeOut(animationSpec = AppMotion.fastEffectsSpec<Float>()),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            TopBar(
+                destination = destination,
+                onProfileClick = { profilePhase = ProfileCardPhase.Open },
+                modifier = Modifier
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    )
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
+                    ),
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -757,22 +781,6 @@ fun LiftingShell(
                     }
                 }
             }
-        }
-
-        // DESIGN §9: the top bar overlays the page, so the page area (and the shared cover's
-        // origin) stays put while the bar comes and goes with the page transition.
-        if (pageState.targetState is Page.Tab) {
-            TopBar(
-                destination = destination,
-                onProfileClick = { profilePhase = ProfileCardPhase.Open },
-                modifier = Modifier
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                    )
-                    .windowInsetsPadding(
-                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
-                    ),
-            )
         }
 
         AnimatedVisibility(
