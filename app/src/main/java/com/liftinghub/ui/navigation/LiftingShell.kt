@@ -3,17 +3,20 @@ package com.liftinghub.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.DeferredAnimatedContent
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.DeferredTransitionState
+import androidx.compose.animation.core.ExperimentalDeferredTransitionApi
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -79,6 +82,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -92,6 +96,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -151,6 +156,7 @@ import com.liftinghub.ui.update.isPrereleaseNewer
 import com.liftinghub.ui.update.lastCheckStamp
 import kotlin.math.abs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** A tab glyph: a Material vector, or a local drawable where the icon set has none. */
@@ -232,6 +238,9 @@ internal val LocalAnimatedVisibilityScope = staticCompositionLocalOf<AnimatedVis
 internal class SharedCoverState {
     val radii = mutableStateMapOf<String, Dp>()
     var viewport: LayoutCoordinates? = null
+
+    /** DESIGN §11: the detail end of the cover is in place, so its page may start travelling. */
+    var detailCoverPlaced by mutableStateOf(false)
 }
 
 internal val LocalSharedCoverState = staticCompositionLocalOf<SharedCoverState?> { null }
@@ -303,7 +312,12 @@ internal fun categoryCover(
     }
     return CategoryCover(
         modifier = Modifier
-            .onPlaced { overlayClip.element = it }
+            .onPlaced {
+                overlayClip.element = it
+                if (role == CategoryCoverRole.Detail) {
+                    state.detailCoverPlaced = true
+                }
+            }
             .then(element)
             .graphicsLayer {
                 shape = RoundedCornerShape(radius.value)
@@ -367,7 +381,11 @@ private fun coverOverlayBounds(
  * per [Destination]. The page area cross-fades when the selected tab changes; a route pushed on
  * [RouteStackSaver]'s stack covers the tabs, hides both chrome pieces, and back pops one.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalDeferredTransitionApi::class,
+)
 @Composable
 fun LiftingShell(
     themeMode: ThemeMode = ThemeMode.System,
@@ -395,6 +413,48 @@ fun LiftingShell(
     val routeStack = rememberSaveable(saver = RouteStackSaver) { mutableStateListOf<Route>() }
     // DESIGN §11: the page transition's shared cover memory, clipped to the page viewport.
     val sharedCoverState = remember { SharedCoverState() }
+    // DESIGN §11: the page cross-fade is a deferred transition, so a category push can hold the
+    // target page while its shared cover is composed and measured, and start the cover at the
+    // tapped tile instead of mid-flight.
+    val targetPage = if (routeStack.isEmpty()) Page.Tab(destination) else Page.Route(routeStack.last())
+    val pageState = remember { DeferredTransitionState<Page>(targetPage) }
+    val pageTransition = rememberTransition(pageState, label = "page")
+    LaunchedEffect(targetPage) {
+        if (targetPage == pageState.targetState) {
+            // A back before the deferred push starts drops the pending page.
+            pageState.animateTo(targetPage)
+            return@LaunchedEffect
+        }
+        if (
+            targetPage is Page.Route &&
+            targetPage.route is Route.ExerciseCategory &&
+            pageState.currentState is Page.Tab
+        ) {
+            sharedCoverState.detailCoverPlaced = false
+            pageState.defer(targetPage)
+            snapshotFlow { sharedCoverState.detailCoverPlaced }.first { it }
+        }
+        pageState.animateTo(targetPage)
+    }
+
+    // Compose 1.12.1 only re-measures a shared element's approach content when the approach
+    // pass runs; with DESIGN §11's fixed page box nothing asks for that pass while the bounds
+    // animation plays, so the target cover would otherwise keep its resting 1:1 size under the
+    // travelling clip instead of growing into it. Tick the approach pass every frame while the
+    // page transition runs so the overlay re-measures to the animated bounds; the lookahead
+    // (the target bounds) and the main pass (the drawing) are untouched.
+    val coverTravelRunning = pageState.currentState != pageState.targetState
+    var coverRemeasureTick by remember { mutableStateOf(0) }
+    LaunchedEffect(coverTravelRunning) {
+        if (coverTravelRunning) {
+            while (true) {
+                withFrameNanos { }
+                coverRemeasureTick++
+            }
+        } else {
+            coverRemeasureTick = 0
+        }
+    }
 
     // `buildConfig` is off, so the version comes from the package manager once: the Info hero's
     // chip, the Updates screen's sentence and the newer-than comparison all read this one name.
@@ -520,7 +580,7 @@ fun LiftingShell(
     // DESIGN §9: the bar leaves while a route is open and the page takes its height in the same
     // motion.
     val bottomInset by animateDpAsState(
-        targetValue = if (routeStack.isEmpty()) Metrics.navBarHeight + Spacing.xxs else 0.dp,
+        targetValue = if (pageState.targetState is Page.Tab) Metrics.navBarHeight + Spacing.xxs else 0.dp,
         animationSpec = AppMotion.defaultSpatialSpec(),
         label = "pageBottomInset",
     )
@@ -530,24 +590,38 @@ fun LiftingShell(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface),
     ) {
+        // DESIGN §9 + §11: the bar is composed before the page so it leads the semantics order
+        // (title and account before the page), and it leaves and returns on the page
+        // transition's own fade instead of vanishing in the frame a route changes. It sits
+        // behind the page; the page's top inset is transparent, so the bar still paints the top
+        // at rest.
+        AnimatedVisibility(
+            visible = pageState.targetState is Page.Tab,
+            enter = fadeIn(animationSpec = AppMotion.fastEffectsSpec<Float>()),
+            exit = fadeOut(animationSpec = AppMotion.fastEffectsSpec<Float>()),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            TopBar(
+                destination = destination,
+                onProfileClick = { profilePhase = ProfileCardPhase.Open },
+                modifier = Modifier
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    )
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal),
+                    ),
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(
                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                 )
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                // The spatial spring overshoots its target, so the zero end is clamped rather
-                // than handed to padding as a negative value.
-                .padding(bottom = maxOf(bottomInset, 0.dp)),
+                .windowInsetsPadding(WindowInsets.navigationBars),
         ) {
-            if (routeStack.isEmpty()) {
-                TopBar(
-                    destination = destination,
-                    onProfileClick = { profilePhase = ProfileCardPhase.Open },
-                )
-            }
-
             // DESIGN §6.2: the page area cross-fades, scale and fade mirrored in and out, with
             // the shared cover travelling above the fade on the page transition's scopes.
             SharedTransitionLayout(
@@ -556,12 +630,7 @@ fun LiftingShell(
                     .onPlaced { sharedCoverState.viewport = it },
             ) {
                 val sharedScope = this
-                AnimatedContent(
-                    targetState = if (routeStack.isEmpty()) {
-                        Page.Tab(destination)
-                    } else {
-                        Page.Route(routeStack.last())
-                    },
+                pageTransition.DeferredAnimatedContent(
                     transitionSpec = {
                         fadeIn(animationSpec = AppMotion.fastEffectsSpec<Float>()) +
                             scaleIn(
@@ -574,8 +643,30 @@ fun LiftingShell(
                                 targetScale = PageTransitionScale,
                             )
                     },
-                    label = "page",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .approachLayout(
+                            isMeasurementApproachInProgress = { coverTravelRunning },
+                            approachMeasure = { measurable, constraints ->
+                                val nudge = if (
+                                    constraints.hasBoundedWidth &&
+                                        constraints.maxWidth > 0
+                                ) {
+                                    coverRemeasureTick and 1
+                                } else {
+                                    0
+                                }
+                                val placeable = measurable.measure(
+                                    constraints.copy(
+                                        minWidth = 0,
+                                        maxWidth = constraints.maxWidth - nudge,
+                                    ),
+                                )
+                                layout(placeable.width, placeable.height) {
+                                    placeable.place(0, 0)
+                                }
+                            },
+                        ),
                 ) { page ->
                     CompositionLocalProvider(
                         LocalSharedTransitionScope provides sharedScope,
@@ -587,14 +678,26 @@ fun LiftingShell(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
+                                        .windowInsetsPadding(
+                                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+                                        )
+                                        // DESIGN §11: the top bar and nav bar insets sit inside
+                                        // the page transition, so its box (and the shared cover's
+                                        // origin) stays put while the chrome comes and goes.
                                         .padding(
                                             start = Spacing.screenHorizontal,
-                                            top = if (page.destination == Destination.Exercises) {
+                                            top = Metrics.topBarHeight + if (
+                                                page.destination == Destination.Exercises
+                                            ) {
                                                 0.dp
                                             } else {
                                                 Spacing.xs
                                             },
                                             end = Spacing.screenHorizontal,
+                                            // The spatial spring overshoots its target, so the
+                                            // zero end is clamped rather than handed to padding as
+                                            // a negative value.
+                                            bottom = maxOf(bottomInset, 0.dp),
                                         ),
                                 ) {
                                     when (page.destination) {
@@ -724,7 +827,7 @@ fun LiftingShell(
         }
 
         AnimatedVisibility(
-            visible = routeStack.isEmpty(),
+            visible = pageState.targetState is Page.Tab,
             enter = expandVertically(
                 animationSpec = AppMotion.defaultSpatialSpec(),
                 expandFrom = Alignment.Bottom,
