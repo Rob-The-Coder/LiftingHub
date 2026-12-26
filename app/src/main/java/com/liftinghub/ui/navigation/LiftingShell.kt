@@ -96,6 +96,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -436,6 +437,25 @@ fun LiftingShell(
         pageState.animateTo(targetPage)
     }
 
+    // Compose 1.12.1 only re-measures a shared element's approach content when the approach
+    // pass runs; with DESIGN §11's fixed page box nothing asks for that pass while the bounds
+    // animation plays, so the target cover would otherwise keep its resting 1:1 size under the
+    // travelling clip instead of growing into it. Tick the approach pass every frame while the
+    // page transition runs so the overlay re-measures to the animated bounds; the lookahead
+    // (the target bounds) and the main pass (the drawing) are untouched.
+    val coverTravelRunning = pageState.currentState != pageState.targetState
+    var coverRemeasureTick by remember { mutableStateOf(0) }
+    LaunchedEffect(coverTravelRunning) {
+        if (coverTravelRunning) {
+            while (true) {
+                withFrameNanos { }
+                coverRemeasureTick++
+            }
+        } else {
+            coverRemeasureTick = 0
+        }
+    }
+
     // `buildConfig` is off, so the version comes from the package manager once: the Info hero's
     // chip, the Updates screen's sentence and the newer-than comparison all read this one name.
     val context = LocalContext.current
@@ -623,7 +643,30 @@ fun LiftingShell(
                                 targetScale = PageTransitionScale,
                             )
                     },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .approachLayout(
+                            isMeasurementApproachInProgress = { coverTravelRunning },
+                            approachMeasure = { measurable, constraints ->
+                                val nudge = if (
+                                    constraints.hasBoundedWidth &&
+                                        constraints.maxWidth > 0
+                                ) {
+                                    coverRemeasureTick and 1
+                                } else {
+                                    0
+                                }
+                                val placeable = measurable.measure(
+                                    constraints.copy(
+                                        minWidth = 0,
+                                        maxWidth = constraints.maxWidth - nudge,
+                                    ),
+                                )
+                                layout(placeable.width, placeable.height) {
+                                    placeable.place(0, 0)
+                                }
+                            },
+                        ),
                 ) { page ->
                     CompositionLocalProvider(
                         LocalSharedTransitionScope provides sharedScope,
